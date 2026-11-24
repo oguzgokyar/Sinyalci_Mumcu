@@ -1,0 +1,33 @@
+---
+title: Geliştirme Kuralları ve Asla Çiğnenmeyecek Invariantlar
+created: 2026-11-24
+type: memory
+tags: [kurallar, invariantlar, guvenlik, mimari_prensipler]
+---
+
+# Geliştirme Kuralları ve Asla Çiğnenmeyecek Invariantlar
+
+- katman:: hafiza
+- durum:: baglayici_kural
+
+Bu projenin kodlanması, test edilmesi ve canlıya alınması sürecinde aşağıdaki kurallar tavizsiz uygulanacaktır:
+
+## 1. Veri ve Simülasyon Invariantları
+- **INVARIANT 1 (Sıfır Lookahead):** Hiçbir SMC fonksiyonu o anda açık olan barın (`bar[0]`) tamamlanmamış verisine bakarak POI üretemez. Yalnızca `close[1]` ve daha eski kapalı barlar geçerlidir.
+- **INVARIANT 2 (Dinamik Spread Simülasyonu):** Backtestlerde asla sabit 0.1 pip spread kullanılmaz. Gece saatlerinde XAUUSD spreadi $3.00, Londra açılışında $0.50, normal saatlerde $0.25 olarak değişken modellenir.
+
+## 2. İnfaz ve Risk Invariantları
+- **INVARIANT 3 (Hard Stop-Loss Zorunluluğu):** Broker tarafına iletilen her emirde mutlaka fiziksel Stop-Loss parametresi bulunacaktır; sanal/hafızada stop kesinlikle yasaktır.
+- **INVARIANT 4 (Tek İşlem Riski Tavanı):** Tek bir işlemde riske edilen sermaye miktarı %1.0'ı asla geçemez.
+- **INVARIANT 5 (1:2.0R Breakeven Zorunluluğu):** Fiyat 1:2.0R seviyesine ulaştığında pozisyonun %50'si realize edilir ve Stop-Loss derhal Giriş Fiyatı + 1 pip seviyesine çekilir.
+
+## 3. Piyasa Kalkanı Invariantları
+- **INVARIANT 6 (Haber Karartması):** Yüksek etkili (Red folder) ABD verilerinden önceki 30 dakika ve sonraki 15 dakika içinde yeni emir açılamaz.
+- **INVARIANT 7 (XAUUSD Seans ve Swap Kalkanı):**
+  - Hafta içi her gün 20:45 - 22:15 GMT arasında yeni işlem açılmaz.
+  - Çarşamba günleri 17:00 GMT'den sonra yeni XAUUSD Long pozisyon açılamaz (Triple Swap tuzağı).
+
+## İlgili Notlar
+- [[01_Mimari/Sistem_Mimarisi]] — Genel sistem şeması.
+- [[02_Cekirdek_Moduller/Risk_ve_Yurutme_Motoru]] — Risk parametreleri.
+- [[04_Gelisme_ve_Hafiza/Quant_ve_Topluluk_Tuzaklari]] — Hatalardan çıkarılan dersler.

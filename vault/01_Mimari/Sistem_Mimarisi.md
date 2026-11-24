@@ -1,0 +1,44 @@
+---
+title: Sistem Mimarisi ve Çoklu Zaman Dilimi Hiyerarşisi
+created: 2026-11-24
+type: architecture
+tags: [mimari, hiyerarsi, mtf, swing]
+---
+
+# Sistem Mimarisi ve Çoklu Zaman Dilimi Hiyerarşisi
+
+- katman:: mimari
+- durum:: taslak_onaylandi
+- zaman_dilimi:: D1_H4_H1_M15
+- hedef_vade:: 12_ila_72_saat
+
+## 1. Temel Felsefe: Neden 12-72 Saat?
+12-72 saatlik swing vadeli işlem modeli (Forex paritelerinde ortalama 24-48 saat, XAUUSD'de 12-36 saat):
+- Scalping'in (M1/M5) maruz kaldığı broker spread sıçramalarını, kaymaları (slippage) ve mikro-gürültüyü filtreler.
+- Pozisyon işlemlerinin (Haftalık/Aylık) yüksek swap maliyetlerini ve rejim kayması risklerini minimize eder.
+- Kurumsal emir akışının (Institutional Order Flow) hedeflerine ulaşması için gereken doğal piyasa döngüsüne kusursuz oturur.
+
+## 2. Dört Kademeli Zaman Dilimi Hiyerarşisi (Top-Down Alignment)
+Sistem kararlarını hiyerarşik 4 zaman dilimi filtresinden geçirir:
+
+```
+[1. D1 - Daily]  --> MAKRO YÖN (WHAT) : 20 EMA + D1 Swing Yönü + PDH/PDL Hedefleri
+        │
+[2. H4 - 4-Hour] --> ALTYAPI & POI (WHERE) : H4 Swing BOS (Gövde Kapanışlı) + Equilibrium (%50)
+        │
+[3. H1 - 1-Hour] --> EMİR BÖLGESİ (WHICH) : Unmitigated H1 FVG / Extreme OB + Inducement Kontrolü
+        │
+[4. M15 - 15-Min]--> TETİKLEYİCİ (WHEN) : Fiyat H1 POI'de iken M15 CISD (Gövde Kapanışı) + M15 FVG
+```
+
+## 3. Sistem Katmanları
+1. **Data Ingestion Katmanı:** MT5 IPC / cTrader Open API üzerinden M1 verisi toplanır; deterministik olarak M15, H1, H4, D1 barları sentezlenir.
+2. **SMC Feature Engine:** Polars tabanlı vektörel motor ile fraktal swingler, FVG'ler, OB'ler hesaplanır.
+3. **AI / ML Filtreleme:** HMM piyasa rejim sınıflandırması + CatBoost başarı olasılık skoru ($P \ge 0.68$).
+4. **Execution & Risk:** Dinamik lot hesabı, broker tarafında zorunlu Hard Stop-Loss ve 1:2.0R kâr realizasyonu.
+
+## İlgili Notlar
+- [[01_Mimari/Veri_ve_Depolama_Plani]] — Bar sentezi ve veri tabanı mimarisi.
+- [[01_Mimari/Durum_Makinesi_FSM]] — İşlem yaşam döngüsü durum makinesi.
+- [[02_Cekirdek_Moduller/SMC_Algoritmik_Motor]] — Matematiksel formüller.
+- [[04_Gelisme_ve_Hafiza/5_Buyuk_Otorite_Metodoloji_Matrisi]] — Otorite sentezi.

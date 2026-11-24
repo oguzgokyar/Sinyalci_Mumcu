@@ -1,0 +1,28 @@
+---
+title: İletişim, Port ve Domain Yönlendirme Haritası
+created: 2026-11-24
+type: architecture
+tags: [domain, traefik, ssl, portlar, ag]
+---
+
+# İletişim, Port ve Domain Yönlendirme Haritası
+
+- katman:: altyapi_ve_ag
+- domain:: `https://fvg.atolyehanem.com`
+- yerel_port:: `8000`
+- proxy:: `Traefik v3.6 (Coolify Proxy)`
+- ssl:: `Let's Encrypt (Otomatik Yenilemeli)`
+
+## 1. Domain ve Ağ Yönlendirmesi
+- **Gelen İstek:** `https://fvg.atolyehanem.com` (IP: `43.131.47.253`)
+- **Traefik Router:** `/data/coolify/proxy/dynamic/fvg.yaml`
+- **Hedef Konteyner:** `http://hermes-f52hwptu6x4rwnl3htlqcq5q:8000` (Docker `coolify` ağı üzerinde 0.05ms gecikme)
+- **Protokol:** HTTP/2 + TLS 1.3 (HTTP -> HTTPS 308 zorunlu yönlendirme)
+
+## 2. API ve Servis Uç Noktaları
+- **Kokpit UI:** `https://fvg.atolyehanem.com/`
+- **Sağlık Kontrolü:** `https://fvg.atolyehanem.com/api/v1/health`
+- **Strateji ve Risk Yapılandırması:** `https://fvg.atolyehanem.com/api/v1/strategy`
+- **Açık Pozisyonlar:** `https://fvg.atolyehanem.com/api/v1/positions`
+- **Canlı WebSocket Akışı:** `wss://fvg.atolyehanem.com/ws`
+- **Acil Durdurma:** `POST https://fvg.atolyehanem.com/api/v1/control/panic_close`
