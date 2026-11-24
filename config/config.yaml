@@ -1,0 +1,31 @@
+app:
+  name: "Sinyalci_Mumcu"
+  env: "production"
+  log_level: "INFO"
+
+server:
+  host: "0.0.0.0"
+  port: 8000
+
+risk:
+  max_risk_per_trade: 0.01  # 1.0% capital risk ceiling
+  min_rr_ratio: 2.0
+  tp1_ratio: 2.0
+  tp1_partial_pct: 0.50     # 50% scale-out at 1:2.0R
+  tp2_ratio: 4.0
+  tp2_partial_pct: 0.25
+  breakeven_offset_pips: 1.0
+  max_open_correlated_risk: 0.025 # 2.5% max simultaneous
+
+guards:
+  news_blackout_before_min: 45
+  news_blackout_after_min: 15
+  rollover_start_utc: "20:45"
+  rollover_end_utc: "22:15"
+  friday_close_hour_utc: 20
+  wednesday_gold_long_cutoff_hour_utc: 17
+
+storage:
+  redis_url: "redis://localhost:6379/0"
+  sqlite_path: "data/sinyalci.db"
+  duckdb_path: "data/analytics.duckdb"

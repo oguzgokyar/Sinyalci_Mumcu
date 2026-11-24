@@ -1,0 +1,22 @@
+instruments:
+  EURUSD:
+    pip_size: 0.0001
+    contract_size: 100000
+    max_spread_pips: 1.5
+    slippage_cap_pips: 1.5
+    correlation_partner: "DXY"
+    primary_killzone: "LONDON_NY"
+  GBPUSD:
+    pip_size: 0.0001
+    contract_size: 100000
+    max_spread_pips: 2.0
+    slippage_cap_pips: 2.0
+    correlation_partner: "DXY"
+    primary_killzone: "LONDON"
+  XAUUSD:
+    pip_size: 0.01
+    contract_size: 100
+    max_spread_pips: 3.5  # 35 cents
+    slippage_cap_pips: 3.0
+    correlation_partner: "US10Y"
+    primary_killzone: "LBMA_NY"
