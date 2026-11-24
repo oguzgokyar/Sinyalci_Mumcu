@@ -1,5 +1,8 @@
+from pathlib import Path
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from src.api.routes import router
 from src.api.websocket_hub import WebSocketHub
 
@@ -23,6 +26,14 @@ def create_app() -> FastAPI:
     app.state.ws_hub = ws_hub
 
     app.include_router(router)
+
+    ui_dir = Path("ui")
+    if ui_dir.exists():
+        app.mount("/static", StaticFiles(directory="ui"), name="static")
+
+        @app.get("/")
+        async def serve_index():
+            return FileResponse("ui/index.html")
 
     @app.websocket("/ws")
     async def websocket_endpoint(websocket: WebSocket):

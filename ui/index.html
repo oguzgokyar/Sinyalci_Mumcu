@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sinyalci Mumcu — 12-72h Swing Algo Cockpit</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lightweight-charts/dist/lightweight-charts.standalone.production.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: { 500: '#3b82f6', 600: '#2563eb' },
+            dark: { 900: '#0b0f19', 800: '#111827', 700: '#1f2937' },
+            bullish: '#10b981',
+            bearish: '#ef4444',
+            fvg: '#8b5cf6',
+            ob: '#06b6d4'
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { background-color: #0b0f19; color: #e5e7eb; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  </style>
+</head>
+<body class="p-4 space-y-4">
+  <!-- Top Header Navigation -->
+  <header class="flex flex-wrap items-center justify-between border-b border-gray-800 pb-3 gap-2">
+    <div class="flex items-center gap-3">
+      <div class="h-3 w-3 rounded-full bg-emerald-500 animate-pulse"></div>
+      <h1 class="text-lg font-bold tracking-wider text-gray-100">SİNYALCİ MUMCU <span class="text-xs text-blue-400 font-normal px-2 py-0.5 rounded bg-blue-950 border border-blue-800">12-72h Swing Algo v1.0</span></h1>
+    </div>
+    <div class="flex items-center gap-3">
+      <div id="connection-status" class="text-xs text-emerald-400 bg-emerald-950 border border-emerald-800 px-2.5 py-1 rounded">● CANLI BAĞLANTI (WS)</div>
+      <button onclick="triggerPanicClose()" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3 py-1.5 rounded transition">PANIC CLOSE ALL</button>
+      <button id="pause-btn" onclick="togglePause()" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-3 py-1.5 rounded transition">BOTU DURAKLAT</button>
+    </div>
+  </header>
+
+  <!-- Metric & Status Cards -->
+  <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+    <!-- FSM State Card -->
+    <div class="bg-gray-900 border border-gray-800 rounded p-3">
+      <div class="text-xs text-gray-400 uppercase tracking-wider">Durum Makinesi (FSM)</div>
+      <div id="fsm-badge" class="mt-1 text-sm font-bold text-blue-400">WAIT_POI_TAP</div>
+      <div class="text-[11px] text-gray-500 mt-0.5">H1 POI Dokunuşu Bekleniyor</div>
+    </div>
+
+    <!-- AI & Regime Card -->
+    <div class="bg-gray-900 border border-gray-800 rounded p-3">
+      <div class="text-xs text-gray-400 uppercase tracking-wider">AI Rejim & Kurulum Skoru</div>
+      <div class="flex items-center gap-2 mt-1">
+        <span class="text-sm font-bold text-emerald-400">TREND (Boğa)</span>
+        <span class="text-xs bg-emerald-950 text-emerald-300 border border-emerald-800 px-1.5 rounded">10/12 Skor (%78 P)</span>
+      </div>
+      <div class="text-[11px] text-gray-500 mt-0.5">Gaussian HMM + CatBoost Onaylı</div>
+    </div>
+
+    <!-- SMT & Correlation Card -->
+    <div class="bg-gray-900 border border-gray-800 rounded p-3">
+      <div class="text-xs text-gray-400 uppercase tracking-wider">SMT Divergence</div>
+      <div class="flex items-center gap-2 mt-1">
+        <span class="text-sm font-bold text-purple-400">BULLISH DIVERGENCE</span>
+      </div>
+      <div class="text-[11px] text-gray-500 mt-0.5">DXY Tepe Deldi / EURUSD Dip Tuttu (+30% Edge)</div>
+    </div>
+
+    <!-- News & Risk Shield Card -->
+    <div class="bg-gray-900 border border-gray-800 rounded p-3">
+      <div class="text-xs text-gray-400 uppercase tracking-wider">Piyasa Kalkanları</div>
+      <div class="flex items-center gap-2 mt-1">
+        <span class="text-xs bg-gray-800 text-gray-300 px-2 py-0.5 rounded border border-gray-700">Haber Karartması: Yok</span>
+        <span class="text-xs bg-gray-800 text-gray-300 px-2 py-0.5 rounded border border-gray-700">Swap: Temiz</span>
+      </div>
+      <div class="text-[11px] text-gray-500 mt-0.5">Rollover Molası: 20:45 UTC</div>
+    </div>
+  </div>
+
+  <!-- Main Grid: Chart & SMC Visualizer -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <!-- Chart Box (2 cols) -->
+    <div class="lg:col-span-2 bg-gray-900 border border-gray-800 rounded p-3 flex flex-col">
+      <div class="flex items-center justify-between pb-2 mb-2 border-b border-gray-800">
+        <div class="flex items-center gap-2">
+          <span class="font-bold text-sm text-gray-200">EURUSD</span>
+          <span class="text-xs text-gray-400">12-72h Swing Haritası</span>
+        </div>
+        <div class="flex items-center gap-1">
+          <button class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-2.5 py-1 rounded">D1</button>
+          <button class="text-xs bg-blue-900 text-blue-200 border border-blue-700 px-2.5 py-1 rounded font-bold">H4</button>
+          <button class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-2.5 py-1 rounded">H1</button>
+          <button class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-2.5 py-1 rounded">M15</button>
+        </div>
+      </div>
+      <div id="chart-container" class="w-full h-96 rounded bg-gray-950"></div>
+      <div class="flex items-center gap-4 text-xs text-gray-400 mt-2 px-1">
+        <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 bg-cyan-500 rounded-sm"></span> Extreme Order Block</span>
+        <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 bg-purple-500 rounded-sm"></span> Fair Value Gap (CE %50)</span>
+        <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 bg-emerald-500 rounded-sm"></span> TTrades CISD Trigger</span>
+      </div>
+    </div>
+
+    <!-- Active Trades & Confluence Radar (1 col) -->
+    <div class="bg-gray-900 border border-gray-800 rounded p-3 flex flex-col justify-between">
+      <div>
+        <h3 class="text-xs font-bold uppercase tracking-wider text-gray-400 border-b border-gray-800 pb-2 mb-3">Aktif Pozisyonlar & Kurulum Radarı</h3>
+        <div class="space-y-2.5">
+          <div class="bg-gray-950 border border-gray-800 p-2.5 rounded">
+            <div class="flex justify-between items-center text-xs">
+              <span class="font-bold text-emerald-400">EURUSD BUY (SWING)</span>
+              <span class="text-[11px] text-gray-400">1.25 Lot</span>
+            </div>
+            <div class="grid grid-cols-3 text-[11px] mt-1.5 text-gray-300">
+              <div>Giriş: <span class="font-mono text-gray-100">1.0540</span></div>
+              <div>SL: <span class="font-mono text-red-400">1.0500</span></div>
+              <div>TP1: <span class="font-mono text-emerald-400">1.0620</span></div>
+            </div>
+            <div class="flex justify-between items-center text-[11px] mt-2 pt-1.5 border-t border-gray-800 text-gray-400">
+              <span>R:R: 1:2.0 (50% Scale)</span>
+              <span class="text-emerald-400 font-bold">+$420.00 (+0.84%)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Action Logs -->
+      <div class="mt-4 pt-3 border-t border-gray-800">
+        <div class="text-[11px] text-gray-400 uppercase font-bold mb-1">Son Olay Akışı</div>
+        <div id="event-logs" class="text-[11px] space-y-1 font-mono text-gray-400 h-24 overflow-y-auto bg-gray-950 p-2 rounded border border-gray-800">
+          <div>[11:30:15] D1/H4 Bullish BOS Onaylandı.</div>
+          <div>[11:30:18] H1 POI Haritası Çıkarıldı (Unmitigated FVG 1.0515).</div>
+          <div>[11:31:02] M15 CISD Tetikleyici Aktifleşti.</div>
+          <div class="text-blue-400">[11:31:05] CatBoost Skoru: 10/12 (P=0.78) -> Limit Emir İletildi.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Initialize Lightweight Chart
+    const container = document.getElementById('chart-container');
+    const chart = LightweightCharts.createChart(container, {
+      width: container.clientWidth,
+      height: 380,
+      layout: { background: { color: '#030712' }, textColor: '#9ca3af' },
+      grid: { vertLines: { color: '#1f2937' }, horzLines: { color: '#1f2937' } },
+      crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+      timeScale: { borderColor: '#374151' }
+    });
+
+    const candleSeries = chart.addCandlestickSeries({
+      upColor: '#10b981', downColor: '#ef4444',
+      borderVisible: false, wickUpColor: '#10b981', wickDownColor: '#ef4444'
+    });
+
+    // Sample Swing Data
+    const baseTime = Math.floor(Date.now() / 1000) - 3600 * 20;
+    const sampleData = [
+      { time: baseTime + 3600 * 1, open: 1.0500, high: 1.0520, low: 1.0490, close: 1.0515 },
+      { time: baseTime + 3600 * 2, open: 1.0515, high: 1.0540, low: 1.0505, close: 1.0535 },
+      { time: baseTime + 3600 * 3, open: 1.0535, high: 1.0580, low: 1.0530, close: 1.0570 },
+      { time: baseTime + 3600 * 4, open: 1.0570, high: 1.0610, low: 1.0565, close: 1.0605 },
+      { time: baseTime + 3600 * 5, open: 1.0605, high: 1.0620, low: 1.0580, close: 1.0590 },
+      { time: baseTime + 3600 * 6, open: 1.0590, high: 1.0600, low: 1.0540, close: 1.0545 },
+      { time: baseTime + 3600 * 7, open: 1.0545, high: 1.0565, low: 1.0515, close: 1.0520 },
+      { time: baseTime + 3600 * 8, open: 1.0520, high: 1.0550, low: 1.0515, close: 1.0545 },
+      { time: baseTime + 3600 * 9, open: 1.0545, high: 1.0590, low: 1.0540, close: 1.0585 },
+      { time: baseTime + 3600 * 10, open: 1.0585, high: 1.0630, low: 1.0580, close: 1.0625 }
+    ];
+    candleSeries.setData(sampleData);
+
+    window.addEventListener('resize', () => {
+      chart.applyOptions({ width: container.clientWidth });
+    });
+
+    async function triggerPanicClose() {
+      if (confirm("DİKKAT: Tüm açık pozisyonlar ve bekleyen emirler kapatılacak. Onaylıyor musunuz?")) {
+        const res = await fetch('/api/v1/control/panic_close', { method: 'POST' });
+        const data = await res.json();
+        alert("Panic Close Tetiklendi! Kapatılan işlem: " + data.closed_count);
+      }
+    }
+
+    let isPaused = false;
+    async function togglePause() {
+      const endpoint = isPaused ? '/api/v1/control/resume' : '/api/v1/control/pause';
+      const res = await fetch(endpoint, { method: 'POST' });
+      const data = await res.json();
+      isPaused = data.is_paused;
+      document.getElementById('pause-btn').innerText = isPaused ? 'BOTU DEVAM ETTİR' : 'BOTU DURAKLAT';
+      document.getElementById('pause-btn').className = isPaused 
+        ? 'bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded transition'
+        : 'bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-3 py-1.5 rounded transition';
+    }
+  </script>
+</body>
+</html>
