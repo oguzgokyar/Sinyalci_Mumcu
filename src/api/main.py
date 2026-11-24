@@ -32,6 +32,7 @@ def create_app() -> FastAPI:
         app.mount("/static", StaticFiles(directory="ui"), name="static")
 
         @app.get("/")
+        @app.head("/")
         async def serve_index():
             return FileResponse("ui/index.html")
 
