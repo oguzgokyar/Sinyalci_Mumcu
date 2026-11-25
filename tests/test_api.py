@@ -38,3 +38,14 @@ def test_control_pause_and_panic_close(client):
     res_panic = client.post("/api/v1/control/panic_close")
     assert res_panic.status_code == 200
     assert res_panic.json()["action"] == "PANIC_CLOSE_TRIGGERED"
+
+
+def test_serve_index_html(client):
+    res = client.get("/")
+    assert res.status_code == 200
+    assert "SİNYALCİ MUMCU" in res.text
+    assert "Canlı Kokpit" in res.text
+    assert "Strateji & Backtest" in res.text
+    assert "Uygulama & API Ayarları" in res.text
+    assert "SMC Bilgi Bankası" in res.text
+

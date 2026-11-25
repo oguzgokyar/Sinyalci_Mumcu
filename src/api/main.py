@@ -1,11 +1,12 @@
 import asyncio
+from datetime import datetime, timezone
 from pathlib import Path
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
-from src.api.routes import router, live_engine
+from src.api.routes import router, live_engine, autopilot_engine, screener_engine
 from src.api.websocket_hub import WebSocketHub
 
 
@@ -13,36 +14,78 @@ ws_hub = WebSocketHub()
 
 
 async def background_market_ticker():
-    """Continuously fetches live market data and broadcasts updates every 4 seconds."""
+    """Continuously fetches live market data and runs periodic autopilot cycles."""
     # Initial load
     try:
         await live_engine.update_all_timeframes()
+        await autopilot_engine.run_cycle()
     except Exception as e:
         print(f"Error on initial market fetch: {e}")
 
+    tick_count = 0
     while True:
         try:
-            await asyncio.sleep(4)
-            await live_engine.update_all_timeframes()
+            # 1. Her 2 saniyede anlık fiyat (sub-second fast quote) ve canlı pozisyon yayını
+            await asyncio.sleep(2.0)
+            fast_price = await live_engine.update_fast_quote()
             state = live_engine.get_market_state()
+            
+            # Canlı fiyat tick'ini anında WebSocket'e gönder
             await ws_hub.broadcast("market_tick", {
                 "symbol": state["symbol"],
                 "current_price": state["current_price"],
+                "feed": state.get("feed", {}),
+                "guards": state.get("guards", {}),
                 "regime": state["regime"],
                 "setup_score": state["setup_score"],
                 "setup_prob": state["setup_prob"],
                 "updated_at": state["updated_at"]
             })
+
+            # Açık pozisyonlarda SL/TP1 her 2 sn'de kontrol edilir (devre kesiciden bağımsız)
+            closed_now = await asyncio.to_thread(autopilot_engine.manage_positions)
+            if closed_now:
+                await ws_hub.broadcast("signals_tick", {
+                    "signals_expired": 0, "signals_created": 0,
+                    "trades_opened": 0, "trades_closed": len(closed_now),
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                })
+
+            # Canlı açık pozisyonların PnL'ini WebSocket'e gönder
+            live_pos = autopilot_engine.get_live_positions()
+            await ws_hub.broadcast("positions_tick", {
+                "count": len(live_pos),
+                "positions": [p.model_dump() for p in live_pos]
+            })
+
+            # 2. Her 30 saniyede bir tam zaman dilimi barlarını ve SMC yapılarını güncelle (15 tickte bir)
+            tick_count += 1
+            if tick_count % 15 == 0:
+                await live_engine.update_all_timeframes()
+
+            # 3. Her 18 saniyede bir otopilot ve screener tarama döngüsünü çalıştır (9 tickte bir)
+            if tick_count % 9 == 0:
+                cycle = await autopilot_engine.run_cycle()
+                # Sinyal yaşam döngüsü: düşen/yeni sinyalleri UI'a anında bildir
+                if cycle and (cycle.get("signals_expired") or cycle.get("signals_created") or cycle.get("trades_opened")):
+                    await ws_hub.broadcast("signals_tick", {
+                        "signals_expired": cycle.get("signals_expired", 0),
+                        "signals_created": cycle.get("signals_created", 0),
+                        "trades_opened": cycle.get("trades_opened", 0),
+                        "timestamp": cycle.get("timestamp"),
+                    })
+
         except asyncio.CancelledError:
             break
         except Exception as e:
             print(f"Error in background market ticker: {e}")
-            await asyncio.sleep(5)
+            await asyncio.sleep(3)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Start live ticker
+    # Start live WebSocket feed & calendar worker
+    await live_engine.start()
     task = asyncio.create_task(background_market_ticker())
     yield
     task.cancel()
@@ -50,6 +93,7 @@ async def lifespan(app: FastAPI):
         await task
     except asyncio.CancelledError:
         pass
+    await live_engine.stop()
 
 
 def create_app() -> FastAPI:

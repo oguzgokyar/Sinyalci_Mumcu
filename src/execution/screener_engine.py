@@ -1,0 +1,226 @@
+import asyncio
+import time
+from datetime import datetime, timezone
+from typing import List, Dict, Any, Optional
+import polars as pl
+from pydantic import BaseModel, Field
+
+from src.common.types import OHLCVBar, TimeFrame, Direction
+from src.ingestion.live_feed import fetch_biquote_bars, bars_to_polars
+from src.smc.fvg_engine import detect_fvgs, calculate_displacement
+from src.smc.structure_engine import detect_swings, detect_structure_and_obs
+from src.ml.setup_scorer import SetupFeatures
+
+
+class ScreenerCandidate(BaseModel):
+    ticker: str
+    price: float
+    setup: str  # BUY, SELL, NONE
+    score: int  # 0-100
+    reason: str
+    rsi: float
+    ema10: float
+    sma50: float
+    timeframe: str = "H1"
+    fvgs_count: int = 0
+    obs_count: int = 0
+    updated_at: str
+
+
+class ScreenerEngine:
+    """
+    High-speed Multi-Symbol Market Screener.
+    Combines Biquote Live Data + Technical Pullback Filters + SMC Confluence into 0-100 Score.
+    """
+
+    DEFAULT_WATCHLIST = ["XAUUSD", "EURUSD", "GBPUSD", "USDJPY", "NAS100"]
+
+    def __init__(self, watchlist: Optional[List[str]] = None):
+        self.watchlist = watchlist or list(self.DEFAULT_WATCHLIST)
+        self.cached_radar: Dict[str, ScreenerCandidate] = {}
+        self.last_scan_time: Optional[datetime] = None
+
+    def calculate_technicals(self, closes: List[float]) -> Dict[str, float]:
+        """Calculates 10 EMA, 50 SMA, and 14-period RSI."""
+        if not closes or len(closes) < 14:
+            return {"rsi": 50.0, "ema10": closes[-1] if closes else 0.0, "sma50": closes[-1] if closes else 0.0}
+
+        # 50 SMA
+        sma_len = min(50, len(closes))
+        sma50 = sum(closes[-sma_len:]) / sma_len
+
+        # 10 EMA
+        k = 2.0 / (10 + 1)
+        ema10 = closes[0]
+        for c in closes[1:]:
+            ema10 = (c * k) + (ema10 * (1.0 - k))
+
+        # 14 RSI
+        deltas = [closes[i] - closes[i - 1] for i in range(1, len(closes))]
+        recent_deltas = deltas[-14:]
+        gains = [d for d in recent_deltas if d > 0]
+        losses = [abs(d) for d in recent_deltas if d < 0]
+
+        avg_gain = sum(gains) / 14.0 if gains else 0.0
+        avg_loss = sum(losses) / 14.0 if losses else 0.0
+
+        if avg_loss == 0.0:
+            rsi = 100.0 if avg_gain > 0 else 50.0
+        else:
+            rs = avg_gain / avg_loss
+            rsi = 100.0 - (100.0 / (1.0 + rs))
+
+        return {"rsi": round(rsi, 2), "ema10": round(ema10, 4), "sma50": round(sma50, 4)}
+
+    def analyze_symbol(self, ticker: str, timeframe: TimeFrame = TimeFrame.H1) -> ScreenerCandidate:
+        """Analyzes a single symbol using live Biquote bars."""
+        bars = fetch_biquote_bars(ticker, timeframe, limit=50)
+        now_iso = datetime.now(timezone.utc).isoformat()
+
+        if not bars or len(bars) < 15:
+            return ScreenerCandidate(
+                ticker=ticker.upper(),
+                price=0.0,
+                setup="NONE",
+                score=0,
+                reason="Yetersiz piyasa verisi veya veri sağlayıcı yanıt vermedi",
+                rsi=50.0,
+                ema10=0.0,
+                sma50=0.0,
+                timeframe=timeframe.value,
+                updated_at=now_iso
+            )
+
+        closes = [b.close for b in bars]
+        price = closes[-1]
+        techs = self.calculate_technicals(closes)
+        rsi = techs["rsi"]
+        ema10 = techs["ema10"]
+        sma50 = techs["sma50"]
+
+        # Run SMC Engines on Polars DataFrame
+        df = bars_to_polars(bars)
+        swings = detect_swings(df, symbol=ticker, timeframe=timeframe, window=1)
+        events, obs = detect_structure_and_obs(df, swings, symbol=ticker, timeframe=timeframe)
+        fvgs = detect_fvgs(df, symbol=ticker, timeframe=timeframe)
+        disp_df = calculate_displacement(df)
+        has_disp = bool(disp_df["is_displacement"].tail(3).any()) if "is_displacement" in disp_df.columns else False
+
+        score = 0
+        reasons = []
+        setup = "NONE"
+
+        # 1. Trend & Moving Average Check (30 Puan)
+        dist_ema10 = (abs(price - ema10) / ema10 * 100.0) if ema10 > 0 else 999.0
+        is_bullish = price >= sma50
+        is_bearish = price < sma50
+
+        if is_bullish:
+            score += 20
+            reasons.append("Fiyat 50 SMA üstünde (Boğa Trendi)")
+            if dist_ema10 <= 0.8:
+                score += 15
+                reasons.append("10 EMA ortalamasına geri çekildi (Pullback Destek)")
+            if 35.0 <= rsi <= 60.0:
+                score += 15
+                reasons.append(f"RSI toparlanma bölgesinde ({rsi})")
+            elif rsi > 70.0:
+                reasons.append(f"RSI aşırı alımda ({rsi}) - Giriş temkinli")
+                score = min(score, 45)
+        elif is_bearish:
+            score += 20
+            reasons.append("Fiyat 50 SMA altında (Ayı Trendi)")
+            if dist_ema10 <= 0.8:
+                score += 15
+                reasons.append("10 EMA direncine tepki verdi (Pullback Direnç)")
+            if 40.0 <= rsi <= 65.0:
+                score += 15
+                reasons.append(f"RSI tepki/satış bölgesinde ({rsi})")
+            elif rsi < 30.0:
+                reasons.append(f"RSI aşırı satımda ({rsi}) - Düşüş tükenişi")
+                score = min(score, 45)
+
+        # 2. SMC Kurumsal Confluence Check (50 Puan)
+        active_obs = [ob for ob in obs if not ob.mitigated]
+        active_fvgs = [f for f in fvgs if not f.mitigated]
+
+        # Son OB teması kontrolü
+        ob_tapped = False
+        if active_obs:
+            recent_ob = active_obs[-1]
+            if recent_ob.direction == Direction.BULLISH and is_bullish:
+                if bars[-1].low <= recent_ob.top and bars[-1].close >= recent_ob.bottom:
+                    ob_tapped = True
+                    score += 25
+                    reasons.append(f"H1 Boğa Order Block ({recent_ob.bottom:.4f}-{recent_ob.top:.4f}) test edildi")
+            elif recent_ob.direction == Direction.BEARISH and is_bearish:
+                if bars[-1].high >= recent_ob.bottom and bars[-1].close <= recent_ob.top:
+                    ob_tapped = True
+                    score += 25
+                    reasons.append(f"H1 Ayı Order Block ({recent_ob.bottom:.4f}-{recent_ob.top:.4f}) test edildi")
+
+        # FVG Imbalance kontrolü
+        if active_fvgs:
+            recent_fvg = active_fvgs[-1]
+            if recent_fvg.direction == Direction.BULLISH and is_bullish:
+                score += 15
+                reasons.append("Boğa FVG Dengesizliği desteği mevcut")
+            elif recent_fvg.direction == Direction.BEARISH and is_bearish:
+                score += 15
+                reasons.append("Ayı FVG Dengesizliği direnci mevcut")
+
+        # Displacement (Kopuş) kontrolü
+        if has_disp:
+            score += 10
+            reasons.append("Güçlü Kurumsal Mum Kopuşu (Displacement) onaylandı")
+
+        # Final Karar & Normalizasyon
+        score = min(score, 100)
+        if score >= 60:
+            setup = "BUY" if is_bullish else "SELL"
+        else:
+            setup = "NONE"
+
+        candidate = ScreenerCandidate(
+            ticker=ticker.upper(),
+            price=round(price, 5 if not "XAU" in ticker and not "NAS" in ticker else 2),
+            setup=setup,
+            score=score,
+            reason="; ".join(reasons) if reasons else "Yatay piyasa konsolidasyonu",
+            rsi=rsi,
+            ema10=ema10,
+            sma50=sma50,
+            timeframe=timeframe.value,
+            fvgs_count=len(active_fvgs),
+            obs_count=len(active_obs),
+            updated_at=now_iso
+        )
+
+        self.cached_radar[ticker.upper()] = candidate
+        return candidate
+
+    async def scan_all(self, timeframe: TimeFrame = TimeFrame.H1) -> List[ScreenerCandidate]:
+        """Scans all configured symbols in parallel using asyncio."""
+        tasks = [
+            asyncio.to_thread(self.analyze_symbol, sym, timeframe)
+            for sym in self.watchlist
+        ]
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+
+        candidates = []
+        for r in results:
+            if isinstance(r, ScreenerCandidate):
+                candidates.append(r)
+            else:
+                print(f"Error scanning candidate: {r}")
+
+        # Skora göre büyükten küçüğe sırala
+        candidates.sort(key=lambda x: x.score, reverse=True)
+        self.last_scan_time = datetime.now(timezone.utc)
+        return candidates
+
+    def get_cached_radar(self) -> List[ScreenerCandidate]:
+        """Returns the latest cached radar scan sorted by score."""
+        res = list(self.cached_radar.values())
+        res.sort(key=lambda x: x.score, reverse=True)
+        return res

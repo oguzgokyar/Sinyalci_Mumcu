@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sinyalci Mumcu — 12-72h Swing Algo Cockpit</title>
+  <title>Sinyalci Mumcu — 12-72h Swing Algo Platformu</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="/static/lightweight-charts.js"></script>
   <script>
@@ -13,10 +13,10 @@
         extend: {
           colors: {
             brand: { 500: '#3b82f6', 600: '#2563eb' },
-            dark: { 900: '#0b0f19', 800: '#111827', 700: '#1f2937' },
-            bullish: '#10b981',
-            bearish: '#ef4444',
-            fvg: '#8b5cf6',
+            dark: { 950: '#06090e', 900: '#0b0f17', 800: '#111723', 700: '#1e293b' },
+            bullish: '#0ecb81',
+            bearish: '#f6465d',
+            fvg: '#a855f7',
             ob: '#06b6d4'
           }
         }
@@ -24,173 +24,955 @@
     }
   </script>
   <style>
-    body { background-color: #0b0f19; color: #e5e7eb; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    body { background-color: #06090e; color: #e5e7eb; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .font-num { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-feature-settings: "tnum" 1, "zero" 1; }
     .price-flash-up { animation: flashUp 0.8s ease-out; }
     .price-flash-down { animation: flashDown 0.8s ease-out; }
-    @keyframes flashUp { 0% { color: #10b981; text-shadow: 0 0 12px #10b981; } 100% { color: #f3f4f6; } }
-    @keyframes flashDown { 0% { color: #ef4444; text-shadow: 0 0 12px #ef4444; } 100% { color: #f3f4f6; } }
+    @keyframes flashUp { 0% { color: #0ecb81; text-shadow: 0 0 12px rgba(14,203,129,0.5); } 100% { color: #f3f4f6; } }
+    @keyframes flashDown { 0% { color: #f6465d; text-shadow: 0 0 12px rgba(246,70,93,0.5); } 100% { color: #f3f4f6; } }
+    .tab-active { background-color: #1e293b; color: #60a5fa; border-bottom: 2px solid #3b82f6; }
   </style>
 </head>
 <body class="p-3 md:p-4 space-y-4">
-  <!-- Top Header Navigation -->
+  <!-- Top Navigation Bar -->
   <header class="flex flex-wrap items-center justify-between border-b border-gray-800 pb-3 gap-3">
-    <div class="flex items-center gap-3">
-      <div id="live-indicator" class="h-3 w-3 rounded-full bg-emerald-500 animate-pulse"></div>
-      <div>
-        <h1 class="text-lg font-bold tracking-wider text-gray-100 flex items-center gap-2">
-          SİNYALCİ MUMCU 
-          <span class="text-[11px] text-blue-400 font-normal px-2 py-0.5 rounded bg-blue-950 border border-blue-800">12-72h Swing Algo v1.0</span>
-        </h1>
-        <div class="text-[11px] text-gray-400">Canlı Piyasa Akışı • Otomatik Order Block & FVG Dedektörü</div>
-      </div>
-    </div>
-    <div class="flex flex-wrap items-center gap-2">
-      <!-- Symbol Selector -->
-      <div class="flex bg-gray-900 border border-gray-700 rounded p-0.5 text-xs">
-        <button onclick="selectSymbol('EURUSD')" id="sym-EURUSD" class="px-2.5 py-1 rounded font-bold bg-blue-600 text-white transition">EURUSD</button>
-        <button onclick="selectSymbol('GBPUSD')" id="sym-GBPUSD" class="px-2.5 py-1 rounded text-gray-400 hover:text-white transition">GBPUSD</button>
-        <button onclick="selectSymbol('XAUUSD')" id="sym-XAUUSD" class="px-2.5 py-1 rounded text-gray-400 hover:text-white transition">XAUUSD (Altın)</button>
+    <div class="flex items-center gap-4">
+      <div class="flex items-center gap-2.5">
+        <div id="live-indicator" class="h-3 w-3 rounded-full bg-emerald-500 animate-pulse"></div>
+        <div>
+          <h1 class="text-base md:text-lg font-bold tracking-wider text-gray-100 flex items-center gap-2">
+            SİNYALCİ MUMCU 
+            <span class="text-[11px] text-blue-400 font-normal px-2 py-0.5 rounded bg-blue-950 border border-blue-800">12-72h Swing Algo</span>
+          </h1>
+          <div class="text-[11px] text-gray-400">Order Block & FVG Dedektörü • HMM Rejim & CatBoost Skorlayıcı</div>
+        </div>
       </div>
 
-      <div id="connection-status" class="text-xs text-emerald-400 bg-emerald-950 border border-emerald-800 px-2.5 py-1 rounded flex items-center gap-1.5">
+      <!-- Navigation Tabs -->
+      <nav class="flex items-center gap-1 bg-dark-900 border border-gray-800 rounded p-1 text-xs">
+        <button id="nav-cockpit" onclick="switchTab('cockpit')" class="px-3 py-1.5 rounded font-bold tab-active transition">Canlı Kokpit</button>
+        <button id="nav-operations" onclick="switchTab('operations')" class="px-3 py-1.5 rounded text-gray-400 hover:text-white transition flex items-center gap-1.5">
+          <span>İşlemler & Sinyaller</span>
+          <span id="nav-signals-badge" class="bg-blue-600 text-[10px] text-white px-1.5 py-0.2 rounded-full font-bold">0</span>
+        </button>
+        <button id="nav-strategy" onclick="switchTab('strategy')" class="px-3 py-1.5 rounded text-gray-400 hover:text-white transition">Strateji & Backtest</button>
+        <button id="nav-settings" onclick="switchTab('settings')" class="px-3 py-1.5 rounded text-gray-400 hover:text-white transition">Uygulama & API Ayarları</button>
+        <button id="nav-knowledge" onclick="switchTab('knowledge')" class="px-3 py-1.5 rounded text-gray-400 hover:text-white transition">SMC Bilgi Bankası</button>
+      </nav>
+    </div>
+
+    <!-- Right Controls -->
+    <div class="flex flex-wrap items-center gap-2">
+      <!-- Dynamic Watchlist Symbol Selector -->
+      <div id="header-symbol-selector" class="flex flex-wrap items-center bg-dark-900 border border-gray-800 rounded p-0.5 text-xs">
+        <button onclick="selectSymbol('EURUSD')" id="sym-EURUSD" class="px-2.5 py-1 rounded font-bold bg-blue-600 text-white transition">EURUSD</button>
+      </div>
+
+      <div id="connection-status" class="text-xs text-emerald-400 bg-emerald-950 border border-emerald-800 px-2.5 py-1 rounded flex items-center gap-1.5 font-num">
         <span class="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400"></span> CANLI FEED
       </div>
-      <button onclick="triggerPanicClose()" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3 py-1.5 rounded transition">PANIC CLOSE</button>
+      <div id="feed-spread-badge" class="text-xs text-blue-400 bg-blue-950 border border-blue-800 px-2.5 py-1 rounded flex items-center gap-1 font-num">
+        Spread: <span id="header-spread-val" class="font-bold text-gray-100">--</span> pip
+      </div>
+
+      <div id="panic-confirm-box" class="hidden flex items-center gap-1.5 bg-red-950 border border-red-700 px-2 py-1 rounded">
+        <span class="text-[11px] text-red-300 font-bold">Tüm emirler kapatılsın mı?</span>
+        <button onclick="executePanicClose()" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-2 py-0.5 rounded">EVET</button>
+        <button onclick="cancelPanicClose()" class="bg-gray-700 hover:bg-gray-600 text-gray-200 text-xs px-2 py-0.5 rounded">İPTAL</button>
+      </div>
+      <button id="panic-btn" onclick="askPanicClose()" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3 py-1.5 rounded transition">PANIC CLOSE</button>
       <button id="pause-btn" onclick="togglePause()" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-3 py-1.5 rounded transition">DURAKLAT</button>
     </div>
   </header>
 
-  <!-- Metric & Status Cards -->
-  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-    <!-- Price & FSM Card -->
-    <div class="bg-gray-900 border border-gray-800 rounded p-3 shadow-lg">
-      <div class="text-xs text-gray-400 uppercase tracking-wider flex justify-between">
-        <span>Anlık Fiyat & Durum</span>
-        <span id="card-symbol" class="text-blue-400 font-bold">EURUSD</span>
+  <!-- ============================================================== -->
+  <!-- SEKME 1: CANLI KOKPİT (Ana İşlem Ekranı)                         -->
+  <!-- ============================================================== -->
+  <div id="tab-cockpit" class="space-y-4">
+    <!-- News Warning Banner (NewsGuard Alert) -->
+    <div id="news-blackout-alert" class="hidden bg-amber-950/90 border border-amber-600/80 text-amber-200 px-4 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-between shadow-lg animate-pulse">
+      <div class="flex items-center gap-2">
+        <span class="text-base">⚠️</span>
+        <span id="news-alert-text">YAKLAŞAN YÜKSEK ETKİLİ HABER: -- (Emir Girişi Donduruldu)</span>
       </div>
-      <div class="flex items-baseline gap-2 mt-1">
-        <div id="live-price" class="text-2xl font-black text-gray-100 font-mono">---.---</div>
-        <div id="price-change" class="text-xs font-bold text-emerald-400">Canlı</div>
+      <span class="text-[10px] bg-amber-900 border border-amber-700 px-2 py-0.5 rounded text-amber-100 font-bold uppercase tracking-wider">NewsGuard Devrede</span>
+    </div>
+
+    <!-- Metric Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <!-- Price & FSM Card -->
+      <div class="bg-dark-900 border border-gray-800 rounded p-3 shadow-lg">
+        <div class="text-xs text-gray-400 uppercase tracking-wider flex justify-between">
+          <span>Anlık Fiyat & Durum</span>
+          <span id="card-symbol" class="text-blue-400 font-bold">EURUSD</span>
+        </div>
+        <div class="flex items-baseline gap-2 mt-1">
+          <div id="live-price" class="text-2xl font-black text-gray-100 font-num">---.---</div>
+          <div id="price-change" class="text-xs font-bold text-emerald-400 font-num">Canlı</div>
+        </div>
+        <div class="flex items-center gap-1.5 mt-2">
+          <span class="text-[10px] text-gray-400">FSM Adımı:</span>
+          <span id="fsm-badge" class="text-[11px] font-bold text-blue-300 bg-blue-950 px-1.5 py-0.5 rounded border border-blue-800">SCAN_BIAS</span>
+        </div>
       </div>
-      <div class="flex items-center gap-1.5 mt-2">
-        <span class="text-[10px] text-gray-400">FSM Adımı:</span>
-        <span id="fsm-badge" class="text-[11px] font-bold text-blue-300 bg-blue-950 px-1.5 py-0.5 rounded border border-blue-800">SCAN_BIAS</span>
+
+      <!-- AI & Market Regime Card -->
+      <div class="bg-dark-900 border border-gray-800 rounded p-3 shadow-lg">
+        <div class="text-xs text-gray-400 uppercase tracking-wider">AI Rejim & Skor (HMM)</div>
+        <div class="flex items-center gap-2 mt-1">
+          <span id="regime-badge" class="text-sm font-bold text-emerald-400 bg-emerald-950 border border-emerald-800 px-2 py-0.5 rounded">TREND</span>
+          <span id="score-badge" class="text-xs bg-blue-950 text-blue-300 border border-blue-800 px-2 py-0.5 rounded font-bold font-num">--/12 Skor</span>
+        </div>
+        <div class="text-[11px] text-gray-400 mt-2">
+          Başarı İhtimali: <span id="prob-badge" class="font-bold text-gray-200 font-num">--%</span> (CatBoost Onaylı)
+        </div>
+      </div>
+
+      <!-- SMT Divergence Card -->
+      <div class="bg-dark-900 border border-gray-800 rounded p-3 shadow-lg">
+        <div class="text-xs text-gray-400 uppercase tracking-wider">SMT Divergence (DXY)</div>
+        <div class="flex items-center gap-2 mt-1">
+          <span id="smt-badge" class="text-xs font-bold text-purple-300 bg-purple-950 border border-purple-800 px-2 py-0.5 rounded">ANALİZ EDİLİYOR...</span>
+        </div>
+        <div id="smt-reason" class="text-[11px] text-gray-400 mt-2 truncate">Korelasyon motoru aktif</div>
+      </div>
+
+      <!-- News & Swap Guards Card -->
+      <div class="bg-dark-900 border border-gray-800 rounded p-3 shadow-lg">
+        <div class="text-xs text-gray-400 uppercase tracking-wider">Piyasa Kalkanları</div>
+        <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+          <span id="news-guard" class="text-[11px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-1.5 py-0.5 rounded font-bold">Haber: Açık</span>
+          <span id="swap-guard" class="text-[11px] bg-gray-800 text-gray-300 border border-gray-700 px-1.5 py-0.5 rounded font-bold">Swap: Güvenli</span>
+        </div>
+        <div class="text-[11px] text-gray-400 mt-2">
+          Sonraki Rollover: <span class="font-bold text-amber-400 font-num">20:45 UTC</span>
+        </div>
       </div>
     </div>
 
-    <!-- AI & Market Regime Card -->
-    <div class="bg-gray-900 border border-gray-800 rounded p-3 shadow-lg">
-      <div class="text-xs text-gray-400 uppercase tracking-wider">AI Rejim & Skor (HMM)</div>
-      <div class="flex items-center gap-2 mt-1">
-        <span id="regime-badge" class="text-sm font-bold text-emerald-400 bg-emerald-950 border border-emerald-800 px-2 py-0.5 rounded">TREND</span>
-        <span id="score-badge" class="text-xs bg-blue-950 text-blue-300 border border-blue-800 px-2 py-0.5 rounded font-bold">--/12 Skor</span>
-      </div>
-      <div class="text-[11px] text-gray-400 mt-2">
-        Başarı İhtimali: <span id="prob-badge" class="font-bold text-gray-200">--%</span> (CatBoost Onaylı)
-      </div>
-    </div>
+    <!-- Chart & SMC Visualizer Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <!-- Chart Box (2 cols) -->
+      <div class="lg:col-span-2 bg-dark-900 border border-gray-800 rounded p-3 flex flex-col shadow-xl">
+        <div class="flex items-center justify-between pb-2 mb-2 border-b border-gray-800">
+          <div class="flex items-center gap-2">
+            <span id="chart-title" class="font-bold text-sm text-gray-100 font-num">EURUSD</span>
+            <span id="chart-tf-label" class="text-xs text-blue-400 bg-blue-950 px-2 py-0.5 rounded border border-blue-800">H1 Zaman Dilimi</span>
+            <span id="candle-count" class="text-[11px] text-gray-400 font-num">-- Bar Yüklendi</span>
+          </div>
+          <div class="flex items-center gap-1">
+            <button onclick="selectTimeframe('H4')" id="tf-H4" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-2.5 py-1 rounded transition">H4</button>
+            <button onclick="selectTimeframe('H1')" id="tf-H1" class="text-xs bg-blue-600 text-white font-bold px-2.5 py-1 rounded transition">H1</button>
+            <button onclick="selectTimeframe('M15')" id="tf-M15" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-2.5 py-1 rounded transition">M15</button>
+          </div>
+        </div>
+        
+        <!-- Lightweight Chart Canvas Container -->
+        <div id="chart-container" class="w-full h-[400px] rounded bg-dark-950 relative"></div>
 
-    <!-- SMT Divergence Card -->
-    <div class="bg-gray-900 border border-gray-800 rounded p-3 shadow-lg">
-      <div class="text-xs text-gray-400 uppercase tracking-wider">SMT Divergence (DXY)</div>
-      <div class="flex items-center gap-2 mt-1">
-        <span id="smt-badge" class="text-xs font-bold text-purple-300 bg-purple-950 border border-purple-800 px-2 py-0.5 rounded">ANALİZ EDİLİYOR...</span>
+        <!-- SMC Legend -->
+        <div class="flex flex-wrap items-center justify-between text-xs text-gray-400 mt-3 pt-2 border-t border-gray-800 px-1 gap-2">
+          <div class="flex items-center gap-3">
+            <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 bg-cyan-400 rounded-sm"></span> Extreme Order Block (OB MT)</span>
+            <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 bg-purple-400 rounded-sm"></span> Fair Value Gap (FVG CE %50)</span>
+          </div>
+          <div id="last-sync-time" class="text-[11px] text-gray-400 font-num">Senkron: Bekleniyor...</div>
+        </div>
       </div>
-      <div id="smt-reason" class="text-[11px] text-gray-400 mt-2 truncate">Korelasyon motoru aktif</div>
-    </div>
 
-    <!-- News & Swap Guards Card -->
-    <div class="bg-gray-900 border border-gray-800 rounded p-3 shadow-lg">
-      <div class="text-xs text-gray-400 uppercase tracking-wider">Piyasa Kalkanları</div>
-      <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
-        <span id="news-guard" class="text-[11px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-1.5 py-0.5 rounded">Haber: Açık</span>
-        <span id="swap-guard" class="text-[11px] bg-gray-800 text-gray-300 border border-gray-700 px-1.5 py-0.5 rounded">Swap: Güvenli</span>
-      </div>
-      <div class="text-[11px] text-gray-400 mt-2">
-        Sonraki Rollover: <span class="font-bold text-amber-400">20:45 UTC</span>
+      <!-- Active Trades & POI Pool (1 col) -->
+      <div class="bg-dark-900 border border-gray-800 rounded p-3 flex flex-col justify-between shadow-xl">
+        <div>
+          <div class="flex items-center justify-between border-b border-gray-800 pb-2 mb-3">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-gray-300">Algoritmik Pozisyon & Kurulum</h3>
+            <span class="text-[11px] text-emerald-400 bg-emerald-950 border border-emerald-800 px-2 py-0.5 rounded font-bold">12-72h Swing</span>
+          </div>
+
+          <div id="active-position-card" class="space-y-2.5">
+            <div class="bg-dark-950 border border-gray-800 p-3 rounded text-center text-xs text-gray-400">
+              <div class="text-blue-400 font-bold mb-1">Açık İşlem Yok</div>
+              <div class="text-[11px] text-gray-400">Piyasa taranıyor, onaylanan kurulum bekleniyor.</div>
+            </div>
+          </div>
+
+          <!-- Detected SMC Levels List -->
+          <div class="mt-3">
+            <div class="text-[11px] text-gray-400 font-bold uppercase mb-1.5 flex justify-between">
+              <span>Aktif POI & FVG Havuzu</span>
+              <span id="poi-count" class="text-blue-400 font-num">0 Seviye</span>
+            </div>
+            <div id="poi-list" class="space-y-1.5 max-h-56 overflow-y-auto text-[11px] font-num pr-1">
+              <div class="text-gray-400 text-center py-4">Seviyeler taranıyor...</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Action Logs -->
+        <div class="mt-3 pt-2.5 border-t border-gray-800">
+          <div class="text-[11px] text-gray-400 uppercase font-bold mb-1 flex justify-between">
+            <span>Canlı Olay Logları</span>
+            <span class="text-[10px] text-emerald-400">● Aktif</span>
+          </div>
+          <div id="event-logs" class="text-[11px] space-y-1 font-num text-gray-400 h-24 overflow-y-auto bg-dark-950 p-2 rounded border border-gray-800">
+          </div>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- Main Grid: Chart & SMC Visualizer -->
-  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-    <!-- Chart Box (2 cols) -->
-    <div class="lg:col-span-2 bg-gray-900 border border-gray-800 rounded p-3 flex flex-col shadow-xl">
-      <div class="flex items-center justify-between pb-2 mb-2 border-b border-gray-800">
+  <!-- ============================================================== -->
+  <!-- SEKME 1.5: İŞLEMLER & SİNYALLER MASASI (S2 Operasyonel Panel)  -->
+  <!-- ============================================================== -->
+  <div id="tab-operations" class="hidden space-y-4">
+    <!-- Komuta Başlığı & Otopilot Kontrol Barı -->
+    <div class="bg-dark-900 border border-gray-800 rounded p-3.5 flex flex-wrap items-center justify-between gap-3 shadow-xl">
+      <div>
         <div class="flex items-center gap-2">
-          <span id="chart-title" class="font-bold text-sm text-gray-100 font-mono">EURUSD</span>
-          <span id="chart-tf-label" class="text-xs text-blue-400 bg-blue-950 px-2 py-0.5 rounded border border-blue-800">H1 Zaman Dilimi</span>
-          <span id="candle-count" class="text-[11px] text-gray-400">-- Bar Yüklendi</span>
+          <h2 class="text-sm font-bold text-gray-100">Sinyalci Mumcu • SMC & FSM İşlemler Masası</h2>
+          <span class="text-[10px] bg-blue-950 border border-blue-800 text-blue-400 px-2 py-0.5 rounded font-mono">Biquote Canlı Kotasyon</span>
         </div>
-        <div class="flex items-center gap-1">
-          <button onclick="selectTimeframe('H4')" id="tf-H4" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-2.5 py-1 rounded transition">H4</button>
-          <button onclick="selectTimeframe('H1')" id="tf-H1" class="text-xs bg-blue-600 text-white font-bold px-2.5 py-1 rounded transition">H1</button>
-          <button onclick="selectTimeframe('M15')" id="tf-M15" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-2.5 py-1 rounded transition">M15</button>
-        </div>
+        <p class="text-xs text-gray-400 mt-0.5">Gerçek Zamanlı Fırsat Radarı, Sanal Kasa ve Otomatik Pozisyon İnfazı</p>
       </div>
-      
-      <!-- Lightweight Chart Canvas Container -->
-      <div id="chart-container" class="w-full h-[400px] rounded bg-gray-950 relative"></div>
 
-      <!-- SMC Legend -->
-      <div class="flex flex-wrap items-center justify-between text-xs text-gray-400 mt-3 pt-2 border-t border-gray-800 px-1 gap-2">
-        <div class="flex items-center gap-3">
-          <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 bg-cyan-400 rounded-sm"></span> Extreme Order Block</span>
-          <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 bg-purple-400 rounded-sm"></span> Fair Value Gap (CE %50)</span>
-          <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 bg-emerald-400 rounded-sm"></span> CISD Tetikleyici</span>
-        </div>
-        <div id="last-sync-time" class="text-[11px] text-gray-400 font-mono">Senkron: Bekleniyor...</div>
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <!-- Otopilot Simülasyon Toggle -->
+        <button id="op-autopilot-btn" onclick="toggleOpAutopilot()" class="px-3 py-1.5 rounded flex items-center gap-2 font-bold bg-emerald-950 border border-emerald-800 text-emerald-300 transition">
+          <span id="op-autopilot-dot" class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="op-autopilot-text">Otopilot Açık</span>
+        </button>
+
+        <!-- Şimdi Tara & İşle -->
+        <button id="op-scan-btn" onclick="triggerOpScanNow()" class="px-3 py-1.5 rounded bg-blue-600 hover:bg-blue-500 text-white font-bold flex items-center gap-1.5 transition">
+          <span>⚡ Şimdi Tara & İşle</span>
+        </button>
       </div>
     </div>
 
-    <!-- Active Trades & Confluence Radar (1 col) -->
-    <div class="bg-gray-900 border border-gray-800 rounded p-3 flex flex-col justify-between shadow-xl">
+    <!-- Sanal Kasa & Risk KPI Barı -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <!-- Kasa Bakiyesi -->
+      <div class="bg-dark-900 border border-gray-800 rounded p-3 shadow-lg">
+        <div class="text-[11px] text-gray-400 uppercase tracking-wider">Sanal Kasa</div>
+        <div id="op-balance" class="text-xl font-black text-gray-100 font-num mt-1">$50,000.00</div>
+        <div class="text-[10px] text-gray-400 mt-0.5">Başlangıç: <span id="op-initial-balance" class="font-num">$50,000.00</span></div>
+      </div>
+
+      <!-- Günlük Zarar (bugün kapanan zararlı işlemlerin toplamı) -->
+      <div class="bg-dark-900 border border-gray-800 rounded p-3 shadow-lg">
+        <div class="flex items-center justify-between">
+          <div class="text-[11px] text-gray-400 uppercase tracking-wider">Günlük Zarar</div>
+          <span id="op-circuit-badge" class="hidden text-[9px] font-bold px-1.5 py-0.5 rounded border"></span>
+        </div>
+        <div id="op-realized-pnl" class="text-xl font-black text-red-400 font-num mt-1">$0.00</div>
+        <div class="text-[10px] text-gray-400 mt-0.5"><span id="op-daily-loss-count" class="font-num font-bold">0</span> Zararlı İşlem</div>
+        <span id="op-closed-count" class="hidden">0</span>
+      </div>
+
+      <!-- Günlük Kâr (bugün kapanan kârlı işlemlerin toplamı) -->
+      <div class="bg-dark-900 border border-gray-800 rounded p-3 shadow-lg">
+        <div class="text-[11px] text-gray-400 uppercase tracking-wider">Günlük Kâr</div>
+        <div id="op-floating-pnl" class="text-xl font-black text-emerald-400 font-num mt-1">$0.00</div>
+        <div class="text-[10px] text-gray-400 mt-0.5"><span id="op-daily-profit-count" class="font-num font-bold">0</span> Kârlı İşlem · Yüzen: <span id="op-float-inline" class="font-num">$0.00</span></div>
+      </div>
+
+      <!-- Win Rate -->
+      <div class="bg-dark-900 border border-gray-800 rounded p-3 shadow-lg">
+        <div class="text-[11px] text-gray-400 uppercase tracking-wider">Başarı Oranı</div>
+        <div id="op-winrate" class="text-xl font-black text-blue-400 font-num mt-1">%0.0</div>
+        <div id="op-trade-counts" class="text-[10px] text-gray-400 mt-0.5">0 Kazanç / 0 Kayıp</div>
+      </div>
+
+      <!-- Risk / Hedef -->
+      <div class="bg-dark-900 border border-gray-800 rounded p-3 shadow-lg">
+        <div class="text-[11px] text-gray-400 uppercase tracking-wider">Risk / Hedef</div>
+        <div id="op-risk-amount" class="text-xl font-black text-amber-400 font-num mt-1">$500.00</div>
+        <div class="text-[10px] text-gray-400 mt-0.5">Hedef (1:2): <span id="op-target-amount" class="text-emerald-400 font-num font-bold">$1,000.00</span></div>
+      </div>
+
+      <!-- Açık Pozisyonlar -->
+      <div class="bg-dark-900 border border-gray-800 rounded p-3 shadow-lg">
+        <div class="text-[11px] text-gray-400 uppercase tracking-wider">Açık Pozisyonlar</div>
+        <div id="op-open-count" class="text-xl font-black text-purple-400 font-num mt-1">0 Aktif</div>
+        <div class="text-[10px] text-gray-400 mt-0.5"><span id="op-active-signals-count" class="font-bold text-gray-200">0</span> Sinyal Beklemede</div>
+      </div>
+    </div>
+
+    <!-- 5'Lİ FIRSAT RADARI (Market Prescreener Cards) -->
+    <div>
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="text-xs font-bold text-gray-300 uppercase tracking-wider flex items-center gap-1.5">
+          <span>⚡ Fırsat Radarı & Canlı Teknik Puanlama</span>
+          <span class="text-[10px] text-gray-400 font-normal">(10 EMA • 50 SMA • RSI • Order Block & FVG)</span>
+        </h3>
+        <span id="op-radar-lastscan" class="text-[11px] text-gray-400 font-num">Canlı taranıyor...</span>
+      </div>
+
+      <div id="op-radar-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+        <!-- Rendered dynamically via renderRadarCards() -->
+        <div class="p-3 bg-dark-900 border border-gray-800 rounded text-center text-gray-400 text-xs">Radar yükleniyor...</div>
+      </div>
+    </div>
+
+    <!-- AÇIK SANAL İŞLEMLER & ÜRETİLEN SİNYALLER BÖLÜMÜ -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <!-- Sol / Açık Sanal İşlemler Masası (1 Col) -->
+      <div class="bg-dark-900 border border-gray-800 rounded p-3 flex flex-col shadow-xl">
+        <div class="flex items-center justify-between pb-2 mb-2 border-b border-gray-800">
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs font-bold text-gray-200">Açık Sanal İşlemler</span>
+            <span id="op-open-badge" class="bg-blue-950 text-blue-300 border border-blue-800 text-[10px] font-bold px-1.5 rounded font-num">0</span>
+          </div>
+          <span class="text-[10px] text-gray-400">Canlı TP/SL İzleme</span>
+        </div>
+
+        <div id="op-positions-container" class="space-y-2 overflow-y-auto max-h-[380px] text-xs">
+          <!-- Rendered dynamically -->
+          <div class="p-4 text-center text-gray-400 bg-dark-950 rounded border border-gray-800/60">
+            Şu an açık bir sanal pozisyon bulunmuyor. Otopilot radarındaki fırsatlar bekleniyor.
+          </div>
+        </div>
+      </div>
+
+      <!-- Sağ / Üretilen Sinyaller Masası (2 Cols) -->
+      <div class="lg:col-span-2 bg-dark-900 border border-gray-800 rounded p-3 flex flex-col shadow-xl">
+        <div class="flex items-center justify-between pb-2 mb-2 border-b border-gray-800">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold text-gray-200">📢 Üretilen Sinyaller</span>
+            <div class="flex gap-1 text-[11px]">
+              <button id="op-sigtab-active" onclick="switchOpSignalsTab('active')" class="px-2 py-0.5 rounded font-bold bg-blue-600 text-white">Etkin Sinyaller (<span id="op-sig-active-count">0</span>)</button>
+              <button id="op-sigtab-closed" onclick="switchOpSignalsTab('closed')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white">Kapanan / Geçmiş (<span id="op-sig-closed-count">0</span>)</button>
+            </div>
+          </div>
+          <span class="text-[10px] text-emerald-400 font-num">A+ Kurumsal Confluence</span>
+        </div>
+
+        <div id="op-signals-container" class="space-y-2.5 overflow-y-auto max-h-[380px] text-xs pr-1">
+          <!-- Rendered dynamically -->
+          <div class="p-4 text-center text-gray-400 bg-dark-950 rounded border border-gray-800/60">
+            Henüz üretilmiş bir sinyal bulunmuyor. Radar otomatik tarama yapıyor.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================== -->
+  <!-- SEKME 2: STRATEJİ & BACKTEST LABORATUVARI                       -->
+  <!-- ============================================================== -->
+  <div id="tab-strategy" class="hidden space-y-4">
+    <!-- 11-Step FSM Pipeline Visualization -->
+    <div class="bg-dark-900 border border-gray-800 rounded p-4 shadow-xl">
+      <div class="flex items-center justify-between border-b border-gray-800 pb-2 mb-3">
+        <div>
+          <h2 class="text-sm font-bold text-gray-100 flex items-center gap-2">
+            11 Adımlı AI Swing Trade İş Akışı Pipeline'ı
+            <span class="text-[11px] text-emerald-400 bg-emerald-950 border border-emerald-800 px-2 py-0.5 rounded">Deterministik FSM</span>
+          </h2>
+          <p class="text-xs text-gray-400 mt-0.5">Bir işlemin taranmasından kâr realizasyonuna kadar geçen tüm algoritmik basamaklar.</p>
+        </div>
+        <div class="text-xs text-blue-400 font-num">Adım detayını görmek için üzerine tıklayın</div>
+      </div>
+
+      <!-- Steps Ribbon -->
+      <div id="strategy-steps-ribbon" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-11 gap-1.5 text-center text-xs">
+        <!-- Rendered dynamically via JS -->
+      </div>
+
+      <!-- Step Detail Modal / Box -->
+      <div id="step-detail-card" class="mt-3 p-3 bg-dark-950 border border-blue-900/60 rounded text-xs">
+        <div class="flex justify-between items-center text-blue-300 font-bold mb-1">
+          <span id="step-detail-title">Adım 1: SCAN_BIAS</span>
+          <span id="step-detail-tf" class="text-[10px] bg-blue-950 border border-blue-800 px-2 py-0.5 rounded text-blue-400">H4 / D1</span>
+        </div>
+        <div id="step-detail-logic" class="text-gray-300 mb-1">H4 fraktal swing yapısı ve piyasa akış yönü belirlenir.</div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] text-gray-400 pt-1 border-t border-gray-800">
+          <div><span class="text-gray-200 font-semibold">Tetikleyici Şart:</span> <span id="step-detail-trigger">Haftalık / Günlük seans başlangıcı</span></div>
+          <div><span class="text-gray-200 font-semibold">Koruyucu Aksiyon:</span> <span id="step-detail-action">Piyasa eğilimi (Bias) mühürlenir.</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Strategy Settings & Interactive Backtest Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <!-- Strategy Settings Form (1 col) - Accordion Mode -->
+      <div class="bg-dark-900 border border-gray-800 rounded-lg p-4 shadow-xl space-y-3">
+        <!-- Strategy Accordion Header with Controls -->
+        <div class="flex flex-wrap items-center justify-between border-b border-gray-800 pb-2.5 gap-2">
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-gray-200 flex items-center gap-2">
+              <span>Strateji Yapılandırması</span>
+              <span class="text-[10px] text-blue-400 font-normal bg-blue-950 border border-blue-800 px-1.5 py-0.2 rounded font-sans">Canlı Hot-Reload</span>
+            </h3>
+            <p class="text-[11px] text-gray-400">Algoritmik motor ve risk parametrelerini buradan yönetin.</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="toggleAllStrategyAccordions(true)" class="bg-dark-950 hover:bg-dark-800 border border-gray-800 text-gray-300 px-2 py-1 rounded text-[11px] transition">
+              Hepsini Aç
+            </button>
+            <button type="button" onclick="toggleAllStrategyAccordions(false)" class="bg-dark-950 hover:bg-dark-800 border border-gray-800 text-gray-300 px-2 py-1 rounded text-[11px] transition">
+              Hepsini Kapat
+            </button>
+          </div>
+        </div>
+
+        <!-- Strategy Accordion Stack -->
+        <div class="space-y-2.5 text-xs">
+
+          <!-- Accordion 1: Algoritmik SMC & Skorlama Parametreleri -->
+          <div class="bg-dark-950/80 border border-gray-800 rounded-lg overflow-hidden shadow transition-all">
+            <div onclick="toggleStrategyAccordion('strat-acc-algo', event)" class="flex justify-between items-center p-3 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
+              <div class="flex items-center gap-2">
+                <svg id="strat-acc-algo-chevron" class="w-4 h-4 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                </svg>
+                <span class="font-bold text-gray-200 text-xs">1. Algoritmik SMC & Skorlama</span>
+              </div>
+              <span class="text-[10px] text-gray-400 font-mono bg-dark-950 px-1.5 py-0.5 rounded border border-gray-800">Risk / TP / FVG</span>
+            </div>
+            <div id="strat-acc-algo-body" class="hidden p-3.5 border-t border-gray-800/70 bg-dark-950/40 space-y-2.5">
+              <div>
+                <label class="block text-gray-400 mb-1">İşlem Başına Sermaye Riski (%):</label>
+                <input type="number" id="strat-risk-pct" step="0.1" min="0.5" max="2.0" value="1.0" class="w-full bg-dark-950 border border-gray-800 rounded p-2 text-gray-100 font-num" />
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-gray-400 mb-1">TP1 R:R Oranı:</label>
+                  <input type="number" id="strat-tp1-rr" step="0.1" min="1.5" max="3.0" value="2.0" class="w-full bg-dark-950 border border-gray-800 rounded p-2 text-gray-100 font-num" />
+                </div>
+                <div>
+                  <label class="block text-gray-400 mb-1">TP1 Kâr Oranı (%):</label>
+                  <input type="number" id="strat-tp1-part" step="5" min="25" max="75" value="50" class="w-full bg-dark-950 border border-gray-800 rounded p-2 text-gray-100 font-num" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-gray-400 mb-1">Min. Skor Eşiği (0-12):</label>
+                  <input type="number" id="strat-min-score" step="1" min="6" max="11" value="8" class="w-full bg-dark-950 border border-gray-800 rounded p-2 text-gray-100 font-num" />
+                </div>
+                <div>
+                  <label class="block text-gray-400 mb-1">FVG Min. ATR Oranı:</label>
+                  <input type="number" id="strat-fvg-atr" step="0.1" min="0.3" max="1.0" value="0.5" class="w-full bg-dark-950 border border-gray-800 rounded p-2 text-gray-100 font-num" />
+                </div>
+              </div>
+
+              <button onclick="saveStrategySettings()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded text-xs transition mt-1 shadow-lg shadow-blue-900/20">
+                Stratejiyi Kaydet (Canlı Uygula)
+              </button>
+            </div>
+          </div>
+
+          <!-- Accordion 2: Sanal Kasa & Devre Kesici -->
+          <div class="bg-dark-950/80 border border-gray-800 rounded-lg overflow-hidden shadow transition-all">
+            <div onclick="toggleStrategyAccordion('strat-acc-wallet', event)" class="flex justify-between items-center p-3 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
+              <div class="flex items-center gap-2">
+                <svg id="strat-acc-wallet-chevron" class="w-4 h-4 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                </svg>
+                <span class="font-bold text-gray-200 text-xs">2. Sanal Kasa & Devre Kesici</span>
+              </div>
+              <span class="text-[10px] text-emerald-400 font-mono bg-dark-950 px-1.5 py-0.5 rounded border border-gray-800">Simülasyon</span>
+            </div>
+            <div id="strat-acc-wallet-body" class="hidden p-3.5 border-t border-gray-800/70 bg-dark-950/40 space-y-2.5">
+              <div>
+                <label class="block text-[11px] text-gray-400 mb-1">Sanal Kasa Başlangıç Sermayesi ($):</label>
+                <div class="flex gap-1.5">
+                  <input type="number" id="wallet-balance-input" step="5000" min="1000" value="50000" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-100 font-num text-xs" />
+                  <button type="button" onclick="event.stopPropagation(); resetWalletBalance()" class="bg-red-950 hover:bg-red-900 border border-red-800 text-red-300 font-bold px-2.5 py-1 rounded text-[11px] transition whitespace-nowrap">
+                    Sıfırla
+                  </button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[11px] text-gray-400 mb-1">İşlem Riski (%):</label>
+                  <input type="number" id="wallet-risk-pct" step="0.1" min="0.5" max="3.0" value="1.0" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-100 font-num text-xs" />
+                </div>
+                <div>
+                  <label class="block text-[11px] text-gray-400 mb-1">Günlük Devre Kesici (%):</label>
+                  <input type="number" id="wallet-dd-limit" step="0.5" min="1.0" max="10.0" value="3.0" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-100 font-num text-xs" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-[11px] text-gray-400 mb-1">İşlem Kapatma Sonrası Soğuma (Dakika):</label>
+                <input type="number" id="wallet-cooldown-min" step="0.5" min="0.1" max="60.0" value="1.0" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-100 font-num text-xs" />
+              </div>
+
+              <button type="button" onclick="saveWalletConfig()" class="w-full bg-dark-950 hover:bg-gray-800 border border-gray-800 text-gray-200 font-bold py-1.5 rounded text-xs transition">
+                Kasa & Risk Ayarlarını Kaydet
+              </button>
+            </div>
+          </div>
+
+          <!-- Accordion 3: Sinyal Yaşam Döngüsü (TTL) -->
+          <div class="bg-dark-950/80 border border-gray-800 rounded-lg overflow-hidden shadow transition-all">
+            <div onclick="toggleStrategyAccordion('strat-acc-lifecycle', event)" class="flex justify-between items-center p-3 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
+              <div class="flex items-center gap-2">
+                <svg id="strat-acc-lifecycle-chevron" class="w-4 h-4 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                </svg>
+                <span class="font-bold text-gray-200 text-xs">3. Sinyal Yaşam Döngüsü (TTL)</span>
+              </div>
+              <span class="text-[10px] text-blue-400 font-mono bg-dark-950 px-1.5 py-0.5 rounded border border-gray-800">TTL / Drift</span>
+            </div>
+            <div id="strat-acc-lifecycle-body" class="hidden p-3.5 border-t border-gray-800/70 bg-dark-950/40 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-gray-200 flex items-center gap-1.5">
+                  Sinyal Yaşam Döngüsü (TTL)
+                  <button type="button" onclick="event.stopPropagation(); goToKnowledgeLifecycle()" class="text-blue-400 hover:text-blue-300 text-[11px]" title="Bilgi Bankası'nda açıklamayı aç">ⓘ</button>
+                </span>
+                <label class="flex items-center gap-1.5 text-[11px] text-gray-400 cursor-pointer">
+                  <input type="checkbox" id="sig-enabled" class="accent-emerald-500" /> Aktif
+                </label>
+              </div>
+              <p class="text-[11px] text-gray-400">Süresi dolan, fiyatı kaçan ya da kurulumu bozulan sinyal otomatik düşer; bayat fiyatla işlem açılmaz.</p>
+
+              <div class="flex flex-wrap gap-1">
+                <button type="button" onclick="applySignalLifecyclePreset('measured')" class="px-2 py-0.5 rounded bg-emerald-950 border border-emerald-800 text-emerald-300 text-[10px] font-bold">Ölçüme Dayalı (Önerilen)</button>
+                <button type="button" onclick="applySignalLifecyclePreset('flat60')" class="px-2 py-0.5 rounded bg-dark-950 border border-gray-800 text-gray-300 text-[10px]">Sabit 60 dk</button>
+                <button type="button" onclick="applySignalLifecyclePreset('swing4h')" class="px-2 py-0.5 rounded bg-dark-950 border border-gray-800 text-gray-300 text-[10px]">Swing 4 saat</button>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[11px] text-gray-400 mb-1">Varsayılan Süre (dk):</label>
+                  <input type="number" id="sig-default-ttl" step="5" min="5" max="480" value="60" oninput="renderSigTtlTable()" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-100 font-num text-xs" />
+                </div>
+                <label class="flex items-end gap-1.5 text-[11px] text-gray-400 pb-1.5 cursor-pointer" title="Ömür en geç sinyal mumunu izleyen H1 mumunun kapanışında biter">
+                  <input type="checkbox" id="sig-cap-h1" onchange="renderSigTtlTable()" class="accent-blue-500" /> H1 kapanış tavanı
+                </label>
+              </div>
+
+              <div>
+                <div class="text-[11px] text-gray-400 mb-1">Sembol Bazlı Süre (dk):</div>
+                <div class="border border-gray-800 rounded bg-dark-950 max-h-44 overflow-y-auto">
+                  <table class="w-full text-[11px] font-num">
+                    <thead class="text-[10px] text-gray-500 uppercase border-b border-gray-800">
+                      <tr><th class="p-1.5 text-left">Sembol</th><th class="p-1.5 text-left">Süre</th><th class="p-1.5 text-left">Etkin</th><th class="p-1.5 text-left" title="24.11.2026 ölçümü: 2 saat sonra hâlâ girilebilir olma oranı">2s %</th></tr>
+                    </thead>
+                    <tbody id="sig-ttl-table" class="divide-y divide-gray-800/70 text-gray-300"></tbody>
+                  </table>
+                </div>
+                <div id="sig-ttl-warning" class="hidden text-[10px] text-amber-400 mt-1">⚠ 120 dk üzeri süre bayat sinyal riskini artırır; fiyat kayması ve SL/TP kontrolleri yine de çalışır.</div>
+              </div>
+
+              <div>
+                <label class="block text-[11px] text-gray-400 mb-1">Maks. Fiyat Kayması: <strong id="sig-drift-val" class="text-gray-200 font-num">0.25R</strong></label>
+                <input type="range" id="sig-max-drift" min="0.05" max="1.0" step="0.05" value="0.25" oninput="updateDriftPreview()" class="w-full accent-blue-500" />
+                <div id="sig-drift-preview" class="text-[10px] text-gray-400 font-num">Bu sınırda R:R 1:2.0 → 1:1.4</div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[11px] text-gray-400 mb-1">Kayma Yönü:</label>
+                  <select id="sig-drift-mode" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-100 text-xs">
+                    <option value="both">İki yönde</option>
+                    <option value="favorable_only">Sadece TP yönünde</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] text-gray-400 mb-1">Geçersiz Sinyali Elle Açma:</label>
+                  <select id="sig-manual-policy" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-100 text-xs">
+                    <option value="reject">Reddet</option>
+                    <option value="warn">Uyar ve onay iste</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="space-y-1.5">
+                <label class="flex items-center gap-1.5 text-[11px] text-gray-400 cursor-pointer">
+                  <input type="checkbox" id="sig-setup-loss" class="accent-blue-500" /> Kurulum bozulunca düşür
+                </label>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-[11px] text-gray-400 mb-1">Min. Skor:</label>
+                    <input type="number" id="sig-setup-min-score" step="5" min="0" max="100" value="60" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-100 font-num text-xs" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] text-gray-400 mb-1">Tolerans (tarama): <span id="sig-grace-sec" class="text-gray-500 font-num">≈ 54 sn</span></label>
+                    <input type="number" id="sig-setup-grace" step="1" min="1" max="20" value="3" oninput="document.getElementById('sig-grace-sec').innerText = '≈ ' + ((parseInt(this.value)||0)*18) + ' sn'" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-100 font-num text-xs" />
+                  </div>
+                </div>
+              </div>
+
+              <div id="sig-stats-strip" class="text-[10px] text-gray-400 bg-dark-950 border border-gray-800 rounded p-2 font-num">Son 7 gün: yükleniyor...</div>
+
+              <button type="button" onclick="saveSignalLifecycleSettings()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-1.5 rounded text-xs transition">
+                Yaşam Döngüsü Ayarlarını Kaydet
+              </button>
+            </div>
+          </div>
+
+          <!-- Accordion 4: Radar & Otopilot Pariteleri -->
+          <div class="bg-dark-950/80 border border-gray-800 rounded-lg overflow-hidden shadow transition-all">
+            <div onclick="toggleStrategyAccordion('strat-acc-watchlist', event)" class="flex justify-between items-center p-3 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
+              <div class="flex items-center gap-2">
+                <svg id="strat-acc-watchlist-chevron" class="w-4 h-4 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                </svg>
+                <span class="font-bold text-gray-200 text-xs">4. Radar & Otopilot Pariteleri</span>
+              </div>
+              <span id="strat-watchlist-count" class="text-[10px] text-blue-400 font-num font-bold bg-dark-950 px-2 py-0.5 rounded border border-gray-800">5 Aktif</span>
+            </div>
+            <div id="strat-acc-watchlist-body" class="hidden p-3.5 border-t border-gray-800/70 bg-dark-950/40 space-y-2.5">
+              <!-- Yeni Parite Ekle Formu -->
+              <div class="flex gap-1.5">
+                <input type="text" id="new-symbol-input" placeholder="Örn: USDCHF, BTCUSD" class="w-full bg-dark-950 border border-gray-800 rounded px-2 py-1 text-xs text-gray-100 font-mono uppercase" />
+                <button type="button" onclick="event.stopPropagation(); addNewWatchlistSymbol()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold px-3 py-1 rounded text-xs whitespace-nowrap transition">
+                  + Ekle
+                </button>
+              </div>
+
+              <p class="text-[11px] text-gray-400">Aktif takip edilen enstrümanlar (İşaretli olanlar taranır):</p>
+              <div id="strat-watchlist-items" class="space-y-1.5 text-xs text-gray-300 max-h-44 overflow-y-auto pr-1">
+                <!-- Dynamically populated via renderWatchlistManager() -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Accordion 5: Devre Kesici & Günlük Limit -->
+          <div class="bg-dark-950/80 border border-gray-800 rounded-lg overflow-hidden shadow transition-all">
+            <div onclick="toggleStrategyAccordion('strat-acc-circuit', event)" class="flex justify-between items-center p-3 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
+              <div class="flex items-center gap-2">
+                <svg id="strat-acc-circuit-chevron" class="w-4 h-4 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                </svg>
+                <span class="font-bold text-gray-200 text-xs">5. Devre Kesici & Günlük Limit</span>
+              </div>
+              <span id="circuit-status-badge" class="text-[10px] text-gray-400 font-mono bg-dark-950 px-1.5 py-0.5 rounded border border-gray-800">-</span>
+            </div>
+            <div id="strat-acc-circuit-body" class="hidden p-3.5 border-t border-gray-800/70 bg-dark-950/40 space-y-2.5">
+              <div id="circuit-live-state" class="text-[11px] text-gray-400 bg-dark-950 border border-gray-800 rounded p-2 font-num space-y-0.5">
+                <div>Bugünkü net: <span id="circuit-net" class="text-gray-200">-</span> / Limit: <span id="circuit-limit" class="text-gray-200">-</span></div>
+                <div>Durum: <span id="circuit-state-text" class="font-bold text-gray-200">-</span></div>
+                <div class="text-[10px] text-gray-500">Gün başlangıcı: <span id="circuit-day-start">-</span></div>
+              </div>
+
+              <label class="flex items-center justify-between gap-2 text-[11px] text-gray-300 cursor-pointer">
+                <span>Devre Kesici Aktif <span class="text-gray-500">(kapalıysa limit aşılsa da işlem açılır)</span></span>
+                <input type="checkbox" id="circuit-enabled" class="accent-blue-500 w-4 h-4" onchange="saveCircuitConfig()" />
+              </label>
+
+              <label class="flex items-center justify-between gap-2 text-[11px] text-gray-300 cursor-pointer">
+                <span>Kilitliyken sinyal üret <span class="text-gray-500">(yalnız işlem açma engellenir)</span></span>
+                <input type="checkbox" id="circuit-gen-signals" class="accent-blue-500 w-4 h-4" onchange="saveCircuitConfig()" />
+              </label>
+
+              <div>
+                <label class="block text-[11px] text-gray-400 mb-1">Gün Başlangıcı:</label>
+                <select id="circuit-day-boundary" onchange="saveCircuitConfig()" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-100 text-xs">
+                  <option value="utc">UTC 00:00</option>
+                  <option value="broker">Broker günü (22:00 UTC)</option>
+                </select>
+              </div>
+
+              <p class="text-[10px] text-gray-500">Günlük limit yüzdesi "2. Sanal Kasa & Devre Kesici" bölümünden ayarlanır (şu an: <span id="circuit-limit-pct" class="font-num">-</span>%).</p>
+
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" id="circuit-override-btn" onclick="event.stopPropagation(); toggleCircuitOverride()" class="bg-amber-950 hover:bg-amber-900 border border-amber-800 text-amber-300 font-bold py-1.5 rounded text-[11px] transition">
+                  Bugünkü Kilidi Aç
+                </button>
+                <button type="button" onclick="event.stopPropagation(); loadCircuitConfig()" class="bg-dark-950 hover:bg-gray-800 border border-gray-800 text-gray-200 font-bold py-1.5 rounded text-[11px] transition">
+                  Yenile
+                </button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Interactive Backtest Simulator (2 cols) -->
+      <div class="lg:col-span-2 bg-dark-900 border border-gray-800 rounded p-4 shadow-xl flex flex-col justify-between">
+        <div>
+          <div class="flex flex-wrap items-center justify-between border-b border-gray-800 pb-2 mb-3 gap-2">
+            <div>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-gray-200">İnteraktif Backtest Laboratuvarı</h3>
+              <p class="text-[11px] text-gray-400">Geçmiş veriler üzerinde SMC + FSM stratejisini test edin.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <input type="number" id="bt-balance" value="10000" step="1000" class="bg-dark-950 border border-gray-800 rounded px-2.5 py-1 text-xs text-gray-100 font-num w-28" title="Başlangıç Sermayesi ($)" />
+              <button onclick="runBacktestSimulation()" id="bt-run-btn" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded text-xs transition flex items-center gap-1.5">
+                <span>▶ Backtest'i Çalıştır</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- KPI Cards Grid -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
+            <div class="bg-dark-950 border border-gray-800 rounded p-2.5 text-center">
+              <div class="text-[10px] text-gray-400 uppercase">Kazanma Oranı</div>
+              <div id="bt-winrate" class="text-lg font-bold text-emerald-400 font-num">--%</div>
+              <div id="bt-trade-counts" class="text-[10px] text-gray-400 font-num">0 / 0 İşlem</div>
+            </div>
+            <div class="bg-dark-950 border border-gray-800 rounded p-2.5 text-center">
+              <div class="text-[10px] text-gray-400 uppercase">Profit Factor</div>
+              <div id="bt-pf" class="text-lg font-bold text-blue-400 font-num">--</div>
+              <div class="text-[10px] text-gray-400">Kâr / Zarar</div>
+            </div>
+            <div class="bg-dark-950 border border-gray-800 rounded p-2.5 text-center">
+              <div class="text-[10px] text-gray-400 uppercase">Maks. Drawdown</div>
+              <div id="bt-maxdd" class="text-lg font-bold text-amber-400 font-num">--%</div>
+              <div class="text-[10px] text-gray-400">Peak-to-Trough</div>
+            </div>
+            <div class="bg-dark-950 border border-gray-800 rounded p-2.5 text-center">
+              <div class="text-[10px] text-gray-400 uppercase">Net Kâr / Getiri</div>
+              <div id="bt-netprofit" class="text-lg font-bold text-emerald-400 font-num">$0.00</div>
+              <div id="bt-netprofit-pct" class="text-[10px] text-emerald-400 font-num">+0.00%</div>
+            </div>
+          </div>
+
+          <!-- Trade History Table -->
+          <div class="text-[11px] text-gray-400 font-bold uppercase mb-1">Simülasyon İşlem Listesi:</div>
+          <div class="overflow-x-auto max-h-48 border border-gray-800 rounded bg-dark-950">
+            <table class="w-full text-left text-xs font-num">
+              <thead class="bg-dark-900 border-b border-gray-800 text-gray-400 text-[10px] uppercase">
+                <tr>
+                  <th class="p-2">#</th>
+                  <th class="p-2">Yön</th>
+                  <th class="p-2">Giriş</th>
+                  <th class="p-2">Çıkış</th>
+                  <th class="p-2">Sonuç</th>
+                  <th class="p-2">PnL ($)</th>
+                </tr>
+              </thead>
+              <tbody id="bt-trades-table-body" class="divide-y divide-gray-800 text-gray-300">
+                <tr><td colspan="6" class="p-4 text-center text-gray-400">Henüz backtest çalıştırılmadı.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================== -->
+  <!-- SEKME 3: UYGULAMA & API AYARLARI                                -->
+  <!-- ============================================================== -->
+  <div id="tab-settings" class="hidden space-y-4">
+    <!-- Header with Quick Expand/Collapse & Save All -->
+    <div class="flex flex-wrap items-center justify-between border-b border-gray-800 pb-2 gap-2">
       <div>
-        <div class="flex items-center justify-between border-b border-gray-800 pb-2 mb-3">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-gray-300">Algoritmik Pozisyon & Kurulum</h3>
-          <span class="text-[11px] text-emerald-400 bg-emerald-950 border border-emerald-800 px-2 py-0.5 rounded font-bold">12-72h Swing</span>
-        </div>
+        <h2 class="text-sm font-bold text-gray-100 flex items-center gap-2">
+          <span>Uygulama, API & Entegrasyon Ayarları</span>
+          <span class="text-[10px] text-gray-400 bg-dark-800 px-2 py-0.5 rounded border border-gray-700">Akordiyon Modu</span>
+        </h2>
+        <p class="text-xs text-gray-400">Tüm harici servisler, API anahtarları ve çalışma parametreleri buradan yönetilir.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="toggleAllSettingsAccordions(true)" class="bg-dark-800 hover:bg-dark-700 border border-gray-700 text-gray-300 px-2.5 py-1.5 rounded text-xs transition">
+          Hepsini Aç
+        </button>
+        <button type="button" onclick="toggleAllSettingsAccordions(false)" class="bg-dark-800 hover:bg-dark-700 border border-gray-700 text-gray-300 px-2.5 py-1.5 rounded text-xs transition">
+          Hepsini Kapat
+        </button>
+        <button type="button" onclick="saveAllSettings()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-1.5 rounded text-xs transition shadow-lg shadow-blue-900/30">
+          Tüm Ayarları Kaydet
+        </button>
+      </div>
+    </div>
 
-        <div id="active-position-card" class="space-y-2.5">
-          <div class="bg-gray-950 border border-gray-800 p-3 rounded space-y-2">
-            <div class="flex justify-between items-center text-xs">
-              <span id="pos-title" class="font-bold text-emerald-400">EURUSD BUY (H1 POI)</span>
-              <span id="pos-lot" class="text-[11px] text-gray-300 font-mono">1.25 Lot</span>
-            </div>
-            <div class="grid grid-cols-3 text-[11px] text-gray-300 pt-1">
-              <div>Giriş: <span id="pos-entry" class="font-mono text-gray-100 font-bold">1.0940</span></div>
-              <div>SL: <span id="pos-sl" class="font-mono text-red-400 font-bold">1.0900</span></div>
-              <div>TP1: <span id="pos-tp1" class="font-mono text-emerald-400 font-bold">1.1020</span></div>
-            </div>
-            <div class="flex justify-between items-center text-[11px] pt-2 border-t border-gray-800 text-gray-400">
-              <span>Risk: %1.0 ($500)</span>
-              <span id="pos-pnl" class="text-emerald-400 font-bold text-xs">+$380.00 (+0.76%)</span>
+    <!-- Accordion Stack (Independent Collapsible Panels) -->
+    <div class="space-y-3 text-xs">
+      <!-- Accordion 1: Broker & Execution -->
+      <div class="bg-dark-900 border border-gray-800 rounded-lg shadow-xl overflow-hidden transition-all">
+        <div onclick="toggleSettingsAccordion('acc-broker', event)" class="flex justify-between items-center p-3.5 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
+          <div class="flex items-center gap-2.5">
+            <svg id="acc-broker-chevron" class="w-4 h-4 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+            </svg>
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-gray-200 text-sm">1. Broker & İnfaz Köprüsü</span>
+              <span class="text-[10px] text-gray-400 font-mono bg-dark-950 px-2 py-0.5 rounded border border-gray-800">MT5 / cTrader / Paper</span>
             </div>
           </div>
-        </div>
-
-        <!-- Detected SMC Levels List -->
-        <div class="mt-3">
-          <div class="text-[11px] text-gray-400 font-bold uppercase mb-1.5 flex justify-between">
-            <span>Aktif POI & FVG Havuzu</span>
-            <span id="poi-count" class="text-blue-400">0 Tespit</span>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="event.stopPropagation(); testTarget('broker')" class="text-[11px] bg-dark-950 hover:bg-gray-800 border border-gray-700 text-blue-400 px-2.5 py-1 rounded transition">
+              Bağlantıyı Test Et
+            </button>
           </div>
-          <div id="poi-list" class="space-y-1.5 max-h-36 overflow-y-auto text-[11px] font-mono pr-1">
-            <div class="text-gray-400 text-center py-4">Seviyeler taranıyor...</div>
+        </div>
+        <div id="acc-broker-body" class="hidden p-4 border-t border-gray-800/70 bg-dark-950/40 space-y-3">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label class="text-gray-400 block mb-1">Broker Türü:</label>
+              <select id="set-broker-type" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-200">
+                <option value="MT5">MetaTrader 5 (MT5)</option>
+                <option value="CTRADER">cTrader Open API</option>
+                <option value="PAPER">Paper Trading (Simülatör)</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-gray-400 block mb-1">Hesap Modu:</label>
+              <select id="set-account-mode" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-200">
+                <option value="DEMO">DEMO</option>
+                <option value="LIVE">LIVE (Canlı)</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label class="text-gray-400 block mb-1">Host / IP:</label>
+              <input type="text" id="set-server-host" value="127.0.0.1" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
+            </div>
+            <div>
+              <label class="text-gray-400 block mb-1">Port:</label>
+              <input type="number" id="set-server-port" value="8001" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label class="text-gray-400 block mb-1">Login ID:</label>
+              <input type="text" id="set-login-id" placeholder="51029384" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
+            </div>
+            <div>
+              <label class="text-gray-400 block mb-1">Şifre / Token:</label>
+              <input type="password" id="set-password" placeholder="••••••••" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- Quick Action Logs -->
-      <div class="mt-3 pt-2.5 border-t border-gray-800">
-        <div class="text-[11px] text-gray-400 uppercase font-bold mb-1 flex justify-between">
-          <span>Canlı Olay Logları</span>
-          <span class="text-[10px] text-emerald-400">● Aktif</span>
+      <!-- Accordion 2: Market Feeds -->
+      <div class="bg-dark-900 border border-gray-800 rounded-lg shadow-xl overflow-hidden transition-all">
+        <div onclick="toggleSettingsAccordion('acc-feeds', event)" class="flex justify-between items-center p-3.5 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
+          <div class="flex items-center gap-2.5">
+            <svg id="acc-feeds-chevron" class="w-4 h-4 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+            </svg>
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-gray-200 text-sm">2. Piyasa Veri Akışları (Data Feeds)</span>
+              <span class="text-[10px] text-gray-400 font-mono bg-dark-950 px-2 py-0.5 rounded border border-gray-800">Biquote / TwelveData / Finnhub</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="event.stopPropagation(); testTarget('biquote')" class="text-[11px] bg-dark-950 hover:bg-gray-800 border border-gray-700 text-blue-400 px-2.5 py-1 rounded transition">
+              Piyasa Akışını Test Et
+            </button>
+          </div>
         </div>
-        <div id="event-logs" class="text-[11px] space-y-1 font-mono text-gray-400 h-24 overflow-y-auto bg-gray-950 p-2 rounded border border-gray-800">
-          <div>[--:--:--] Sistem başlatıldı. Canlı barlar taranıyor...</div>
+        <div id="acc-feeds-body" class="hidden p-4 border-t border-gray-800/70 bg-dark-950/40 space-y-3">
+          <div>
+            <label class="text-gray-400 block mb-1">Birincil Veri Sağlayıcı:</label>
+            <select id="set-primary-feed" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-200">
+              <option value="BIQUOTE">Biquote.io (Gerçek Zamanlı WebSocket/REST)</option>
+              <option value="TWELVEDATA">TwelveData API</option>
+              <option value="FINNHUB">Finnhub Market Data</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-gray-400 block mb-1">TwelveData API Anahtarı:</label>
+            <input type="password" id="set-twelvedata-key" placeholder="••••••••" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
+          </div>
+          <div>
+            <label class="text-gray-400 block mb-1">Finnhub API Anahtarı (DXY Benchmark):</label>
+            <input type="password" id="set-finnhub-key" placeholder="••••••••" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
+          </div>
         </div>
       </div>
+
+      <!-- Accordion 3: LLM & AI Engine -->
+      <div class="bg-dark-900 border border-gray-800 rounded-lg shadow-xl overflow-hidden transition-all">
+        <div onclick="toggleSettingsAccordion('acc-llm', event)" class="flex justify-between items-center p-3.5 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
+          <div class="flex items-center gap-2.5">
+            <svg id="acc-llm-chevron" class="w-4 h-4 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+            </svg>
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-gray-200 text-sm">3. Yapay Zeka & LLM Sağlayıcı</span>
+              <span class="text-[10px] text-gray-400 font-mono bg-dark-950 px-2 py-0.5 rounded border border-gray-800">OpenRouter / Gemini / Groq</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="event.stopPropagation(); testTarget('llm')" class="text-[11px] bg-dark-950 hover:bg-gray-800 border border-gray-700 text-blue-400 px-2.5 py-1 rounded transition">
+              LLM Test Et
+            </button>
+          </div>
+        </div>
+        <div id="acc-llm-body" class="hidden p-4 border-t border-gray-800/70 bg-dark-950/40 space-y-3">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label class="text-gray-400 block mb-1">LLM Sağlayıcı:</label>
+              <select id="set-llm-provider" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-200">
+                <option value="openrouter">OpenRouter (Önerilen)</option>
+                <option value="litellm">LiteLLM Proxy</option>
+                <option value="gemini">Google Gemini API</option>
+                <option value="openai">OpenAI</option>
+                <option value="groq">Groq High-Speed</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-gray-400 block mb-1">Model Adı:</label>
+              <input type="text" id="set-llm-model" value="google/gemini-2.0-flash-exp:free" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
+            </div>
+          </div>
+          <div>
+            <label class="text-gray-400 block mb-1">LLM API Anahtarı:</label>
+            <input type="password" id="set-llm-key" placeholder="••••••••" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
+          </div>
+          <div class="text-[11px] text-gray-400">Ekonomik haber duygu analizi ve strateji onay katmanında kullanılır.</div>
+        </div>
+      </div>
+
+      <!-- Accordion 4: Notifications & Blackout Shields -->
+      <div class="bg-dark-900 border border-gray-800 rounded-lg shadow-xl overflow-hidden transition-all">
+        <div onclick="toggleSettingsAccordion('acc-shields', event)" class="flex justify-between items-center p-3.5 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
+          <div class="flex items-center gap-2.5">
+            <svg id="acc-shields-chevron" class="w-4 h-4 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+            </svg>
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-gray-200 text-sm">4. Bildirimler & Piyasa Kalkanları</span>
+              <span class="text-[10px] text-gray-400 font-mono bg-dark-950 px-2 py-0.5 rounded border border-gray-800">Telegram / News Blackout</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="event.stopPropagation(); testTarget('telegram')" class="text-[11px] bg-dark-950 hover:bg-gray-800 border border-gray-700 text-blue-400 px-2.5 py-1 rounded transition">
+              Test Bildirimi Gönder
+            </button>
+          </div>
+        </div>
+        <div id="acc-shields-body" class="hidden p-4 border-t border-gray-800/70 bg-dark-950/40 space-y-3">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label class="text-gray-400 block mb-1">Telegram Bot Token:</label>
+              <input type="password" id="set-tg-token" placeholder="••••••••" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
+            </div>
+            <div>
+              <label class="text-gray-400 block mb-1">Telegram Chat ID:</label>
+              <input type="text" id="set-tg-chat" placeholder="123456789" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label class="text-gray-400 block mb-1">Haber Öncesi Karartma (Dk):</label>
+              <input type="number" id="set-news-before" value="45" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
+            </div>
+            <div>
+              <label class="text-gray-400 block mb-1">Haber Sonrası Karartma (Dk):</label>
+              <input type="number" id="set-news-after" value="15" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================== -->
+  <!-- SEKME 4: BİLGİ BANKASI / SMC AKADEMİSİ                          -->
+  <!-- ============================================================== -->
+  <div id="tab-knowledge" class="hidden space-y-4">
+    <div class="border-b border-gray-800 pb-2">
+      <h2 class="text-sm font-bold text-gray-100">Sinyalci Mumcu SMC & Quant Algo Bilgi Bankası</h2>
+      <p class="text-xs text-gray-400">Bu platformda kullanılan tüm kavramlar, matematiksel kurallar ve risk disiplini kılavuzu.</p>
+    </div>
+
+    <!-- Dynamic Knowledge Sections Container -->
+    <div id="knowledge-sections-container" class="space-y-4">
+      <div class="text-xs text-gray-400 text-center py-6">Bilgi bankası yükleniyor...</div>
     </div>
   </div>
 
@@ -201,6 +983,39 @@
     let chart = null;
     let candleSeries = null;
     let activePriceLines = [];
+    let isChartInitialized = false;
+    let lastCandleCount = 0;
+    let activeTab = 'cockpit';
+
+    // Tab Switching
+    function switchTab(tab) {
+      activeTab = tab;
+      ['cockpit', 'operations', 'strategy', 'settings', 'knowledge'].forEach(t => {
+        const el = document.getElementById(`tab-${t}`);
+        const nav = document.getElementById(`nav-${t}`);
+        if (el) el.classList.add('hidden');
+        if (nav) nav.className = "px-3 py-1.5 rounded text-gray-400 hover:text-white transition flex items-center gap-1.5";
+      });
+      const activeEl = document.getElementById(`tab-${tab}`);
+      const activeNav = document.getElementById(`nav-${tab}`);
+      if (activeEl) activeEl.classList.remove('hidden');
+      if (activeNav) activeNav.className = "px-3 py-1.5 rounded font-bold tab-active transition flex items-center gap-1.5";
+
+      if (tab === 'cockpit' && chart) {
+        const container = document.getElementById('chart-container');
+        chart.applyOptions({ width: container.clientWidth });
+      } else if (tab === 'operations') {
+        loadOperationsData();
+      } else if (tab === 'strategy') {
+        loadStrategySteps();
+        loadWatchlistCheckboxes();
+        loadSignalLifecycleSettings();
+      } else if (tab === 'settings') {
+        loadSettingsForForm();
+      } else if (tab === 'knowledge') {
+        loadKnowledgeBase();
+      }
+    }
 
     // Initialize Chart
     function initChart() {
@@ -213,19 +1028,19 @@
       chart = LightweightCharts.createChart(container, {
         width: container.clientWidth,
         height: 395,
-        layout: { background: { color: '#030712' }, textColor: '#9ca3af' },
-        grid: { vertLines: { color: '#111827' }, horzLines: { color: '#111827' } },
+        layout: { background: { color: '#06090e' }, textColor: '#9ca3af' },
+        grid: { vertLines: { color: '#111723' }, horzLines: { color: '#111723' } },
         crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
-        timeScale: { borderColor: '#374151', timeVisible: true, secondsVisible: false },
+        timeScale: { borderColor: '#1e293b', timeVisible: true, secondsVisible: false },
         rightPriceScale: {
-          borderColor: '#374151',
+          borderColor: '#1e293b',
           autoScale: true
         }
       });
 
       candleSeries = chart.addCandlestickSeries({
-        upColor: '#10b981', downColor: '#ef4444',
-        borderVisible: false, wickUpColor: '#10b981', wickDownColor: '#ef4444',
+        upColor: '#0ecb81', downColor: '#f6465d',
+        borderVisible: false, wickUpColor: '#0ecb81', wickDownColor: '#f6465d',
         priceFormat: {
           type: 'price',
           precision: precision,
@@ -234,47 +1049,69 @@
       });
 
       window.addEventListener('resize', () => {
-        if (chart) chart.applyOptions({ width: container.clientWidth });
+        if (chart && activeTab === 'cockpit') chart.applyOptions({ width: container.clientWidth });
       });
     }
 
-    initChart();
-
-    function logEvent(msg) {
+    function logEvent(text) {
       const logs = document.getElementById('event-logs');
-      const timeStr = new Date().toLocaleTimeString();
+      const time = new Date().toLocaleTimeString();
       const div = document.createElement('div');
-      div.innerHTML = `[${timeStr}] ${msg}`;
+      div.innerText = `[${time}] ${text}`;
       logs.prepend(div);
       if (logs.children.length > 20) logs.removeChild(logs.lastChild);
     }
 
-    async function fetchLiveMarketData() {
+    // Live Market Data Fetch
+    async function fetchLiveMarketData(isFullReset = false) {
       try {
-        const res = await fetch(`/api/v1/market/state?timeframe=${currentTimeframe}`);
+        const res = await fetch(`/api/v1/market/state?symbol=${currentSymbol}&timeframe=${currentTimeframe}`);
         const data = await res.json();
         
         if (!data || !data.candles || data.candles.length === 0) return;
+        if (data.symbol && data.symbol !== currentSymbol) return;
 
-        // 1. Update Candles
-        candleSeries.setData(data.candles);
-        document.getElementById('candle-count').innerText = `${data.candles.length} Bar Yüklendi`;
+        const precision = currentSymbol.includes('XAU') ? 2 : 5;
+
+        // 1. Efficient Candle Updates (Normalized to Local Browser Timezone)
+        const tzOffsetSec = -(new Date().getTimezoneOffset() * 60);
+        const localizedCandles = data.candles.map(c => ({
+          ...c,
+          time: c.time + tzOffsetSec
+        }));
+
+        if (isFullReset || !isChartInitialized) {
+          candleSeries.setData(localizedCandles);
+          if (chart && chart.timeScale) {
+            chart.timeScale().fitContent();
+          }
+          isChartInitialized = true;
+          lastCandleCount = localizedCandles.length;
+        } else {
+          if (localizedCandles.length !== lastCandleCount) {
+            candleSeries.setData(localizedCandles);
+            lastCandleCount = localizedCandles.length;
+          } else {
+            candleSeries.update(localizedCandles[localizedCandles.length - 1]);
+          }
+        }
+        document.getElementById('candle-count').innerText = `${data.candles.length} Bar (${new Date().getTimezoneOffset() === -180 ? 'TSİ UTC+3' : 'Yerel Saat'})`;
 
         // 2. Update Live Price
         const price = data.current_price;
         const priceEl = document.getElementById('live-price');
         if (lastPrice !== null) {
           if (price > lastPrice) {
-            priceEl.className = "text-2xl font-black text-gray-100 font-mono price-flash-up";
-            document.getElementById('price-change').innerText = `▲ ${(price - lastPrice > 0 ? '+' : '')}${(price - lastPrice).toFixed(5)}`;
-            document.getElementById('price-change').className = "text-xs font-bold text-emerald-400";
+            priceEl.className = "text-2xl font-black text-gray-100 font-num price-flash-up";
+            document.getElementById('price-change').innerText = `▲ ${(price - lastPrice > 0 ? '+' : '')}${(price - lastPrice).toFixed(precision)}`;
+            document.getElementById('price-change').className = "text-xs font-bold text-emerald-400 font-num";
           } else if (price < lastPrice) {
-            priceEl.className = "text-2xl font-black text-gray-100 font-mono price-flash-down";
-            document.getElementById('price-change').innerText = `▼ ${(price - lastPrice).toFixed(5)}`;
-            document.getElementById('price-change').className = "text-xs font-bold text-red-400";
+            priceEl.className = "text-2xl font-black text-gray-100 font-num price-flash-down";
+            document.getElementById('price-change').innerText = `▼ ${(price - lastPrice).toFixed(precision)}`;
+            document.getElementById('price-change').className = "text-xs font-bold text-red-400 font-num";
           }
         }
-        priceEl.innerText = price.toFixed(currentSymbol.includes('XAU') ? 2 : 5);
+        priceEl.innerText = price.toFixed(precision);
         lastPrice = price;
 
         // 3. Update Badges
@@ -296,29 +1133,90 @@
           document.getElementById('smt-reason').innerText = 'Korelasyon senkron';
         }
 
-        // 4. Draw SMC Price Lines (Filter to closest 2 FVGs and 2 OBs to avoid label overlap)
+        // Update Guards Badges & Alert Banner
+        if (data.guards) {
+          const newsEl = document.getElementById('news-guard');
+          if (data.guards.news_blackout) {
+            newsEl.innerText = "Haber: BLOKAJ";
+            newsEl.className = "text-[11px] bg-red-950 text-red-300 border border-red-800 px-1.5 py-0.5 rounded animate-pulse font-bold";
+          } else {
+            newsEl.innerText = "Haber: Açık";
+            newsEl.className = "text-[11px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-1.5 py-0.5 rounded font-bold";
+          }
+
+          const swapEl = document.getElementById('swap-guard');
+          if (data.guards.swap_rollover) {
+            swapEl.innerText = "Swap: BLOKAJ (Rollover)";
+            swapEl.className = "text-[11px] bg-amber-950 text-amber-300 border border-amber-800 px-1.5 py-0.5 rounded font-bold animate-pulse";
+          } else {
+            swapEl.innerText = "Swap: Güvenli";
+            swapEl.className = "text-[11px] bg-gray-800 text-gray-300 border border-gray-700 px-1.5 py-0.5 rounded font-bold";
+          }
+
+          // News Alert Banner update
+          const alertBanner = document.getElementById('news-blackout-alert');
+          const alertText = document.getElementById('news-alert-text');
+          if (alertBanner && alertText) {
+            if (data.guards.news_blackout) {
+              alertBanner.classList.remove('hidden');
+              const ev = (data.guards.upcoming_news && data.guards.upcoming_news.length > 0) ? data.guards.upcoming_news[0] : null;
+              if (ev) {
+                alertText.innerText = `YAKLAŞAN KRİTİK HABER: ${ev.currency} ${ev.title} (${ev.minutes_remaining} dk kaldı) — Emir Girişi Donduruldu`;
+              } else {
+                alertText.innerText = 'YÜKSEK ETKİLİ HABER PENCERESİ DEVREDE — Emir Girişi Donduruldu';
+              }
+            } else if (data.guards.upcoming_news && data.guards.upcoming_news.length > 0 && data.guards.upcoming_news[0].minutes_remaining <= 45 && data.guards.upcoming_news[0].minutes_remaining > 0) {
+              const ev = data.guards.upcoming_news[0];
+              alertBanner.classList.remove('hidden');
+              alertText.innerText = `DİKKAT: ${ev.currency} ${ev.title} (${ev.minutes_remaining} dk sonra) — İşlemler Koruma Altında`;
+            } else {
+              alertBanner.classList.add('hidden');
+            }
+          }
+        }
+
+        // Live Feed & Spread Info
+        if (data.feed) {
+          const spEl = document.getElementById('header-spread-val');
+          if (spEl && data.feed.spread_pips !== undefined) {
+            spEl.innerText = data.feed.spread_pips;
+          }
+          if (data.feed.is_ws_connected) {
+            const connEl = document.getElementById('connection-status');
+            if (connEl) {
+              connEl.innerHTML = '<span class="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400"></span> CANLI FEED (WS)';
+              connEl.className = 'text-xs text-emerald-400 bg-emerald-950 border border-emerald-800 px-2.5 py-1 rounded flex items-center gap-1.5 font-num';
+            }
+          }
+        }
+
+        // 4. Draw SMC Price Lines
         activePriceLines.forEach(l => candleSeries.removePriceLine(l));
         activePriceLines = [];
 
         const poiListEl = document.getElementById('poi-list');
         poiListEl.innerHTML = '';
-
         let count = 0;
-        // Draw most immediate 2 FVG CE %50 lines on chart
-        const primaryFvgs = data.fvgs.slice(-2);
-        primaryFvgs.forEach(f => {
-          const line = candleSeries.createPriceLine({
-            price: f.ce,
-            color: '#c084fc',
-            lineWidth: 1,
-            lineStyle: LightweightCharts.LineStyle.Dashed,
-            axisLabelVisible: true,
-            title: `FVG CE (${f.direction})`
-          });
-          activePriceLines.push(line);
-        });
 
-        // Add all FVGs to sidebar list
+        // Draw Unique Recent FVG Lines (max 2 unique levels)
+        const drawnFvgs = new Set();
+        for (let i = data.fvgs.length - 1; i >= 0 && activePriceLines.length < 2; i--) {
+          const f = data.fvgs[i];
+          const priceKey = f.ce.toFixed(precision);
+          if (!drawnFvgs.has(priceKey)) {
+            drawnFvgs.add(priceKey);
+            const line = candleSeries.createPriceLine({
+              price: f.ce,
+              color: '#a855f7',
+              lineWidth: 1,
+              lineStyle: LightweightCharts.LineStyle.Dashed,
+              axisLabelVisible: true,
+              title: `FVG CE (${f.direction})`
+            });
+            activePriceLines.push(line);
+          }
+        }
+
         data.fvgs.forEach(f => {
           count++;
           const item = document.createElement('div');
@@ -327,21 +1225,27 @@
           poiListEl.appendChild(item);
         });
 
-        // Draw most immediate 2 Order Block MT lines on chart
-        const primaryObs = data.obs.slice(-2);
-        primaryObs.forEach(ob => {
-          const line = candleSeries.createPriceLine({
-            price: ob.mt,
-            color: '#22d3ee',
-            lineWidth: 2,
-            lineStyle: LightweightCharts.LineStyle.Solid,
-            axisLabelVisible: true,
-            title: `OB MT (${ob.direction})`
-          });
-          activePriceLines.push(line);
-        });
+        // Draw Unique Recent OB Lines (max 2 unique levels)
+        const drawnObs = new Set();
+        let obLinesAdded = 0;
+        for (let i = data.obs.length - 1; i >= 0 && obLinesAdded < 2; i--) {
+          const ob = data.obs[i];
+          const priceKey = ob.mt.toFixed(precision);
+          if (!drawnObs.has(priceKey)) {
+            drawnObs.add(priceKey);
+            obLinesAdded++;
+            const line = candleSeries.createPriceLine({
+              price: ob.mt,
+              color: '#06b6d4',
+              lineWidth: 2,
+              lineStyle: LightweightCharts.LineStyle.Solid,
+              axisLabelVisible: true,
+              title: `OB MT (${ob.direction})`
+            });
+            activePriceLines.push(line);
+          }
+        }
 
-        // Add all OBs to sidebar list
         data.obs.forEach(ob => {
           count++;
           const item = document.createElement('div');
@@ -358,27 +1262,178 @@
       }
     }
 
+    function renderPositionsData(positions) {
+      const container = document.getElementById('active-position-card');
+      if (!positions || positions.length === 0) {
+        container.innerHTML = `
+          <div class="bg-dark-950 border border-gray-800 p-4 rounded-xl text-center text-xs text-gray-400">
+            <div class="text-blue-400 font-bold mb-1">Açık İşlem Yok</div>
+            <div class="text-[11px] text-gray-400">Piyasa taranıyor, onaylanan kurulum bekleniyor.</div>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = positions.map(p => {
+        const isBuy = (p.direction || '').toUpperCase().includes('BUY') || (p.direction || '').toUpperCase().includes('BULL');
+        const pnlVal = p.pnl || 0.0;
+        const isProfit = pnlVal >= 0;
+        const pnlColor = isProfit ? 'text-emerald-400' : 'text-red-400';
+        const pnlBadgeBg = isProfit ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-red-500/20 text-red-300 border border-red-500/30';
+        const pnlSign = isProfit ? '+' : '';
+        const isGoldOrIndex = (p.symbol || '').includes('XAU') || (p.symbol || '').includes('NAS') || (p.symbol || '').includes('TEC') || (p.symbol || '').includes('US30') || (p.symbol || '').includes('SPX');
+        const decimals = isGoldOrIndex ? 2 : 5;
+        const entryStr = Number(p.entry_price || 0).toFixed(decimals);
+        const currStr = Number(p.current_price || p.entry_price || 0).toFixed(decimals);
+        const slVal = p.sl ?? p.stop_loss;
+        const tpVal = p.tp1 ?? p.take_profit;
+        const slStr = (slVal !== null && slVal !== undefined && !isNaN(slVal)) ? Number(slVal).toFixed(decimals) : '-';
+        const tpStr = (tpVal !== null && tpVal !== undefined && !isNaN(tpVal)) ? Number(tpVal).toFixed(decimals) : '-';
+        const uid = p.signal_uid || `#SIG-${(p.symbol || 'POS').slice(0,3)}`;
+
+        // Risk & Reward tutarları
+        const maxRisk = Math.abs(p.max_risk_usd || 50.0);
+        const targetReward = Math.abs(p.target_pnl_usd || 100.0);
+
+        // Risk/Reward Slider pozisyonu (%0 = Tam SL, %50 = Giriş/Breakeven, %100 = Tam TP1)
+        let sliderPos = 50;
+        if (isProfit && targetReward > 0) {
+          sliderPos = 50 + (Math.min(pnlVal / targetReward, 1.0) * 50);
+        } else if (!isProfit && maxRisk > 0) {
+          sliderPos = 50 - (Math.min(Math.abs(pnlVal) / maxRisk, 1.0) * 50);
+        }
+        sliderPos = Math.max(3, Math.min(97, sliderPos)); // Çubuk kenarlarından taşmayı engelle
+
+        const leftBorderColor = isBuy ? 'border-l-emerald-500' : 'border-l-red-500';
+        const dirBadgeClass = isBuy
+          ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+          : 'bg-red-500/20 text-red-400 border border-red-500/30';
+
+        const distSlPips = p.distance_to_sl_pips ?? 0;
+        const distTpPips = p.distance_to_tp_pips ?? 0;
+        const entryTimeFormatted = p.entry_time ? new Date(p.entry_time).toLocaleTimeString() : '--:--:--';
+        const isCurrent = currentSymbol === p.symbol;
+        const activeRing = isCurrent ? 'ring-2 ring-blue-500/70 shadow-lg shadow-blue-950/40' : 'hover:border-blue-500/60';
+
+        return `
+          <div onclick="focusTradeChart('${p.symbol}', 'M15')" class="bg-[#0b0e14] border border-gray-800 rounded-xl p-3.5 space-y-3 shadow-xl border-l-4 ${leftBorderColor} cursor-pointer transition-all duration-200 hover:bg-[#0e121a] ${activeRing} group" title="${p.symbol} M15 grafiğini kokpitte açmak için tıklayın">
+            <!-- 1. Üst Bar: Sembol, Yön, Lot, ID, Durum ve Kapat Butonu -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-gray-800/80">
+              <div class="flex items-center gap-2">
+                <span class="text-base font-black text-white tracking-wide font-num group-hover:text-blue-300 transition">${p.symbol}</span>
+                <span class="text-[10px] bg-blue-950/80 text-blue-300 border border-blue-800/60 px-1.5 py-0.5 rounded font-bold font-mono group-hover:bg-blue-900 group-hover:text-white transition flex items-center gap-0.5">
+                  M15 ↗
+                </span>
+                <span class="text-[11px] font-black px-2 py-0.5 rounded ${dirBadgeClass}">${p.direction}</span>
+                <span class="text-[11px] font-medium text-gray-300 bg-gray-800/80 px-2 py-0.5 rounded font-num">${p.lot_size} Lot</span>
+                <span class="text-[11px] font-mono text-gray-400 hidden sm:inline">${uid}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="flex items-center gap-1.5 text-[11px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2.5 py-0.5 rounded-full">
+                  <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+                  ${p.fsm_state || 'IN_POSITION'}
+                </span>
+                <button onclick="event.stopPropagation(); closeSinglePosition(${p.id})" class="text-[11px] bg-[#3b1216] hover:bg-red-900/80 border border-red-800/80 text-red-200 px-3 py-1 rounded font-bold transition shadow-sm cursor-pointer" title="Pozisyonu piyasa fiyatından kapat">
+                  Kapat
+                </button>
+              </div>
+            </div>
+
+            <!-- 2. Ana Gövde: Sol Panel (PnL & Fiyat) + Sağ Panel (Seviyeler & Risk/Ödül Barı) -->
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+              <!-- Sol Panel: PnL & Güncel Fiyat -->
+              <div class="sm:col-span-5 bg-[#07090e] border border-gray-800/60 rounded-lg p-2.5 flex flex-col justify-between">
+                <div>
+                  <span class="text-[10px] uppercase font-bold tracking-wider text-gray-400 block">CANLI KÂR / ZARAR</span>
+                  <div class="flex items-baseline gap-2 mt-1">
+                    <span class="text-2xl font-black ${pnlColor} font-num">${pnlSign}$${Math.abs(pnlVal).toFixed(2)}</span>
+                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${pnlBadgeBg} font-num">${pnlSign}${p.pnl_pct || 0}%</span>
+                  </div>
+                </div>
+                <div class="mt-2.5 pt-2 border-t border-gray-800/60">
+                  <span class="text-[10px] uppercase font-bold tracking-wider text-gray-400 block">GÜNCEL FİYAT</span>
+                  <span class="text-xl font-black text-cyan-400 font-num tracking-wide mt-0.5 block">${currStr}</span>
+                </div>
+              </div>
+
+              <!-- Sağ Panel: Seviyeler, Risk/Reward Barı ve Zamanlama -->
+              <div class="sm:col-span-7 bg-[#07090e] border border-gray-800/60 rounded-lg p-2.5 flex flex-col justify-between space-y-2">
+                <!-- Seviyeler (3 Kolon) -->
+                <div class="grid grid-cols-3 gap-1 font-num pb-1.5 border-b border-gray-800/50">
+                  <div class="text-left">
+                    <span class="text-[10px] font-bold text-red-400 block uppercase">SL (${distSlPips}p)</span>
+                    <span class="text-xs font-bold text-red-400">${slStr}</span>
+                  </div>
+                  <div class="text-center">
+                    <span class="text-[10px] font-bold text-gray-400 block uppercase">GİRİŞ</span>
+                    <span class="text-xs font-bold text-gray-200">${entryStr}</span>
+                  </div>
+                  <div class="text-right">
+                    <span class="text-[10px] font-bold text-emerald-400 block uppercase">TP1 (${distTpPips}p)</span>
+                    <span class="text-xs font-bold text-emerald-400">${tpStr}</span>
+                  </div>
+                </div>
+
+                <!-- Risk/Ödül Slider (İlerleme Çubuğu) -->
+                <div class="pt-1">
+                  <div class="relative w-full h-2 rounded-full flex overflow-visible bg-gray-900 border border-gray-800">
+                    <!-- Sol Yarım (Zarar Bölgesi - Kırmızı) -->
+                    <div class="w-1/2 h-full rounded-l-full bg-gradient-to-r from-red-600/70 to-red-500/40 border-r border-gray-800/80"></div>
+                    <!-- Sağ Yarım (Kâr Bölgesi - Yeşil) -->
+                    <div class="w-1/2 h-full rounded-r-full bg-gradient-to-r from-emerald-500/40 to-emerald-500/80"></div>
+                    <!-- Canlı Fiyat İmleci (Thumb) -->
+                    <div class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 bg-white rounded-full shadow-[0_0_8px_rgba(255,255,255,0.9)] border border-gray-200 transition-all duration-300 pointer-events-none" style="left: ${sliderPos}%;"></div>
+                  </div>
+                  <!-- Alt Tutar Etiketleri: -$Risk / +$Reward -->
+                  <div class="flex justify-between items-center text-[10px] font-num mt-1.5 font-bold">
+                    <span class="text-red-400/90">-$${maxRisk.toFixed(0)}</span>
+                    <span class="text-emerald-400/90">+$${targetReward.toFixed(0)}</span>
+                  </div>
+                </div>
+
+                <!-- Meta: Giriş Saati & Açık Kalma Süresi -->
+                <div class="flex items-center justify-between text-[10px] text-gray-400 pt-1 border-t border-gray-800/50">
+                  <span class="flex items-center gap-1 font-num">
+                    <span class="text-gray-400">🕒 Giriş:</span>
+                    <span class="text-gray-300 font-bold">${entryTimeFormatted}</span>
+                  </span>
+                  <span class="font-mono text-amber-400 font-bold flex items-center gap-1 font-num">
+                    <span>⏱</span> ${p.holding_minutes || 0} dk açık
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    // Fetch and Render Open Positions
+    async function fetchPositions() {
+      try {
+        const res = await fetch('/api/v1/positions');
+        const data = await res.json();
+        renderPositionsData(data.positions || []);
+      } catch (err) {
+        console.error("Error fetching positions:", err);
+      }
+    }
+
     // Switch Symbol
     async function selectSymbol(sym) {
       currentSymbol = sym;
-      ['EURUSD', 'GBPUSD', 'XAUUSD'].forEach(s => {
-        const btn = document.getElementById(`sym-${s}`);
-        if (s === sym) {
-          btn.className = "px-2.5 py-1 rounded font-bold bg-blue-600 text-white transition";
-        } else {
-          btn.className = "px-2.5 py-1 rounded text-gray-400 hover:text-white transition";
-        }
-      });
+      isChartInitialized = false;
+      renderHeaderSymbols();
       document.getElementById('card-symbol').innerText = sym;
       document.getElementById('chart-title').innerText = sym;
       logEvent(`Sembol değiştirildi: ${sym}`);
       await fetch(`/api/v1/market/symbol?symbol=${sym}`, { method: 'POST' });
-      await fetchLiveMarketData();
+      await fetchLiveMarketData(true);
+      await fetchPositions();
     }
 
     // Switch Timeframe
     async function selectTimeframe(tf) {
       currentTimeframe = tf;
+      isChartInitialized = false;
       ['H4', 'H1', 'M15'].forEach(t => {
         const btn = document.getElementById(`tf-${t}`);
         if (t === tf) {
@@ -389,7 +1444,7 @@
       });
       document.getElementById('chart-tf-label').innerText = `${tf} Zaman Dilimi`;
       logEvent(`Zaman dilimi değiştirildi: ${tf}`);
-      await fetchLiveMarketData();
+      await fetchLiveMarketData(true);
     }
 
     // Connect WebSocket
@@ -400,7 +1455,7 @@
 
       ws.onopen = () => {
         document.getElementById('connection-status').innerHTML = '<span class="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400"></span> CANLI FEED (WS)';
-        document.getElementById('connection-status').className = 'text-xs text-emerald-400 bg-emerald-950 border border-emerald-800 px-2.5 py-1 rounded flex items-center gap-1.5';
+        document.getElementById('connection-status').className = 'text-xs text-emerald-400 bg-emerald-950 border border-emerald-800 px-2.5 py-1 rounded flex items-center gap-1.5 font-num';
         logEvent("WebSocket canlı bağlantısı kuruldu.");
       };
 
@@ -408,25 +1463,66 @@
         try {
           const msg = JSON.parse(event.data);
           if (msg.event === 'market_tick') {
-            fetchLiveMarketData();
+            const d = msg.data;
+            if (d && d.symbol && d.symbol !== currentSymbol) {
+              return; // Ignore tick meant for another symbol
+            }
+            if (d && d.current_price) {
+              const precision = (currentSymbol && currentSymbol.includes('XAU')) ? 2 : 5;
+              const priceEl = document.getElementById('live-price');
+              if (priceEl) priceEl.innerText = Number(d.current_price).toFixed(precision);
+              const regEl = document.getElementById('regime-badge');
+              if (regEl && d.regime) regEl.innerText = d.regime;
+              const scEl = document.getElementById('score-badge');
+              if (scEl && d.setup_score !== undefined) scEl.innerText = `${d.setup_score}/12 Skor`;
+              const prEl = document.getElementById('prob-badge');
+              if (prEl && d.setup_prob !== undefined) prEl.innerText = `${Math.round(d.setup_prob * 100)}%`;
+              
+              if (d.feed && d.feed.spread_pips !== undefined) {
+                const spEl = document.getElementById('header-spread-val');
+                if (spEl) spEl.innerText = d.feed.spread_pips;
+              }
+            }
+          } else if (msg.event === 'positions_tick') {
+            if (msg.data && msg.data.positions) {
+              renderPositionsData(msg.data.positions);
+              renderOperationsPositionsData(msg.data.positions);
+            }
+          } else if (msg.event === 'signals_tick') {
+            const d = msg.data || {};
+            if (d.signals_expired) logEvent(`${d.signals_expired} sinyal yaşam döngüsü kuralıyla düştü.`);
+            if (activeTab === 'operations') loadSignals(currentOpSignalTab);
           }
         } catch(e) {}
       };
 
       ws.onclose = () => {
         document.getElementById('connection-status').innerText = '○ YENİDEN BAĞLANILIYOR...';
-        document.getElementById('connection-status').className = 'text-xs text-amber-400 bg-amber-950 border border-amber-800 px-2.5 py-1 rounded';
+        document.getElementById('connection-status').className = 'text-xs text-amber-400 bg-amber-950 border border-amber-800 px-2.5 py-1 rounded font-num';
         setTimeout(connectWS, 3000);
       };
     }
 
-    // Control actions
-    async function triggerPanicClose() {
-      if (confirm("DİKKAT: Tüm açık pozisyonlar ve bekleyen emirler kapatılacak. Onaylıyor musunuz?")) {
+    // Panic Close & Pause
+    function askPanicClose() {
+      document.getElementById('panic-btn').classList.add('hidden');
+      document.getElementById('panic-confirm-box').classList.remove('hidden');
+    }
+
+    function cancelPanicClose() {
+      document.getElementById('panic-confirm-box').classList.add('hidden');
+      document.getElementById('panic-btn').classList.remove('hidden');
+    }
+
+    async function executePanicClose() {
+      cancelPanicClose();
+      try {
         const res = await fetch('/api/v1/control/panic_close', { method: 'POST' });
         const data = await res.json();
-        logEvent(`PANIC CLOSE tetiklendi: ${data.closed_count} işlem kapatıldı.`);
-        alert("Panic Close Tetiklendi! Kapatılan işlem: " + data.closed_count);
+        logEvent(`PANIC CLOSE uygulandı: ${data.closed_count} işlem kapatıldı.`);
+        fetchPositions();
+      } catch (e) {
+        logEvent(`Panic close hatası: ${e}`);
       }
     }
 
@@ -443,11 +1539,1422 @@
       logEvent(isPaused ? "Bot duraklatıldı." : "Bot devam ettirildi.");
     }
 
-    // Start
-    fetchLiveMarketData();
+    // ==========================================
+    // STRATEGY & BACKTEST FUNCTIONS
+    // ==========================================
+    let strategySteps = [];
+
+    async function loadStrategySteps() {
+      try {
+        const res = await fetch('/api/v1/strategy/steps');
+        const data = await res.json();
+        strategySteps = data.steps || [];
+
+        const ribbon = document.getElementById('strategy-steps-ribbon');
+        ribbon.innerHTML = strategySteps.map((s, idx) => `
+          <button onclick="selectStrategyStep(${idx})" id="step-btn-${idx}" class="p-2 rounded bg-dark-950 border ${idx === 0 ? 'border-blue-500 text-blue-400' : 'border-gray-800 text-gray-400'} hover:border-blue-600 transition flex flex-col items-center">
+            <span class="text-[10px] text-gray-400 font-num">Adım ${s.step}</span>
+            <span class="font-bold truncate w-full text-[11px]">${s.state}</span>
+          </button>
+        `).join('');
+
+        if (strategySteps.length > 0) selectStrategyStep(0);
+      } catch (e) {
+        console.error("Strategy steps load error:", e);
+      }
+    }
+
+    function selectStrategyStep(idx) {
+      strategySteps.forEach((_, i) => {
+        const btn = document.getElementById(`step-btn-${i}`);
+        if (btn) btn.className = i === idx 
+          ? "p-2 rounded bg-dark-950 border border-blue-500 text-blue-400 transition flex flex-col items-center"
+          : "p-2 rounded bg-dark-950 border border-gray-800 text-gray-400 hover:border-gray-700 transition flex flex-col items-center";
+      });
+
+      const s = strategySteps[idx];
+      if (!s) return;
+      document.getElementById('step-detail-title').innerText = `Adım ${s.step}: ${s.title} (${s.state})`;
+      document.getElementById('step-detail-tf').innerText = s.timeframe;
+      document.getElementById('step-detail-logic').innerText = s.logic;
+      document.getElementById('step-detail-trigger').innerText = s.trigger;
+      document.getElementById('step-detail-action').innerText = s.action;
+    }
+
+    async function saveStrategySettings() {
+      try {
+        const res = await fetch('/api/v1/settings');
+        const settings = await res.json();
+
+        settings.risk.max_risk_per_trade = parseFloat(document.getElementById('strat-risk-pct').value) / 100.0;
+        settings.risk.tp1_rr_ratio = parseFloat(document.getElementById('strat-tp1-rr').value);
+        settings.risk.tp1_partial_pct = parseFloat(document.getElementById('strat-tp1-part').value) / 100.0;
+
+        const putRes = await fetch('/api/v1/settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(settings)
+        });
+        const putData = await putRes.json();
+        alert("Strateji ayarları başarıyla kaydedildi ve canlı motora uygulandı!");
+        logEvent("Strateji ayarları güncellendi.");
+      } catch (e) {
+        alert("Ayar kaydedilemedi: " + e);
+      }
+    }
+
+    async function runBacktestSimulation() {
+      const btn = document.getElementById('bt-run-btn');
+      btn.innerHTML = '<span>⏳ Hesaplanıyor...</span>';
+      btn.disabled = true;
+
+      try {
+        const req = {
+          symbol: currentSymbol,
+          initial_balance: parseFloat(document.getElementById('bt-balance').value) || 10000.0,
+          risk_pct_per_trade: parseFloat(document.getElementById('strat-risk-pct').value) / 100.0 || 0.01,
+          tp1_rr_ratio: parseFloat(document.getElementById('strat-tp1-rr').value) || 2.0,
+          tp1_partial_pct: parseFloat(document.getElementById('strat-tp1-part').value) / 100.0 || 0.50,
+          min_score_threshold: parseInt(document.getElementById('strat-min-score').value) || 8,
+          fvg_min_atr_ratio: parseFloat(document.getElementById('strat-fvg-atr').value) || 0.5
+        };
+
+        const res = await fetch('/api/v1/backtest/run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(req)
+        });
+        const r = await res.json();
+
+        // Fill KPIs
+        document.getElementById('bt-winrate').innerText = `%${r.win_rate_pct}`;
+        document.getElementById('bt-trade-counts').innerText = `${r.winning_trades} Kâr / ${r.losing_trades} Zarar`;
+        document.getElementById('bt-pf').innerText = r.profit_factor;
+        document.getElementById('bt-maxdd').innerText = `-%${r.max_drawdown_pct}`;
+        
+        const isProfitable = r.net_profit >= 0;
+        const netEl = document.getElementById('bt-netprofit');
+        netEl.innerText = `${isProfitable ? '+' : ''}$${r.net_profit.toFixed(2)}`;
+        netEl.className = isProfitable ? "text-lg font-bold text-emerald-400 font-num" : "text-lg font-bold text-red-400 font-num";
+
+        const netPctEl = document.getElementById('bt-netprofit-pct');
+        netPctEl.innerText = `${isProfitable ? '+' : ''}${r.net_profit_pct.toFixed(2)}%`;
+        netPctEl.className = isProfitable ? "text-[10px] text-emerald-400 font-num" : "text-[10px] text-red-400 font-num";
+
+        // Fill Trades Table
+        const tbody = document.getElementById('bt-trades-table-body');
+        if (!r.trade_history || r.trade_history.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="6" class="p-3 text-center text-gray-400">Bu parametrelerle işlem sinyali oluşmadı.</td></tr>`;
+        } else {
+          tbody.innerHTML = r.trade_history.map(t => {
+            const isWin = t.pnl >= 0;
+            return `
+              <tr class="hover:bg-dark-900 transition">
+                <td class="p-2 text-gray-400">${t.id}</td>
+                <td class="p-2 font-bold ${t.direction === 'BULLISH' ? 'text-emerald-400' : 'text-red-400'}">${t.direction}</td>
+                <td class="p-2">${t.entry_price}</td>
+                <td class="p-2">${t.exit_price}</td>
+                <td class="p-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${isWin ? 'bg-emerald-950 text-emerald-400' : 'bg-red-950 text-red-400'}">${t.result}</span></td>
+                <td class="p-2 font-bold ${isWin ? 'text-emerald-400' : 'text-red-400'}">${isWin ? '+' : ''}$${t.pnl}</td>
+              </tr>`;
+          }).join('');
+        }
+
+        logEvent(`Backtest tamamlandı: ${r.total_trades} işlem, Winrate: %${r.win_rate_pct}, Net: $${r.net_profit}`);
+      } catch (err) {
+        alert("Backtest çalıştırılırken hata: " + err);
+      } finally {
+        btn.innerHTML = '<span>▶ Backtest Çalıştır</span>';
+        btn.disabled = false;
+      }
+    }
+
+    // ==========================================
+    // SETTINGS FUNCTIONS
+    // ==========================================
+    let cachedSettings = null;
+
+    async function loadSettingsForForm() {
+      try {
+        const res = await fetch('/api/v1/settings');
+        cachedSettings = await res.json();
+
+        // Broker
+        document.getElementById('set-broker-type').value = cachedSettings.broker?.broker_type || 'MT5';
+        document.getElementById('set-account-mode').value = cachedSettings.broker?.account_mode || 'DEMO';
+        document.getElementById('set-server-host').value = cachedSettings.broker?.server_host || '127.0.0.1';
+        document.getElementById('set-server-port').value = cachedSettings.broker?.server_port || 8001;
+        document.getElementById('set-login-id').value = cachedSettings.broker?.login_id || '';
+
+        // Feeds
+        document.getElementById('set-primary-feed').value = cachedSettings.feeds?.primary_provider || 'BIQUOTE';
+
+        // LLM
+        document.getElementById('set-llm-provider').value = cachedSettings.llm?.provider || 'openrouter';
+        document.getElementById('set-llm-model').value = cachedSettings.llm?.model_name || 'google/gemini-2.0-flash-exp:free';
+
+        // Shields
+        document.getElementById('set-news-before').value = cachedSettings.shields?.news_blackout_before_min || 45;
+        document.getElementById('set-news-after').value = cachedSettings.shields?.news_blackout_after_min || 15;
+      } catch (e) {
+        console.error("Settings load error:", e);
+      }
+    }
+
+    async function saveAllSettings() {
+      try {
+        if (!cachedSettings) {
+          const res = await fetch('/api/v1/settings');
+          cachedSettings = await res.json();
+        }
+
+        cachedSettings.broker.broker_type = document.getElementById('set-broker-type').value;
+        cachedSettings.broker.account_mode = document.getElementById('set-account-mode').value;
+        cachedSettings.broker.server_host = document.getElementById('set-server-host').value;
+        cachedSettings.broker.server_port = parseInt(document.getElementById('set-server-port').value);
+        cachedSettings.broker.login_id = document.getElementById('set-login-id').value;
+
+        const passVal = document.getElementById('set-password').value;
+        if (passVal && !passVal.includes('••••')) cachedSettings.broker.password = passVal;
+
+        cachedSettings.feeds.primary_provider = document.getElementById('set-primary-feed').value;
+        
+        cachedSettings.llm.provider = document.getElementById('set-llm-provider').value;
+        cachedSettings.llm.model_name = document.getElementById('set-llm-model').value;
+        const llmKeyVal = document.getElementById('set-llm-key').value;
+        if (llmKeyVal && !llmKeyVal.includes('••••')) cachedSettings.llm.api_key = llmKeyVal;
+
+        const tgToken = document.getElementById('set-tg-token').value;
+        if (tgToken && !tgToken.includes('••••')) cachedSettings.notifications.telegram_bot_token = tgToken;
+        cachedSettings.notifications.telegram_chat_id = document.getElementById('set-tg-chat').value;
+
+        cachedSettings.shields.news_blackout_before_min = parseInt(document.getElementById('set-news-before').value);
+        cachedSettings.shields.news_blackout_after_min = parseInt(document.getElementById('set-news-after').value);
+
+        const putRes = await fetch('/api/v1/settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(cachedSettings)
+        });
+        const putData = await putRes.json();
+        alert("Tüm uygulama ayarları başarıyla kaydedildi!");
+        logEvent("Uygulama ayarları güncellendi.");
+      } catch (e) {
+        alert("Ayarlar kaydedilemedi: " + e);
+      }
+    }
+
+    async function testTarget(target) {
+      try {
+        logEvent(`${target.toUpperCase()} bağlantı testi başlatıldı...`);
+        const res = await fetch('/api/v1/settings/test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ target: target })
+        });
+        const d = await res.json();
+        alert(`[${d.status}] ${d.target.toUpperCase()} Testi (${d.latency_ms} ms):\n${d.message}`);
+        logEvent(`${d.target.toUpperCase()} Testi Sonucu: ${d.status} (${d.latency_ms} ms)`);
+      } catch (e) {
+        alert("Test sırasında hata oluştu: " + e);
+      }
+    }
+
+    // ==============================================================
+    // AYARLAR AKORDİYON KONTROLLERİ (INDEPENDENT COLLAPSIBLE)
+    // ==============================================================
+    const SETTINGS_SECTIONS = ['acc-broker', 'acc-feeds', 'acc-llm', 'acc-shields'];
+
+    function toggleSettingsAccordion(sectionId, event) {
+      if (event) {
+        const targetTag = event.target.tagName ? event.target.tagName.toLowerCase() : '';
+        if (targetTag === 'button' || targetTag === 'input' || targetTag === 'select') {
+          return;
+        }
+      }
+
+      const body = document.getElementById(`${sectionId}-body`);
+      const icon = document.getElementById(`${sectionId}-chevron`);
+
+      if (!body) return;
+
+      const isClosed = body.classList.contains('hidden');
+      if (isClosed) {
+        body.classList.remove('hidden');
+        if (icon) {
+          icon.classList.add('rotate-180');
+          icon.classList.add('text-blue-400');
+        }
+      } else {
+        body.classList.add('hidden');
+        if (icon) {
+          icon.classList.remove('rotate-180');
+          icon.classList.remove('text-blue-400');
+        }
+      }
+    }
+
+    function toggleAllSettingsAccordions(openAll) {
+      SETTINGS_SECTIONS.forEach(secId => {
+        const body = document.getElementById(`${secId}-body`);
+        const icon = document.getElementById(`${secId}-chevron`);
+        if (!body) return;
+
+        if (openAll) {
+          body.classList.remove('hidden');
+          if (icon) {
+            icon.classList.add('rotate-180');
+            icon.classList.add('text-blue-400');
+          }
+        } else {
+          body.classList.add('hidden');
+          if (icon) {
+            icon.classList.remove('rotate-180');
+            icon.classList.remove('text-blue-400');
+          }
+        }
+      });
+    }
+
+    // ==============================================================
+    // DEVRE KESİCİ & GÜNLÜK LİMİT
+    // ==============================================================
+    let circuitCfg = null;
+
+    function fmtUsd(v) {
+      const n = Number(v || 0);
+      return `${n < 0 ? '-' : ''}$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
+    async function loadCircuitConfig() {
+      try {
+        const res = await fetch('/api/v1/operations/circuit-breaker');
+        const d = await res.json();
+        circuitCfg = d.config;
+        const st = d.state;
+
+        document.getElementById('circuit-enabled').checked = !!circuitCfg.enabled;
+        document.getElementById('circuit-gen-signals').checked = !!circuitCfg.generate_signals_when_locked;
+        document.getElementById('circuit-day-boundary').value = circuitCfg.day_boundary || 'utc';
+        document.getElementById('circuit-net').innerText = fmtUsd(st.daily_net_pnl);
+        document.getElementById('circuit-limit').innerText = fmtUsd(st.daily_loss_limit_usd);
+        document.getElementById('circuit-limit-pct').innerText = st.daily_drawdown_limit_pct;
+        document.getElementById('circuit-day-start').innerText = st.day_start ? st.day_start.replace('T', ' ').slice(0, 16) + ' UTC' : '-';
+
+        let text = 'Serbest', color = 'text-emerald-400', badge = 'Serbest', badgeCls = 'text-emerald-400';
+        if (st.locked) {
+          text = 'Limit aşıldı - yeni işlem kilitli'; color = 'text-red-400'; badge = 'Kilitli'; badgeCls = 'text-red-400';
+        } else if (st.limit_exceeded && !circuitCfg.enabled) {
+          text = 'Limit aşıldı - devre kesici kapalı'; color = 'text-amber-400'; badge = 'Kapalı'; badgeCls = 'text-amber-400';
+        } else if (st.limit_exceeded && st.override_active) {
+          text = 'Limit aşıldı - bugünkü kilit açıldı'; color = 'text-amber-400'; badge = 'Kilit Açık'; badgeCls = 'text-amber-400';
+        } else if (!circuitCfg.enabled) {
+          text = 'Devre kesici kapalı'; color = 'text-amber-400'; badge = 'Kapalı'; badgeCls = 'text-amber-400';
+        }
+        const stEl = document.getElementById('circuit-state-text');
+        stEl.innerText = text; stEl.className = `font-bold ${color}`;
+        const bEl = document.getElementById('circuit-status-badge');
+        bEl.innerText = badge;
+        bEl.className = `text-[10px] ${badgeCls} font-mono bg-dark-950 px-1.5 py-0.5 rounded border border-gray-800`;
+
+        const ob = document.getElementById('circuit-override-btn');
+        ob.innerText = st.override_active ? 'Bugünkü Kilidi Geri Al' : 'Bugünkü Kilidi Aç';
+      } catch (e) {
+        console.error('Circuit config load error:', e);
+      }
+    }
+
+    async function saveCircuitConfig() {
+      const body = {
+        enabled: document.getElementById('circuit-enabled').checked,
+        generate_signals_when_locked: document.getElementById('circuit-gen-signals').checked,
+        day_boundary: document.getElementById('circuit-day-boundary').value,
+        override_day: circuitCfg ? circuitCfg.override_day : null
+      };
+      try {
+        const res = await fetch('/api/v1/operations/circuit-breaker', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        const d = await res.json();
+        logEvent(`Devre kesici: ${d.config.enabled ? 'AKTİF' : 'KAPALI'}, kilitliyken sinyal: ${d.config.generate_signals_when_locked ? 'açık' : 'kapalı'}, gün: ${d.config.day_boundary}`);
+        await loadCircuitConfig();
+        loadOperationsSummary();
+      } catch (e) {
+        alert('Devre kesici ayarı kaydedilemedi: ' + e);
+        loadCircuitConfig();
+      }
+    }
+
+    async function toggleCircuitOverride() {
+      const want = document.getElementById('circuit-override-btn').innerText.includes('Aç');
+      try {
+        await fetch('/api/v1/operations/circuit-breaker/override-today', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ active: want })
+        });
+        logEvent(want ? 'Bugünkü devre kesici kilidi açıldı (yarın otomatik biter)' : 'Bugünkü kilit geri alındı');
+        await loadCircuitConfig();
+        loadOperationsSummary();
+      } catch (e) {
+        alert('İşlem başarısız: ' + e);
+      }
+    }
+
+    // ==============================================================
+    // STRATEJİ YAPILANDIRMASI AKORDİYON KONTROLLERİ
+    // ==============================================================
+    const STRATEGY_SECTIONS = [
+      'strat-acc-algo',
+      'strat-acc-wallet',
+      'strat-acc-lifecycle',
+      'strat-acc-watchlist',
+      'strat-acc-circuit'
+    ];
+
+    function toggleStrategyAccordion(sectionId, event) {
+      if (event) {
+        const targetTag = event.target.tagName ? event.target.tagName.toLowerCase() : '';
+        if (targetTag === 'button' || targetTag === 'input' || targetTag === 'select') {
+          return;
+        }
+      }
+
+      const body = document.getElementById(`${sectionId}-body`);
+      const icon = document.getElementById(`${sectionId}-chevron`);
+
+      if (!body) return;
+
+      const isClosed = body.classList.contains('hidden');
+      if (isClosed) {
+        body.classList.remove('hidden');
+        if (icon) {
+          icon.classList.add('rotate-180');
+          icon.classList.add('text-blue-400');
+        }
+      } else {
+        body.classList.add('hidden');
+        if (icon) {
+          icon.classList.remove('rotate-180');
+          icon.classList.remove('text-blue-400');
+        }
+      }
+    }
+
+    function toggleAllStrategyAccordions(openAll) {
+      STRATEGY_SECTIONS.forEach(secId => {
+        const body = document.getElementById(`${secId}-body`);
+        const icon = document.getElementById(`${secId}-chevron`);
+        if (!body) return;
+
+        if (openAll) {
+          body.classList.remove('hidden');
+          if (icon) {
+            icon.classList.add('rotate-180');
+            icon.classList.add('text-blue-400');
+          }
+        } else {
+          body.classList.add('hidden');
+          if (icon) {
+            icon.classList.remove('rotate-180');
+            icon.classList.remove('text-blue-400');
+          }
+        }
+      });
+    }
+
+    // ==========================================
+    // OPERASYONLAR & SİNYALLER MASASI (OPERATE HUB)
+    // ==========================================
+
+    let currentOpSignalTab = 'active';
+
+    async function loadOperationsData() {
+      await Promise.all([
+        loadOperationsSummary(),
+        loadRadarCards(),
+        loadOpenPositions(),
+        loadSignals(currentOpSignalTab)
+      ]);
+    }
+
+    async function loadOperationsSummary() {
+      try {
+        const res = await fetch('/api/v1/operations/summary');
+        const s = await res.json();
+
+        document.getElementById('op-balance').innerText = `$${s.current_balance.toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
+        document.getElementById('op-initial-balance').innerText = `$${s.initial_balance.toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
+
+        // Günlük Zarar (bugün kapanan zararlı işlemler) — her zaman kırmızı
+        const dailyLoss = s.daily_loss_usd || 0.0;
+        const realPnlEl = document.getElementById('op-realized-pnl');
+        if (realPnlEl) {
+          realPnlEl.innerText = `${dailyLoss < 0 ? '-' : ''}$${Math.abs(dailyLoss).toFixed(2)}`;
+          realPnlEl.className = "text-xl font-black text-red-400 font-num mt-1";
+        }
+        const lossCntEl = document.getElementById('op-daily-loss-count');
+        if (lossCntEl) lossCntEl.innerText = s.daily_loss_count || 0;
+
+        // Devre kesici rozeti
+        const cbEl = document.getElementById('op-circuit-badge');
+        if (cbEl) {
+          let txt = '', cls = '';
+          if (s.daily_circuit_breaker_active) { txt = 'KİLİTLİ'; cls = 'text-red-300 bg-red-950 border-red-800'; }
+          else if (s.circuit_limit_exceeded && !s.circuit_breaker_enabled) { txt = 'KİLİT KAPALI'; cls = 'text-amber-300 bg-amber-950 border-amber-800'; }
+          else if (s.circuit_limit_exceeded && s.circuit_override_active) { txt = 'KİLİT AÇILDI'; cls = 'text-amber-300 bg-amber-950 border-amber-800'; }
+          cbEl.innerText = txt;
+          cbEl.className = txt ? `text-[9px] font-bold px-1.5 py-0.5 rounded border ${cls}` : 'hidden';
+        }
+
+        // Günlük Kâr (bugün kapanan kârlı işlemler) — her zaman yeşil
+        const floatPnlEl = document.getElementById('op-floating-pnl');
+        if (floatPnlEl) {
+          floatPnlEl.innerText = `+$${(s.daily_profit_usd || 0.0).toFixed(2)}`;
+          floatPnlEl.className = "text-xl font-black text-emerald-400 font-num mt-1";
+        }
+        const profCntEl = document.getElementById('op-daily-profit-count');
+        if (profCntEl) profCntEl.innerText = s.daily_profit_count || 0;
+        const floatInline = document.getElementById('op-float-inline');
+        if (floatInline) {
+          const f = s.unrealized_pnl || 0.0;
+          floatInline.innerText = `${f >= 0 ? '+' : '-'}$${Math.abs(f).toFixed(2)}`;
+          floatInline.className = `font-num ${f >= 0 ? 'text-emerald-400' : 'text-red-400'}`;
+        }
+
+        document.getElementById('op-closed-count').innerText = s.total_trades_count;
+        document.getElementById('op-winrate').innerText = `%${s.win_rate_pct}`;
+        document.getElementById('op-trade-counts').innerText = `${s.winning_trades_count} Kazanç / ${s.losing_trades_count} Kayıp`;
+        document.getElementById('op-risk-amount').innerText = `$${s.risk_per_trade_usd.toFixed(2)}`;
+        document.getElementById('op-target-amount').innerText = `$${s.target_profit_usd.toFixed(2)}`;
+        document.getElementById('op-open-count').innerText = `${s.open_positions_count} Aktif`;
+        document.getElementById('op-open-badge').innerText = s.open_positions_count;
+
+        // Autopilot Button State
+        const btn = document.getElementById('op-autopilot-btn');
+        const dot = document.getElementById('op-autopilot-dot');
+        const txt = document.getElementById('op-autopilot-text');
+        if (s.enabled) {
+          btn.className = "px-3 py-1.5 rounded flex items-center gap-2 font-bold bg-emerald-950 border border-emerald-800 text-emerald-300 transition";
+          dot.className = "inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse";
+          txt.innerText = "Simülasyon Açık";
+        } else {
+          btn.className = "px-3 py-1.5 rounded flex items-center gap-2 font-bold bg-gray-900 border border-gray-700 text-gray-400 transition";
+          dot.className = "inline-block w-2 h-2 rounded-full bg-gray-500";
+          txt.innerText = "Simülasyon Kapalı";
+        }
+
+        if (s.last_scan_time) {
+          const t = new Date(s.last_scan_time).toLocaleTimeString();
+          document.getElementById('op-radar-lastscan').innerText = `Son Tarama: ${t}`;
+        }
+      } catch (e) {
+        console.error("Operations summary error:", e);
+      }
+    }
+
+    async function loadRadarCards(scanNow = false) {
+      try {
+        const res = await fetch(`/api/v1/screener/radar?scan_now=${scanNow}`);
+        const data = await res.json();
+        const grid = document.getElementById('op-radar-grid');
+
+        if (!data.candidates || data.candidates.length === 0) {
+          grid.innerHTML = '<div class="col-span-5 p-4 text-center text-gray-400">Takip listesinde parite bulunamadı.</div>';
+          return;
+        }
+
+        grid.innerHTML = data.candidates.map(c => {
+          const isBuy = c.setup === 'BUY';
+          const isSell = c.setup === 'SELL';
+          let badgeColor = 'bg-gray-800 text-gray-400 border-gray-700';
+          if (isBuy) badgeColor = 'bg-emerald-950 text-emerald-400 border-emerald-800';
+          if (isSell) badgeColor = 'bg-red-950 text-red-400 border-red-800';
+
+          const scoreColor = c.score >= 75 ? 'text-emerald-400' : (c.score >= 50 ? 'text-blue-400' : 'text-gray-400');
+          const isGold = c.ticker.includes('XAU');
+          const isNas = c.ticker.includes('NAS');
+          const decimals = (isGold || isNas) ? 2 : 5;
+
+          return `
+            <div class="bg-dark-900 border border-gray-800 hover:border-gray-700 rounded p-3 flex flex-col justify-between shadow-lg transition">
+              <div>
+                <div class="flex items-center justify-between pb-1.5 border-b border-gray-800">
+                  <span class="font-black text-sm text-gray-100 font-num tracking-wide">${c.ticker}</span>
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded border ${badgeColor}">${c.setup}</span>
+                    <span class="text-xs font-black font-num ${scoreColor}">${c.score}/100</span>
+                  </div>
+                </div>
+
+                <div class="my-2">
+                  <div class="text-lg font-black text-white font-num">$${c.price.toFixed(decimals)}</div>
+                  <div class="text-[10px] text-gray-400 flex justify-between mt-0.5">
+                    <span>RSI: <strong class="text-gray-300 font-num">${c.rsi}</strong></span>
+                    <span>10 EMA: <strong class="text-gray-300 font-num">${c.ema10}</strong></span>
+                  </div>
+                </div>
+
+                <p class="text-[11px] text-gray-300 line-clamp-3 leading-snug bg-dark-950 p-2 rounded border border-gray-800/60 mb-2">
+                  ${c.reason}
+                </p>
+              </div>
+
+              <div class="pt-2 border-t border-gray-800/80 flex items-center justify-between">
+                <span class="text-[10px] text-gray-500 font-num">OB:${c.obs_count} | FVG:${c.fvgs_count}</span>
+                <button onclick="goToCockpitSymbol('${c.ticker}')" class="text-[11px] text-blue-400 hover:text-blue-300 font-semibold flex items-center gap-0.5 transition">
+                  Kokpitte Aç →
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        if (data.last_scan) {
+          const t = new Date(data.last_scan).toLocaleTimeString();
+          document.getElementById('op-radar-lastscan').innerText = `Son Tarama: ${t}`;
+        }
+      } catch (e) {
+        console.error("Radar cards error:", e);
+      }
+    }
+
+    function renderOperationsPositionsData(pos) {
+      const container = document.getElementById('op-positions-container');
+      if (!container) return;
+
+      const badgeEl = document.getElementById('op-open-badge');
+      const countEl = document.getElementById('op-open-count');
+      if (badgeEl) badgeEl.innerText = pos.length;
+      if (countEl) countEl.innerText = `${pos.length} Aktif`;
+
+      // Yüzen PnL: Günlük Kâr kartını DEĞİL, kartın alt satırındaki "Yüzen" göstergesini günceller
+      // (Günlük Kâr/Zarar yalnızca loadOperationsSummary() ile bugün kapanan işlemlerden gelir).
+      const totalFloating = pos.reduce((acc, p) => acc + (p.pnl || 0.0), 0.0);
+      const floatInlineEl = document.getElementById('op-float-inline');
+      if (floatInlineEl) {
+        floatInlineEl.innerText = `${totalFloating >= 0 ? '+' : '-'}$${Math.abs(totalFloating).toFixed(2)}`;
+        floatInlineEl.className = `font-num ${totalFloating >= 0 ? 'text-emerald-400' : 'text-red-400'}`;
+      }
+
+      if (pos.length === 0) {
+        container.innerHTML = `
+          <div class="p-4 text-center text-gray-400 bg-dark-950 rounded border border-gray-800/60">
+            Şu an açık bir sanal pozisyon bulunmuyor. Otopilot radarındaki fırsatlar bekleniyor.
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = pos.map(p => {
+        const isBuy = p.direction === 'BUY' || p.direction === 'BULLISH';
+        const pnlVal = p.pnl || 0.0;
+        const isProfit = pnlVal >= 0;
+        const pnlColor = isProfit ? 'text-emerald-400' : 'text-red-400';
+        const pnlBadgeBg = isProfit ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-red-500/20 text-red-300 border border-red-500/30';
+        const pnlSign = isProfit ? '+' : '';
+        const uid = p.signal_uid || `#SIG-${p.symbol.slice(0,3)}-POS`;
+        const isGoldOrIndex = (p.symbol || '').includes('XAU') || (p.symbol || '').includes('NAS') || (p.symbol || '').includes('TEC') || (p.symbol || '').includes('US30') || (p.symbol || '').includes('SPX');
+        const decimals = isGoldOrIndex ? 2 : 5;
+        const entryStr = Number(p.entry_price || 0).toFixed(decimals);
+        const currStr = Number(p.current_price || p.entry_price || 0).toFixed(decimals);
+        const slVal = p.sl ?? p.stop_loss;
+        const tpVal = p.tp1 ?? p.take_profit;
+        const slStr = (slVal !== null && slVal !== undefined && !isNaN(slVal)) ? Number(slVal).toFixed(decimals) : '-';
+        const tpStr = (tpVal !== null && tpVal !== undefined && !isNaN(tpVal)) ? Number(tpVal).toFixed(decimals) : '-';
+
+        // Risk & Reward tutarları
+        const maxRisk = Math.abs(p.max_risk_usd || 50.0);
+        const targetReward = Math.abs(p.target_pnl_usd || 100.0);
+
+        // Risk/Reward Slider pozisyonu (%0 = Tam SL, %50 = Giriş/Breakeven, %100 = Tam TP1)
+        let sliderPos = 50;
+        if (isProfit && targetReward > 0) {
+          sliderPos = 50 + (Math.min(pnlVal / targetReward, 1.0) * 50);
+        } else if (!isProfit && maxRisk > 0) {
+          sliderPos = 50 - (Math.min(Math.abs(pnlVal) / maxRisk, 1.0) * 50);
+        }
+        sliderPos = Math.max(3, Math.min(97, sliderPos));
+
+        const leftBorderColor = isBuy ? 'border-l-emerald-500' : 'border-l-red-500';
+        const dirBadgeClass = isBuy
+          ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+          : 'bg-red-500/20 text-red-400 border border-red-500/30';
+
+        const distSlPips = p.distance_to_sl_pips ?? 0;
+        const distTpPips = p.distance_to_tp_pips ?? 0;
+        const entryTimeFormatted = p.entry_time ? new Date(p.entry_time).toLocaleTimeString() : '--:--:--';
+        const isCurrent = currentSymbol === p.symbol;
+        const activeRing = isCurrent ? 'ring-2 ring-blue-500/70 shadow-lg shadow-blue-950/40' : 'hover:border-blue-500/60';
+
+        return `
+          <div onclick="focusTradeChart('${p.symbol}', 'M15')" class="bg-[#0b0e14] border border-gray-800 rounded-xl p-3.5 space-y-3 shadow-xl border-l-4 ${leftBorderColor} cursor-pointer transition-all duration-200 hover:bg-[#0e121a] ${activeRing} group" title="${p.symbol} M15 grafiğini kokpitte açmak için tıklayın">
+            <!-- 1. Üst Bar: Sembol, Yön, Lot, ID, Durum ve Kapat Butonu -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-gray-800/80">
+              <div class="flex items-center gap-2">
+                <span class="text-base font-black text-white tracking-wide font-num group-hover:text-blue-300 transition">${p.symbol}</span>
+                <span class="text-[10px] bg-blue-950/80 text-blue-300 border border-blue-800/60 px-1.5 py-0.5 rounded font-bold font-mono group-hover:bg-blue-900 group-hover:text-white transition flex items-center gap-0.5">
+                  M15 ↗
+                </span>
+                <span class="text-[11px] font-black px-2 py-0.5 rounded ${dirBadgeClass}">${p.direction}</span>
+                <span class="text-[11px] font-medium text-gray-300 bg-gray-800/80 px-2 py-0.5 rounded font-num">${p.lot_size} Lot</span>
+                <span class="text-[11px] font-mono text-gray-400 hidden sm:inline">${uid}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="flex items-center gap-1.5 text-[11px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2.5 py-0.5 rounded-full">
+                  <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+                  ${p.fsm_state || 'IN_POSITION'}
+                </span>
+                <button onclick="event.stopPropagation(); closeSinglePosition(${p.id})" class="text-[11px] bg-[#3b1216] hover:bg-red-900/80 border border-red-800/80 text-red-200 px-3 py-1 rounded font-bold transition shadow-sm cursor-pointer" title="Pozisyonu piyasa fiyatından kapat">
+                  Kapat
+                </button>
+              </div>
+            </div>
+
+            <!-- 2. Ana Gövde: Sol Panel (PnL & Fiyat) + Sağ Panel (Seviyeler & Risk/Ödül Barı) -->
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+              <!-- Sol Panel: PnL & Güncel Fiyat -->
+              <div class="sm:col-span-5 bg-[#07090e] border border-gray-800/60 rounded-lg p-2.5 flex flex-col justify-between">
+                <div>
+                  <span class="text-[10px] uppercase font-bold tracking-wider text-gray-400 block">CANLI KÂR / ZARAR</span>
+                  <div class="flex items-baseline gap-2 mt-1">
+                    <span class="text-2xl font-black ${pnlColor} font-num">${pnlSign}$${Math.abs(pnlVal).toFixed(2)}</span>
+                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${pnlBadgeBg} font-num">${pnlSign}${p.pnl_pct || 0}%</span>
+                  </div>
+                </div>
+                <div class="mt-2.5 pt-2 border-t border-gray-800/60">
+                  <span class="text-[10px] uppercase font-bold tracking-wider text-gray-400 block">GÜNCEL FİYAT</span>
+                  <span class="text-xl font-black text-cyan-400 font-num tracking-wide mt-0.5 block">${currStr}</span>
+                </div>
+              </div>
+
+              <!-- Sağ Panel: Seviyeler, Risk/Reward Barı ve Zamanlama -->
+              <div class="sm:col-span-7 bg-[#07090e] border border-gray-800/60 rounded-lg p-2.5 flex flex-col justify-between space-y-2">
+                <!-- Seviyeler (3 Kolon) -->
+                <div class="grid grid-cols-3 gap-1 font-num pb-1.5 border-b border-gray-800/50">
+                  <div class="text-left">
+                    <span class="text-[10px] font-bold text-red-400 block uppercase">SL (${distSlPips}p)</span>
+                    <span class="text-xs font-bold text-red-400">${slStr}</span>
+                  </div>
+                  <div class="text-center">
+                    <span class="text-[10px] font-bold text-gray-400 block uppercase">GİRİŞ</span>
+                    <span class="text-xs font-bold text-gray-200">${entryStr}</span>
+                  </div>
+                  <div class="text-right">
+                    <span class="text-[10px] font-bold text-emerald-400 block uppercase">TP1 (${distTpPips}p)</span>
+                    <span class="text-xs font-bold text-emerald-400">${tpStr}</span>
+                  </div>
+                </div>
+
+                <!-- Risk/Ödül Slider (İlerleme Çubuğu) -->
+                <div class="pt-1">
+                  <div class="relative w-full h-2 rounded-full flex overflow-visible bg-gray-900 border border-gray-800">
+                    <!-- Sol Yarım (Zarar Bölgesi - Kırmızı) -->
+                    <div class="w-1/2 h-full rounded-l-full bg-gradient-to-r from-red-600/70 to-red-500/40 border-r border-gray-800/80"></div>
+                    <!-- Sağ Yarım (Kâr Bölgesi - Yeşil) -->
+                    <div class="w-1/2 h-full rounded-r-full bg-gradient-to-r from-emerald-500/40 to-emerald-500/80"></div>
+                    <!-- Canlı Fiyat İmleci (Thumb) -->
+                    <div class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 bg-white rounded-full shadow-[0_0_8px_rgba(255,255,255,0.9)] border border-gray-200 transition-all duration-300 pointer-events-none" style="left: ${sliderPos}%;"></div>
+                  </div>
+                  <!-- Alt Tutar Etiketleri: -$Risk / +$Reward -->
+                  <div class="flex justify-between items-center text-[10px] font-num mt-1.5 font-bold">
+                    <span class="text-red-400/90">-$${maxRisk.toFixed(0)}</span>
+                    <span class="text-emerald-400/90">+$${targetReward.toFixed(0)}</span>
+                  </div>
+                </div>
+
+                <!-- Meta: Giriş Saati & Açık Kalma Süresi -->
+                <div class="flex items-center justify-between text-[10px] text-gray-400 pt-1 border-t border-gray-800/50">
+                  <span class="flex items-center gap-1 font-num">
+                    <span class="text-gray-400">🕒 Giriş:</span>
+                    <span class="text-gray-300 font-bold">${entryTimeFormatted}</span>
+                  </span>
+                  <span class="font-mono text-amber-400 font-bold flex items-center gap-1 font-num">
+                    <span>⏱</span> ${p.holding_minutes || 0} dk açık
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function loadOpenPositions() {
+      try {
+        const res = await fetch('/api/v1/positions');
+        const data = await res.json();
+        renderOperationsPositionsData(data.positions || []);
+      } catch (e) {
+        console.error("Open positions error:", e);
+      }
+    }
+
+    async function closeSinglePosition(tradeId) {
+      if (!confirm(`İşlem #${tradeId} anlık piyasa fiyatından kapatılsın mı?`)) return;
+      try {
+        const res = await fetch(`/api/v1/positions/${tradeId}/close`, { method: 'POST' });
+        const d = await res.json();
+        if (d.status === 'ok') {
+          logEvent(`İşlem #${tradeId} manuel kapatıldı: Net PnL: $${d.pnl}`);
+          loadOperationsData();
+        } else {
+          alert("Hata: " + d.message);
+        }
+      } catch (e) {
+        alert("Hata: " + e);
+      }
+    }
+
+    async function loadSignals(status = 'active') {
+      try {
+        const query = status === 'active' ? 'status=ACTIVE' : 'status=CLOSED';
+        const res = await fetch(`/api/v1/signals?${query}`);
+        const data = await res.json();
+        const container = document.getElementById('op-signals-container');
+        const sigs = data.signals || [];
+
+        // Count update
+        const countRes = await fetch('/api/v1/signals');
+        const countData = await countRes.json();
+        const all = countData.signals || [];
+        const actCount = all.filter(s => s.status === 'ACTIVE').length;
+        const cloCount = all.filter(s => s.status !== 'ACTIVE').length;
+
+        document.getElementById('op-sig-active-count').innerText = actCount;
+        document.getElementById('op-sig-closed-count').innerText = cloCount;
+        document.getElementById('nav-signals-badge').innerText = actCount;
+        document.getElementById('op-active-signals-count').innerText = actCount;
+
+        if (sigs.length === 0) {
+          container.innerHTML = `
+            <div class="p-6 text-center text-gray-400 bg-dark-950 rounded border border-gray-800/60">
+              Bu filtrede sinyal bulunamadı. Otopilot radar taraması devam ediyor.
+            </div>`;
+          return;
+        }
+
+        const nowTs = Date.now();
+
+        container.innerHTML = sigs.map(s => {
+          const isBuy = s.direction === 'BUY' || s.direction === 'BULLISH';
+          const decimals = s.symbol.includes('XAU') ? 2 : 5;
+          const createdDt = new Date(s.created_at);
+          const timeStr = createdDt.toLocaleTimeString();
+          const elapsedMin = Math.max(0, Math.floor((nowTs - createdDt.getTime()) / 60000));
+          const uid = s.signal_uid || `#SIG-${s.symbol.slice(0,3)}-${s.id}`;
+
+          // Estimated Target and Risk in USD
+          const isGold = s.symbol.includes('XAU');
+          const isNas = s.symbol.includes('NAS') || s.symbol.includes('TEC');
+          const mult = isGold ? 100.0 : (isNas ? 100.0 : 10.0);
+          const lot = isGold ? 0.5 : (isNas ? 0.2 : 1.0);
+          const riskEst = Math.abs(s.entry_price - s.stop_loss) * lot * mult;
+          const tp1Est = Math.abs(s.take_profit_1 - s.entry_price) * lot * mult;
+          const tp2Est = Math.abs(s.take_profit_2 - s.entry_price) * lot * mult;
+
+          return `
+            <div class="bg-dark-950 border border-gray-800 hover:border-gray-700 rounded p-3 space-y-2.5 shadow-md transition">
+              <!-- Top Row: UID, Direction, Symbol, Score and Time -->
+              <div class="flex items-center justify-between pb-1.5 border-b border-gray-800/80">
+                <div class="flex items-center gap-2">
+                  <span class="text-[10px] font-mono font-bold bg-dark-900 text-blue-400 px-1.5 py-0.5 rounded border border-gray-800">${uid}</span>
+                  <span class="text-xs font-bold px-2 py-0.5 rounded ${isBuy ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-red-950 text-red-400 border border-red-800'} font-num">${s.direction}</span>
+                  <span class="font-black text-sm text-gray-100 font-num tracking-wide">${s.symbol} [${s.timeframe}]</span>
+                  <span class="text-[10px] bg-blue-950 text-blue-300 border border-blue-900 px-1.5 py-0.5 rounded font-bold font-num">${s.score}/100 SKOR</span>
+                </div>
+                <div class="text-[11px] text-gray-400 font-num flex items-center gap-1.5">
+                  <span>${timeStr}</span>
+                  <span class="text-amber-400/90 font-bold font-mono">(⏱ ${elapsedMin} dk önce)</span>
+                </div>
+              </div>
+
+              <!-- Price & Profit Target Matrix -->
+              <div class="grid grid-cols-4 gap-2 text-xs font-num bg-dark-900 p-2 rounded border border-gray-800/60">
+                <div>
+                  <span class="text-gray-400 text-[10px] block">GİRİŞ FİYATI</span>
+                  <span class="font-bold text-gray-100">$${s.entry_price.toFixed(decimals)}</span>
+                </div>
+                <div>
+                  <span class="text-gray-400 text-[10px] block">STOP LOSS (Risk)</span>
+                  <span class="font-bold text-red-400">$${s.stop_loss.toFixed(decimals)}</span>
+                  <span class="text-[10px] text-red-500/90 block">-$${riskEst.toFixed(1)}</span>
+                </div>
+                <div>
+                  <span class="text-gray-400 text-[10px] block">TP1 (1:2 Hedef)</span>
+                  <span class="font-bold text-emerald-400">$${s.take_profit_1.toFixed(decimals)}</span>
+                  <span class="text-[10px] text-emerald-500/90 block">+$${tp1Est.toFixed(1)}</span>
+                </div>
+                <div>
+                  <span class="text-gray-400 text-[10px] block">TP2 (1:4 Koşucu)</span>
+                  <span class="font-bold text-purple-400">$${s.take_profit_2.toFixed(decimals)}</span>
+                  <span class="text-[10px] text-purple-500/90 block">+$${tp2Est.toFixed(1)}</span>
+                </div>
+              </div>
+
+              <!-- SMC Reason Narrative -->
+              <p class="text-xs text-gray-300 leading-relaxed font-sans bg-dark-900/40 p-2 rounded border border-gray-800/40">
+                ${s.reason}
+              </p>
+
+              <!-- Sinyal Yaşam Döngüsü şeridi (ACTIVE) -->
+              ${s.status === 'ACTIVE' && s.expires_at ? renderSignalLifecycleStrip(s, decimals) : ''}
+
+              <!-- Actions if Active -->
+              ${s.status === 'ACTIVE' ? `
+                <div class="pt-2 border-t border-gray-800/60 flex items-center justify-between">
+                  <span class="text-[10px] text-gray-500">Kalıcı Takip Etiketi: <strong class="text-blue-400 font-mono">${uid}</strong></span>
+                  <div class="flex items-center gap-2">
+                    <button onclick="dismissSignal(${s.id})" class="px-2.5 py-1 rounded bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs font-semibold transition">
+                      Pas Geç
+                    </button>
+                    <button onclick="executeSignalManually(${s.id})" data-sig-exec="${s.id}" data-expires="${s.expires_at || ''}" ${s.valid === false ? 'disabled' : ''} class="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 disabled:bg-gray-800 disabled:text-gray-500 disabled:cursor-not-allowed text-white text-xs font-bold flex items-center gap-1 transition" title="${s.valid === false ? (s.pending_label || 'Sinyal geçersiz') : 'Canlı fiyattan işlem açar'}">
+                      <span>⚡ Canlıda Aç (Sanal / MT5)</span>
+                    </button>
+                  </div>
+                </div>
+              ` : `
+                <div class="pt-1.5 border-t border-gray-800/60 flex items-center justify-between text-[11px] text-gray-500">
+                  <span>Durum: <strong class="${s.status === 'EXPIRED' ? 'text-amber-400' : 'text-gray-400'}">${s.status}</strong>${s.invalidation_label ? ` · <span class="text-amber-300">${s.invalidation_label}</span>` : ''} (${uid})</span>
+                  <span>Kapanış: ${s.closed_at ? new Date(s.closed_at).toLocaleTimeString() : '-'}</span>
+                </div>
+              `}
+            </div>
+          `;
+        }).join('');
+      } catch (e) {
+        console.error("Load signals error:", e);
+      }
+    }
+
+    function switchOpSignalsTab(tab) {
+      currentOpSignalTab = tab;
+      const actBtn = document.getElementById('op-sigtab-active');
+      const cloBtn = document.getElementById('op-sigtab-closed');
+      if (tab === 'active') {
+        actBtn.className = "px-2 py-0.5 rounded font-bold bg-blue-600 text-white";
+        cloBtn.className = "px-2 py-0.5 rounded text-gray-400 hover:text-white";
+      } else {
+        cloBtn.className = "px-2 py-0.5 rounded font-bold bg-blue-600 text-white";
+        actBtn.className = "px-2 py-0.5 rounded text-gray-400 hover:text-white";
+      }
+      loadSignals(tab);
+    }
+
+    async function toggleOpAutopilot() {
+      try {
+        const res = await fetch('/api/v1/operations/summary');
+        const s = await res.json();
+        const nextState = !s.enabled;
+        await fetch('/api/v1/autopilot/toggle', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled: nextState })
+        });
+        loadOperationsSummary();
+        logEvent(`Otopilot durumu değiştirildi: ${nextState ? 'AÇIK' : 'KAPALI'}`);
+      } catch (e) {
+        alert("Otopilot değiştirilemedi: " + e);
+      }
+    }
+
+    async function triggerOpScanNow() {
+      const btn = document.getElementById('op-scan-btn');
+      btn.innerHTML = '<span>⏳ Taranıyor...</span>';
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/v1/autopilot/scan-now', { method: 'POST' });
+        const d = await res.json();
+        logEvent(`Şimdi Tara tamamlandı: ${d.candidates_scanned} parite tarandı, ${d.signals_created} sinyal üretildi.`);
+        await loadOperationsData();
+      } catch (e) {
+        alert("Tarama hatası: " + e);
+      } finally {
+        btn.innerHTML = '<span>⚡ Şimdi Tara & İşle</span>';
+        btn.disabled = false;
+      }
+    }
+
+    async function executeSignalManually(signalId, force = false) {
+      try {
+        const res = await fetch(`/api/v1/signals/${signalId}/execute${force ? '?force=true' : ''}`, { method: 'POST' });
+        const d = await res.json();
+        if (d.status === 'ok') {
+          logEvent(`Sinyal #${signalId} canlı fiyattan emre dönüştürüldü (Trade #${d.trade_id}, giriş ${d.entry_price}).`);
+          loadOperationsData();
+        } else if (d.status === 'confirm_required') {
+          const ok = confirm(`Sinyal artık geçerli değil: ${d.label} (kayma ${Number(d.drift_r).toFixed(2)}R, canlı ${d.live_price}).\nYine de canlı fiyattan açılsın mı?`);
+          if (ok) executeSignalManually(signalId, true);
+        } else if (d.code === 'SIGNAL_INVALID') {
+          alert(`Sinyal düştü: ${d.label} (kayma ${Number(d.drift_r).toFixed(2)}R). İşlem açılmadı.`);
+          loadSignals(currentOpSignalTab);
+        } else {
+          alert("İşlem açılmadı: " + (d.message || d.code));
+          loadSignals(currentOpSignalTab);
+        }
+      } catch (e) {
+        alert("Hata: " + e);
+      }
+    }
+
+    async function dismissSignal(signalId) {
+      try {
+        await fetch(`/api/v1/signals/${signalId}/dismiss`, { method: 'POST' });
+        logEvent(`Sinyal #${signalId} pas geçildi.`);
+        loadSignals(currentOpSignalTab);
+      } catch (e) {
+        alert("Hata: " + e);
+      }
+    }
+
+    function goToCockpitSymbol(symbol) {
+      selectSymbol(symbol);
+      switchTab('cockpit');
+    }
+
+    async function focusTradeChart(symbol, tf = 'M15') {
+      if (activeTab !== 'cockpit') {
+        switchTab('cockpit');
+      }
+      if (currentSymbol !== symbol) {
+        await selectSymbol(symbol);
+      }
+      if (currentTimeframe !== tf) {
+        await selectTimeframe(tf);
+      }
+      logEvent(`İşlem kartından kokpite odaklanıldı: ${symbol} (${tf} grafiği açıldı)`);
+    }
+
+    // ==========================================
+    // WATCHLIST & KASA YÖNETİMİ FONKSİYONLARI
+    // ==========================================
+
+    let currentWatchlist = [];
+
+    async function loadWatchlistCheckboxes() {
+      try {
+        const res = await fetch('/api/v1/strategy/watchlist');
+        const data = await res.json();
+        currentWatchlist = data.symbols || [];
+
+        renderHeaderSymbols();
+        renderWatchlistManager();
+
+        // Kasa & Risk ayarlarını da forma yükle
+        const sumRes = await fetch('/api/v1/operations/summary');
+        const sum = await sumRes.json();
+        document.getElementById('wallet-balance-input').value = sum.initial_balance;
+        document.getElementById('wallet-risk-pct').value = sum.risk_pct_per_trade;
+        document.getElementById('wallet-dd-limit').value = sum.daily_drawdown_limit_pct;
+        if (document.getElementById('wallet-cooldown-min')) {
+          document.getElementById('wallet-cooldown-min').value = sum.reentry_cooldown_min || 1.0;
+        }
+        loadCircuitConfig();
+      } catch (e) {
+        console.error("Watchlist load error:", e);
+      }
+    }
+
+    function renderHeaderSymbols() {
+      const container = document.getElementById('header-symbol-selector');
+      if (!container) return;
+
+      container.innerHTML = currentWatchlist.map(sym => {
+        const isActive = sym === currentSymbol;
+        const btnClass = isActive 
+          ? "px-2.5 py-1 rounded font-bold bg-blue-600 text-white transition font-num" 
+          : "px-2.5 py-1 rounded text-gray-400 hover:text-white transition font-num";
+        return `<button onclick="selectSymbol('${sym}')" id="sym-${sym}" class="${btnClass}">${sym}</button>`;
+      }).join('');
+    }
+
+    function renderWatchlistManager() {
+      const container = document.getElementById('strat-watchlist-items');
+      const countEl = document.getElementById('strat-watchlist-count');
+      if (!container) return;
+
+      countEl.innerText = `${currentWatchlist.length} Aktif`;
+      if (sigLifecycleCfg) renderSigTtlTable();
+
+      if (currentWatchlist.length === 0) {
+        container.innerHTML = '<div class="text-gray-500 text-xs py-1">Takip listesi boş.</div>';
+        return;
+      }
+
+      container.innerHTML = currentWatchlist.map(sym => `
+        <div class="flex items-center justify-between p-1.5 bg-dark-950 border border-gray-800 rounded">
+          <div class="flex items-center gap-2">
+            <span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            <span class="font-bold font-num text-gray-200 text-xs">${sym}</span>
+          </div>
+          <button onclick="removeWatchlistSymbol('${sym}')" class="text-gray-500 hover:text-red-400 text-xs px-1.5 py-0.5 rounded transition" title="Listeden Kaldır">
+            ✕
+          </button>
+        </div>
+      `).join('');
+    }
+
+    async function addNewWatchlistSymbol() {
+      const input = document.getElementById('new-symbol-input');
+      const val = input.value.trim().toUpperCase();
+      if (!val) {
+        alert("Lütfen geçerli bir sembol girin (Örn: USDCHF, BTCUSD)");
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/v1/strategy/watchlist/add', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ symbol: val })
+        });
+        const d = await res.json();
+        if (d.status === 'ok') {
+          currentWatchlist = d.symbols;
+          input.value = '';
+          renderHeaderSymbols();
+          renderWatchlistManager();
+          logEvent(`Yeni parite eklendi: ${d.added}`);
+          loadRadarCards(true);
+        } else {
+          alert("Hata: " + d.message);
+        }
+      } catch (e) {
+        alert("Ekleme hatası: " + e);
+      }
+    }
+
+    async function removeWatchlistSymbol(symbol) {
+      if (currentWatchlist.length <= 1) {
+        alert("Takip listesinde en az 1 parite kalmalıdır!");
+        return;
+      }
+      try {
+        const res = await fetch('/api/v1/strategy/watchlist/remove', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ symbol: symbol })
+        });
+        const d = await res.json();
+        if (d.status === 'ok') {
+          currentWatchlist = d.symbols;
+          renderHeaderSymbols();
+          renderWatchlistManager();
+          logEvent(`Parite kaldırıldı: ${d.removed}`);
+          loadRadarCards(true);
+        }
+      } catch (e) {
+        alert("Silme hatası: " + e);
+      }
+    }
+
+    async function resetWalletBalance() {
+      const val = parseFloat(document.getElementById('wallet-balance-input').value) || 50000.0;
+      if (!confirm(`Sanal kasa $${val.toLocaleString()} olarak sıfırlansın ve tüm açık işlemler kapatılsın mı?`)) return;
+
+      try {
+        const res = await fetch('/api/v1/operations/wallet/reset', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ initial_balance: val })
+        });
+        const d = await res.json();
+        alert(d.message);
+        logEvent(`Sanal kasa sıfırlandı: $${val.toLocaleString()}`);
+        loadOperationsData();
+      } catch (e) {
+        alert("Kasa sıfırlanamadı: " + e);
+      }
+    }
+
+    async function saveWalletConfig() {
+      const risk = parseFloat(document.getElementById('wallet-risk-pct').value) || 1.0;
+      const dd = parseFloat(document.getElementById('wallet-dd-limit').value) || 3.0;
+      const cooldown = parseFloat(document.getElementById('wallet-cooldown-min').value) || 1.0;
+
+      try {
+        const res = await fetch('/api/v1/operations/wallet/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ risk_pct: risk, daily_drawdown_limit_pct: dd, reentry_cooldown_min: cooldown })
+        });
+        const d = await res.json();
+        alert(`Kasa ayarları güncellendi: Risk: %${d.risk_pct}, Devre Kesici: %${d.daily_drawdown_limit_pct}, Soğuma: ${d.reentry_cooldown_min} dk`);
+        logEvent(`Kasa ve risk ayarları güncellendi. Soğuma: ${d.reentry_cooldown_min} dk.`);
+        loadOperationsData();
+      } catch (e) {
+        alert("Ayar kaydedilemedi: " + e);
+      }
+    }
+
+    // ==========================================
+    // SİNYAL YAŞAM DÖNGÜSÜ (TTL)
+    // ==========================================
+    let sigLifecycleCfg = null;
+    // 24.11.2026 Biquote ölçümü: 2 saat sonra hâlâ girilebilir olma oranı (statik referans)
+    const SIG_MEASURED_2H = { XAUUSD: '%0', NAS100: '%0', USTEC: '%0', GBPUSD: '%31-39', EURUSD: '%36-43', USDJPY: '%44-48' };
+    const SIG_PRESETS = {
+      measured: { ttl: { XAUUSD: 15, NAS100: 15, USTEC: 15, GBPUSD: 60, EURUSD: 60, USDJPY: 90 }, def: 60, cap: true, drift: 0.25 },
+      flat60:   { ttl: {}, def: 60, cap: true, drift: 0.25 },
+      swing4h:  { ttl: {}, def: 240, cap: false, drift: 0.5 },
+    };
+    const SIG_TP_RR = 2.0; // otopilot TP1 sabit 1:2 (autopilot_engine.py)
+
+    function fmtRemaining(sec) {
+      sec = Math.max(0, Math.floor(sec));
+      const m = Math.floor(sec / 60), s = sec % 60;
+      return `${m}:${String(s).padStart(2, '0')}`;
+    }
+
+    function renderSignalLifecycleStrip(s, decimals) {
+      const remaining = s.expires_at ? (new Date(s.expires_at).getTime() - Date.now()) / 1000 : 0;
+      const limit = (sigLifecycleCfg && sigLifecycleCfg.max_drift_r) || 0.25;
+      const d = Number(s.drift_r || 0);
+      const ad = Math.abs(d);
+      const driftCls = s.live_price == null ? 'bg-gray-800 text-gray-400 border-gray-700'
+        : ad < 0.6 * limit ? 'bg-emerald-950 text-emerald-300 border-emerald-800'
+        : ad <= limit ? 'bg-amber-950 text-amber-300 border-amber-800'
+        : 'bg-red-950 text-red-300 border-red-800';
+      const live = s.live_price != null ? Number(s.live_price).toFixed(decimals) : 'canlı fiyat yok';
+      const invalid = s.valid === false;
+      return `
+        <div class="flex flex-wrap items-center gap-2 text-[11px] font-num bg-dark-900/60 border ${invalid ? 'border-red-900' : 'border-gray-800/60'} rounded px-2 py-1">
+          <span class="text-gray-400">⏳ Kalan:</span>
+          <strong class="text-gray-100" data-sig-countdown="${s.expires_at}">${fmtRemaining(remaining)}</strong>
+          <span class="text-gray-500">/ ${s.ttl_min} dk</span>
+          <span class="px-1.5 py-0.5 rounded border ${driftCls}" title="Girişten R cinsinden kayma (sınır ${limit}R)">${d >= 0 ? '+' : ''}${d.toFixed(2)}R</span>
+          <span class="text-gray-400">Canlı: <span class="text-gray-200">${live}</span></span>
+          ${invalid ? `<span class="text-red-300 font-bold">✖ ${s.pending_label || 'Geçersiz'}</span>` : ''}
+        </div>`;
+    }
+
+    // Saniyelik geri sayım + süresi dolan sinyalde butonu kilitle
+    setInterval(() => {
+      document.querySelectorAll('[data-sig-countdown]').forEach(el => {
+        const sec = (new Date(el.dataset.sigCountdown).getTime() - Date.now()) / 1000;
+        el.innerText = fmtRemaining(sec);
+        if (sec <= 0) el.className = 'text-red-400';
+      });
+      document.querySelectorAll('[data-sig-exec]').forEach(btn => {
+        if (btn.dataset.expires && new Date(btn.dataset.expires).getTime() <= Date.now()) btn.disabled = true;
+      });
+    }, 1000);
+
+    function rrAfterDrift(x) { return (SIG_TP_RR - x) / (1 + x); }
+
+    function updateDriftPreview() {
+      const x = parseFloat(document.getElementById('sig-max-drift').value) || 0.25;
+      document.getElementById('sig-drift-val').innerText = `${x.toFixed(2)}R`;
+      document.getElementById('sig-drift-preview').innerText =
+        `Bu sınırda kalan R:R 1:${SIG_TP_RR.toFixed(1)} → 1:${rrAfterDrift(x).toFixed(2)}`;
+    }
+
+    function sigTableSymbols() {
+      const base = (currentWatchlist && currentWatchlist.length) ? currentWatchlist : [];
+      const extra = Object.keys((sigLifecycleCfg && sigLifecycleCfg.ttl_min_by_symbol) || {});
+      return [...new Set([...base.map(s => s.toUpperCase()), ...extra])];
+    }
+
+    function renderSigTtlTable() {
+      const tbody = document.getElementById('sig-ttl-table');
+      if (!tbody || !sigLifecycleCfg) return;
+      // Mevcut girişleri koru
+      document.querySelectorAll('[data-sig-ttl]').forEach(inp => {
+        const v = inp.value.trim();
+        if (v === '') delete sigLifecycleCfg.ttl_min_by_symbol[inp.dataset.sigTtl];
+        else sigLifecycleCfg.ttl_min_by_symbol[inp.dataset.sigTtl] = parseInt(v);
+      });
+      const def = parseInt(document.getElementById('sig-default-ttl').value) || 60;
+      const cap = document.getElementById('sig-cap-h1').checked;
+      let warn = def > 120;
+      tbody.innerHTML = sigTableSymbols().map(sym => {
+        const has = Object.prototype.hasOwnProperty.call(sigLifecycleCfg.ttl_min_by_symbol, sym);
+        const ttl = has ? sigLifecycleCfg.ttl_min_by_symbol[sym] : def;
+        if (ttl > 120) warn = true;
+        const eff = cap ? `≤ ${Math.min(ttl, 120)} dk` : `${ttl} dk`;
+        return `
+          <tr>
+            <td class="p-1.5 font-bold text-gray-200">${sym}</td>
+            <td class="p-1.5">
+              <div class="flex items-center gap-1">
+                <input type="number" min="5" max="480" step="5" data-sig-ttl="${sym}" value="${has ? ttl : ''}" placeholder="${def}" oninput="renderSigTtlWarning()" class="w-14 bg-dark-900 border border-gray-800 rounded px-1 py-0.5 text-gray-100" />
+                ${has ? `<button onclick="clearSigTtl('${sym}')" class="text-gray-500 hover:text-white" title="Varsayılana dön">↺</button>` : '<span class="text-[9px] text-gray-500">varsayılan</span>'}
+              </div>
+            </td>
+            <td class="p-1.5 text-gray-400">${eff}</td>
+            <td class="p-1.5 text-gray-500">${SIG_MEASURED_2H[sym] || '-'}</td>
+          </tr>`;
+      }).join('');
+      document.getElementById('sig-ttl-warning').classList.toggle('hidden', !warn);
+    }
+
+    function renderSigTtlWarning() {
+      const def = parseInt(document.getElementById('sig-default-ttl').value) || 60;
+      let warn = def > 120;
+      document.querySelectorAll('[data-sig-ttl]').forEach(inp => { if ((parseInt(inp.value) || 0) > 120) warn = true; });
+      document.getElementById('sig-ttl-warning').classList.toggle('hidden', !warn);
+    }
+
+    function clearSigTtl(sym) {
+      const inp = document.querySelector(`[data-sig-ttl="${sym}"]`);
+      if (inp) inp.value = '';
+      renderSigTtlTable();
+    }
+
+    function fillSignalLifecycleForm(cfg) {
+      sigLifecycleCfg = JSON.parse(JSON.stringify(cfg));
+      document.getElementById('sig-enabled').checked = !!cfg.enabled;
+      document.getElementById('sig-default-ttl').value = cfg.default_ttl_min;
+      document.getElementById('sig-cap-h1').checked = !!cfg.cap_at_next_h1_close;
+      document.getElementById('sig-max-drift').value = cfg.max_drift_r;
+      document.getElementById('sig-drift-mode').value = cfg.drift_mode;
+      document.getElementById('sig-manual-policy').value = cfg.manual_execute_policy;
+      document.getElementById('sig-setup-loss').checked = !!cfg.invalidate_on_setup_loss;
+      document.getElementById('sig-setup-min-score').value = cfg.setup_loss_min_score;
+      document.getElementById('sig-setup-grace').value = cfg.setup_loss_grace_scans;
+      document.getElementById('sig-grace-sec').innerText = `≈ ${cfg.setup_loss_grace_scans * 18} sn`;
+      document.getElementById('sig-ttl-table').innerHTML = '';
+      updateDriftPreview();
+      renderSigTtlTable();
+    }
+
+    async function loadSignalLifecycleSettings() {
+      try {
+        const res = await fetch('/api/v1/signals/lifecycle');
+        const data = await res.json();
+        fillSignalLifecycleForm(data.config);
+        const st = data.stats_7d || {};
+        const labels = data.reason_labels || {};
+        const parts = Object.entries(st.by_reason || {}).map(([k, v]) => `${labels[k] || k}: <strong class="text-gray-200">${v}</strong>`);
+        const avgMin = Math.round((st.avg_life_sec || 0) / 60);
+        document.getElementById('sig-stats-strip').innerHTML =
+          `<span class="text-gray-300 font-bold">Son 7 gün:</span> ` +
+          (parts.length ? parts.join(' · ') : 'düşen sinyal yok') +
+          ` · İşleme dönen: <strong class="text-emerald-300">${st.executed || 0}</strong>` +
+          ` · Ort. ömür: <strong class="text-gray-200">${avgMin} dk</strong>`;
+      } catch (e) {
+        console.error("Signal lifecycle load error:", e);
+      }
+    }
+
+    function applySignalLifecyclePreset(name) {
+      const pr = SIG_PRESETS[name];
+      if (!pr || !sigLifecycleCfg) return;
+      sigLifecycleCfg.ttl_min_by_symbol = { ...pr.ttl };
+      document.getElementById('sig-default-ttl').value = pr.def;
+      document.getElementById('sig-cap-h1').checked = pr.cap;
+      document.getElementById('sig-max-drift').value = pr.drift;
+      document.getElementById('sig-ttl-table').innerHTML = '';
+      updateDriftPreview();
+      renderSigTtlTable();
+      logEvent(`Sinyal yaşam döngüsü profili forma uygulandı (${name}). Kaydetmeyi unutmayın.`);
+    }
+
+    async function saveSignalLifecycleSettings() {
+      renderSigTtlTable(); // girişleri sigLifecycleCfg'ye topla
+      const ttls = { ...sigLifecycleCfg.ttl_min_by_symbol };
+      for (const [sym, v] of Object.entries(ttls)) {
+        if (!Number.isFinite(v) || v < 5 || v > 480) { alert(`${sym} için süre 5-480 dk olmalı.`); return; }
+      }
+      const def = parseInt(document.getElementById('sig-default-ttl').value);
+      if (!(def >= 5 && def <= 480)) { alert('Varsayılan süre 5-480 dk olmalı.'); return; }
+      const payload = {
+        enabled: document.getElementById('sig-enabled').checked,
+        default_ttl_min: def,
+        ttl_min_by_symbol: ttls,
+        cap_at_next_h1_close: document.getElementById('sig-cap-h1').checked,
+        max_drift_r: parseFloat(document.getElementById('sig-max-drift').value),
+        drift_mode: document.getElementById('sig-drift-mode').value,
+        invalidate_on_setup_loss: document.getElementById('sig-setup-loss').checked,
+        setup_loss_min_score: parseInt(document.getElementById('sig-setup-min-score').value),
+        setup_loss_grace_scans: parseInt(document.getElementById('sig-setup-grace').value),
+        manual_execute_policy: document.getElementById('sig-manual-policy').value,
+      };
+      try {
+        const res = await fetch('/api/v1/signals/lifecycle/config', {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+        });
+        const d = await res.json();
+        if (res.status === 422) {
+          const msg = (d.detail || []).map(x => `${(x.loc || []).slice(1).join('.')}: ${x.msg}`).join('\n');
+          alert('Ayar kaydedilemedi:\n' + msg);
+          return;
+        }
+        fillSignalLifecycleForm(d.config);
+        alert(d.message);
+        logEvent("Sinyal yaşam döngüsü ayarları güncellendi.");
+      } catch (e) {
+        alert("Ayar kaydedilemedi: " + e);
+      }
+    }
+
+    function goToKnowledgeLifecycle() {
+      switchTab('knowledge');
+      setTimeout(() => {
+        const el = document.getElementById('kb-signal_lifecycle');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 400);
+    }
+
+    // ==========================================
+    // KNOWLEDGE BASE FUNCTIONS
+    // ==========================================
+    async function loadKnowledgeBase() {
+      try {
+        const res = await fetch('/api/v1/knowledge');
+        const data = await res.json();
+        const container = document.getElementById('knowledge-sections-container');
+        
+        container.innerHTML = (data.sections || []).map(sec => `
+          <div id="kb-${sec.id}" class="bg-dark-900 border border-gray-800 rounded p-4 shadow-xl space-y-3">
+            <h3 class="text-sm font-bold text-blue-400 border-b border-gray-800 pb-2 flex items-center gap-2">
+              <span class="inline-block w-2 h-2 rounded-full bg-blue-500"></span>
+              ${sec.category}
+            </h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              ${(sec.items || []).map(item => `
+                <div class="bg-dark-950 border border-gray-800/80 rounded p-3 space-y-1.5">
+                  <div class="text-xs font-bold text-gray-100 flex justify-between">
+                    <span>${item.term}</span>
+                    ${item.tunable
+                      ? '<span class="text-[10px] text-blue-300 bg-blue-950 px-1.5 py-0.2 rounded border border-blue-900" title="Strateji › Sinyal Yaşam Döngüsü bölümünden ayarlanır">Ayarlanabilir</span>'
+                      : '<span class="text-[10px] text-emerald-400 bg-emerald-950 px-1.5 py-0.2 rounded border border-emerald-900">Kural</span>'}
+                  </div>
+                  <p class="text-[11px] text-gray-300">${item.definition}</p>
+                  <div class="text-[10px] text-gray-400 pt-1 border-t border-gray-800/60 font-medium">
+                    💡 <span class="text-gray-300">${item.rule}</span>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `).join('');
+      } catch (e) {
+        console.error("Knowledge base load error:", e);
+      }
+    }
+
+    // Start App
+    logEvent("Sistem başlatıldı. Canlı piyasa verileri taranıyor...");
+    initChart();
+    loadWatchlistCheckboxes();
+    fetchLiveMarketData(true);
+    fetchPositions();
     connectWS();
-    // Fallback polling every 4 seconds to guarantee live data updates
-    setInterval(fetchLiveMarketData, 4000);
+    loadOperationsData();
+    // Polling Periyotları (WebSocket zaten canlı tick basıyor)
+    setInterval(fetchPositions, 5000);
+    setInterval(() => {
+      if (activeTab === 'cockpit') {
+        fetchLiveMarketData(false);
+      }
+    }, 4000);
+    setInterval(() => {
+      if (activeTab === 'operations') {
+        loadOperationsData();
+      }
+    }, 4000);
   </script>
 </body>
 </html>

@@ -1,0 +1,70 @@
+{
+  "broker": {
+    "broker_type": "MT5",
+    "account_mode": "DEMO",
+    "server_host": "127.0.0.1",
+    "server_port": 8001,
+    "login_id": "",
+    "password": null,
+    "server_name": "Demo-Server",
+    "magic_number": 127201,
+    "max_slippage_pips": 1.5
+  },
+  "feeds": {
+    "primary_provider": "BIQUOTE",
+    "secondary_provider": "TWELVEDATA",
+    "auto_failover_enabled": true,
+    "failover_timeout_sec": 6,
+    "twelvedata_api_key": null,
+    "finnhub_api_key": null
+  },
+  "llm": {
+    "provider": "openrouter",
+    "api_key": null,
+    "model_name": "google/gemini-2.0-flash-exp:free",
+    "temperature": 0.2,
+    "enabled": true
+  },
+  "notifications": {
+    "telegram_enabled": false,
+    "telegram_bot_token": null,
+    "telegram_chat_id": null,
+    "discord_webhook_url": null,
+    "notify_trade_entry": true,
+    "notify_partial_tp": true,
+    "notify_sl_hit": true,
+    "notify_news_blackout": true,
+    "notify_swap_guard": false
+  },
+  "calendar": {
+    "provider": "ForexFactory",
+    "api_key": null,
+    "min_impact_level": "HIGH",
+    "auto_sync_interval_hours": 6,
+    "tracked_currencies": [
+      "USD",
+      "EUR",
+      "GBP",
+      "XAU"
+    ]
+  },
+  "risk": {
+    "max_risk_per_trade": 0.015,
+    "tp1_rr_ratio": 2.0,
+    "tp1_partial_pct": 0.5,
+    "tp2_rr_ratio": 4.0,
+    "tp2_partial_pct": 0.25,
+    "breakeven_offset_pips": 1.0,
+    "max_open_correlated_risk": 0.025,
+    "daily_drawdown_limit_pct": 0.03
+  },
+  "shields": {
+    "news_blackout_before_min": 45,
+    "news_blackout_after_min": 15,
+    "rollover_start_utc": "20:45",
+    "rollover_end_utc": "22:15",
+    "friday_close_hour_utc": 20,
+    "wednesday_gold_long_cutoff_hour_utc": 17
+  },
+  "instruments": {}
+}

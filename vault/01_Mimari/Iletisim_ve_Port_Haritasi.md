@@ -26,3 +26,14 @@ tags: [domain, traefik, ssl, portlar, ag]
 - **Açık Pozisyonlar:** `https://fvg.atolyehanem.com/api/v1/positions`
 - **Canlı WebSocket Akışı:** `wss://fvg.atolyehanem.com/ws`
 - **Acil Durdurma:** `POST https://fvg.atolyehanem.com/api/v1/control/panic_close`
+
+## 3. Sinyal Yaşam Döngüsü Uç Noktaları
+- `GET /api/v1/signals?status=ACTIVE|CLOSED|EXECUTED|EXPIRED|CANCELLED` — ACTIVE kayıtlarda `valid`, `remaining_sec`, `drift_r`, `live_price`; tümünde `expires_at`, `ttl_min`, `invalidation_label`.
+- `POST /api/v1/signals/{id}/execute[?force=true]` — canlı fiyatla dolum; hata kodları `SIGNAL_NOT_ACTIVE`, `NO_LIVE_PRICE`, `SIGNAL_INVALID`; uyar modunda `confirm_required`.
+- `GET /api/v1/signals/lifecycle` — ayarlar + son 7 gün düşme nedenleri + sembol bazlı etkin ömür.
+- `GET|PUT /api/v1/signals/lifecycle/config` — ayarı okur / kaydeder (anında motora uygulanır, 422 doğrulama).
+
+## 4. WebSocket Olayları (`/ws`)
+- `market_tick` (2 sn), `positions_tick` (2 sn), `signals_tick` (sinyal düştüğünde, oluştuğunda veya işlem açıldığında; 18 sn'lik döngü).
+
+İlgili: [[02_Cekirdek_Moduller/Sinyal_Yasam_Dongusu_TTL]]

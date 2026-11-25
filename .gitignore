@@ -5,3 +5,8 @@ __pycache__/
 *.log
 data/
 *.zip
+
+# Yerel çöp/simge bağlantıları
+file:*
+/arastirma
+/research

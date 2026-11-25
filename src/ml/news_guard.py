@@ -1,7 +1,12 @@
 from enum import Enum
 from datetime import datetime, timedelta, timezone
-from typing import List, Optional
+from pathlib import Path
+import json
+import logging
+from typing import List, Optional, Dict, Any
 from pydantic import BaseModel
+
+logger = logging.getLogger(__name__)
 
 
 class ImpactLevel(str, Enum):
@@ -15,12 +20,15 @@ class EconomicEvent(BaseModel):
     currency: str
     impact: ImpactLevel
     timestamp: datetime
+    forecast: Optional[str] = None
+    previous: Optional[str] = None
 
 
 class NewsGuard:
     """
     Suspends trading around High-Impact macroeconomic releases (CPI, NFP, FOMC, etc.).
     Protects 12-72h swing positions from spread blowouts and fakeout slippage.
+    Supports live automatic ingestion from FairEconomy / ForexFactory JSON feeds.
     """
 
     def __init__(
@@ -35,6 +43,63 @@ class NewsGuard:
     def add_event(self, event: EconomicEvent):
         self.events.append(event)
 
+    def load_from_calendar_events(self, raw_events: List[Dict[str, Any]]):
+        """Parses raw items from FairEconomy (ForexFactory) JSON calendar feed."""
+        parsed: List[EconomicEvent] = []
+        for item in raw_events:
+            try:
+                raw_impact = str(item.get("impact", "")).upper()
+                if raw_impact == "HIGH":
+                    impact = ImpactLevel.HIGH
+                elif raw_impact == "MEDIUM":
+                    impact = ImpactLevel.MEDIUM
+                else:
+                    impact = ImpactLevel.LOW
+
+                raw_date = item.get("date")
+                if not raw_date:
+                    continue
+
+                # Parse ISO-8601 timestamp (e.g. 2026-11-24T19:30:00-05:00)
+                dt = datetime.fromisoformat(raw_date).astimezone(timezone.utc)
+
+                parsed.append(EconomicEvent(
+                    title=item.get("title", "Economic Event"),
+                    currency=item.get("country", "").upper(),
+                    impact=impact,
+                    timestamp=dt,
+                    forecast=item.get("forecast"),
+                    previous=item.get("previous")
+                ))
+            except Exception as e:
+                logger.debug(f"Skipping malformed calendar item {item}: {e}")
+
+        # Keep existing custom added events and merge unique by title+timestamp+currency
+        existing_keys = {(e.title, e.timestamp, e.currency) for e in self.events}
+        for p in parsed:
+            key = (p.title, p.timestamp, p.currency)
+            if key not in existing_keys:
+                self.events.append(p)
+                existing_keys.add(key)
+
+        # Sort chronologically
+        self.events.sort(key=lambda e: e.timestamp)
+        logger.info(f"NewsGuard updated: {len(self.events)} total economic events tracked.")
+
+    def load_from_cache_file(self, path: Path | str = "data/cache/economic_calendar.json") -> bool:
+        cache_path = Path(path)
+        if not cache_path.exists():
+            return False
+        try:
+            with open(cache_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, list):
+                self.load_from_calendar_events(data)
+                return True
+        except Exception as e:
+            logger.warning(f"Could not load calendar cache from {cache_path}: {e}")
+        return False
+
     def is_in_blackout(
         self,
         symbol: str,
@@ -48,10 +113,11 @@ class NewsGuard:
         # Parse relevant currencies from symbol
         # e.g., EURUSD -> ["EUR", "USD"], XAUUSD -> ["XAU", "USD"]
         rel_currencies = []
-        if len(symbol) == 6:
-            rel_currencies = [symbol[:3], symbol[3:]]
+        clean_sym = symbol.upper()
+        if len(clean_sym) == 6:
+            rel_currencies = [clean_sym[:3], clean_sym[3:]]
         else:
-            rel_currencies = [symbol]
+            rel_currencies = [clean_sym]
 
         for event in self.events:
             if event.impact == ImpactLevel.HIGH and event.currency in rel_currencies:
@@ -63,3 +129,52 @@ class NewsGuard:
                     return True
 
         return False
+
+    def get_upcoming_events(
+        self,
+        symbol: Optional[str] = None,
+        hours_ahead: int = 24,
+        current_time: Optional[datetime] = None
+    ) -> List[Dict[str, Any]]:
+        """Returns sorted upcoming high/medium events with minutes until release."""
+        if current_time is None:
+            current_time = datetime.now(timezone.utc)
+        else:
+            current_time = current_time.astimezone(timezone.utc)
+
+        cutoff = current_time + timedelta(hours=hours_ahead)
+
+        rel_currencies = None
+        if symbol:
+            clean_sym = symbol.upper()
+            if len(clean_sym) == 6:
+                rel_currencies = {clean_sym[:3], clean_sym[3:]}
+            else:
+                rel_currencies = {clean_sym}
+
+        results = []
+        for event in self.events:
+            if rel_currencies and event.currency not in rel_currencies:
+                continue
+
+            event_utc = event.timestamp.astimezone(timezone.utc)
+            window_start = event_utc - self.blackout_before
+            window_end = event_utc + self.blackout_after
+
+            # Check if event is within the window or upcoming
+            if (current_time <= window_end) and (event_utc <= cutoff):
+                mins_diff = int((event_utc - current_time).total_seconds() / 60)
+                is_active = (window_start <= current_time <= window_end)
+
+                results.append({
+                    "title": event.title,
+                    "currency": event.currency,
+                    "impact": event.impact.value,
+                    "time": event_utc.isoformat(),
+                    "minutes_remaining": mins_diff,
+                    "is_blackout_active": is_active,
+                    "forecast": event.forecast,
+                    "previous": event.previous
+                })
+
+        return results

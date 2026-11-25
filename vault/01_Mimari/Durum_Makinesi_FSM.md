@@ -66,10 +66,15 @@ tags: [fsm, durum_makinesi, yurutme, is_akisi]
 7. **`ORDER_DISPATCH`:** M15 FVG sınırına limit emir girilir. Stop Loss, manipülasyon fitilinin arkasına yazılır.
 8. **`PENDING_ACTIVE`:** Emir 6 saat içinde dolmazsa veya yapı bozulursa iptal edilir.
 9. **`IN_POSITION`:** Pozisyon canlı olarak takip edilir.
-10. **`RISK_FREE_SCALE`:** 1:2.0R sağlandığında pozisyonun %50'si kapatılır, SL başabaş + 1 pipe çekilir.
+10. **`RISK_FREE_SCALE`:** 1:2.0R sağlandığında pozisyonun %50'si kapatılır, SL başabaş + 1 pipe çekilir. **Not:** Otopilot paper akışı bunu kullanmaz; TP1'de tam kapanış yapar ([[04_Gelisme_ve_Hafiza/TP1_Tam_Kapanis_ve_2sn_Yonetim]]).
 11. **`RUNNER_TRAIL & POST_TRADE`:** Kalan %25 runner H1 swing dipleri/tepeleri boyunca taşınır; metrikler DuckDB'ye işlenir.
 
+## 3. Uygulamadaki Gerçek Durum ve Sinyal Katmanı (24.11.2026)
+- `src/execution/state_machine.py` bu 11 aşamalı akışı modeller ama **hiçbir yerden çağrılmaz**. Canlı otopilot (`autopilot_engine.py`) H1 tarayıcı skoru ≥ 75 olduğunda **anında market girişi** yapar; `PENDING_ACTIVE` (6 s), `LTF_CONFIRMATION` (4 s) ve 72 s pozisyon süreleri uygulanmaz.
+- Sinyal kayıtları kendi yaşam döngüsüne sahiptir: `ACTIVE → EXECUTED | EXPIRED | CANCELLED`. `EXPIRED` geçişi süre, fiyat kayması, SL/TP teması veya kurulum bozulmasıyla otomatik olur → [[02_Cekirdek_Moduller/Sinyal_Yasam_Dongusu_TTL]].
+
 ## İlgili Notlar
+- [[02_Cekirdek_Moduller/Sinyal_Yasam_Dongusu_TTL]] — Sinyal TTL ve geçersizleşme politikası.
 - [[02_Cekirdek_Moduller/CISD_Giris_Tetikleyicisi]] — M15 CISD mekaniği.
 - [[02_Cekirdek_Moduller/Risk_ve_Yurutme_Motoru]] — Kısmi kâr ve dinamik stop.
 - [[03_AI_ve_Filtreler/AI_Rejim_ve_Skorlama_Katmani]] — AI onay kapısı.
