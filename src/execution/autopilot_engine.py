@@ -15,6 +15,7 @@ from src.execution.signal_lifecycle import compute_expires_at, evaluate_signal
 
 SIGNAL_LIFECYCLE_KV_KEY = "signal_lifecycle_config"
 CIRCUIT_BREAKER_KV_KEY = "circuit_breaker_config"
+COOLDOWNS_KV_KEY = "symbol_cooldowns"
 BROKER_DAY_START_HOUR_UTC = 22
 
 
@@ -212,6 +213,7 @@ class AutopilotEngine:
         dur = self.reentry_cooldown_min if minutes is None else minutes
         now = datetime.now(timezone.utc)
         self.symbol_cooldowns[symbol.upper()] = now + timedelta(minutes=dur)
+        self._persist_cooldowns()
 
     def clear_symbol_cooldown(self, symbol: Optional[str] = None):
         """Clears cooldown for a specific symbol or all symbols."""
@@ -219,6 +221,22 @@ class AutopilotEngine:
             self.symbol_cooldowns.pop(symbol.upper(), None)
         else:
             self.symbol_cooldowns.clear()
+        self._persist_cooldowns()
+
+    def _persist_cooldowns(self):
+        """Bekleme sürelerini KV'ye yazar; yeniden başlatmada sıfırlanmasın."""
+        data = {s: t.isoformat() for s, t in self.symbol_cooldowns.items()}
+        self.db.set_kv(COOLDOWNS_KV_KEY, json.dumps(data))
+
+    def _load_cooldowns(self):
+        now = datetime.now(timezone.utc)
+        try:
+            raw = json.loads(self.db.get_kv(COOLDOWNS_KV_KEY, "") or "{}")
+            self.symbol_cooldowns = {
+                s: datetime.fromisoformat(t) for s, t in raw.items() if datetime.fromisoformat(t) > now
+            }
+        except Exception:
+            self.symbol_cooldowns = {}
 
     def is_in_cooldown(self, symbol: str, current_time: Optional[datetime] = None) -> bool:
         """Returns True if symbol is within the re-entry cooldown window."""
@@ -264,6 +282,7 @@ class AutopilotEngine:
             self.circuit_cfg = CircuitBreakerConfig()
         if self.signal_cfg.enabled:
             self._backfill_legacy_signals()
+        self._load_cooldowns()
 
     def save_circuit_breaker_config(self, cfg: CircuitBreakerConfig) -> CircuitBreakerConfig:
         """Devre kesici ayarlarını kalıcı yazar ve çalışan motora anında uygular."""
@@ -760,6 +779,8 @@ class AutopilotEngine:
             pnl, _, _, _, _, _ = calculate_trade_metrics(sym, direction, entry, exit_price, sl, tp, lot)
             if self.db.close_trade(t["id"], exit_price=exit_price, pnl=round(pnl, 2), exit_reason=reason):
                 closed.append({"id": t["id"], "symbol": sym, "reason": reason, "pnl": round(pnl, 2)})
+                # Otomatik kapanışlar da elle kapanışla aynı yeniden giriş bekleme süresini başlatır
+                self.set_symbol_cooldown(sym)
 
         return closed
 
