@@ -151,6 +151,18 @@ def get_circuit_breaker():
     }
 
 
+@router.get("/daily-stats")
+def get_daily_stats(day_from: Optional[str] = Query(None, alias="from"), day_to: Optional[str] = Query(None, alias="to")):
+    """Kalıcı günlük kâr/zarar arşivi (YYYY-MM-DD aralığı, iki uç dahil)."""
+    return {"days": autopilot_engine.db.get_daily_rows(day_from, day_to)}
+
+
+@router.get("/daily-stats/today")
+def get_daily_stats_today():
+    """Bugünün canlı günlük satırı (çağrıda güncellenir)."""
+    return autopilot_engine.update_daily_ledger()
+
+
 @router.put("/operations/circuit-breaker")
 def update_circuit_breaker(cfg: CircuitBreakerConfig):
     """Kaydeder (DB KV) ve çalışan otopilot motoruna anında uygular."""

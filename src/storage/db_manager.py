@@ -1,3 +1,4 @@
+import json
 import sqlite3
 import threading
 from pathlib import Path
@@ -109,6 +110,39 @@ class DatabaseManager:
                     value TEXT NOT NULL
                 );
             """)
+
+            # Günlük kâr/zarar arşivi (her gün bir satır; kesinleşen satırlar silinmez)
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS daily_pnl (
+                    day TEXT PRIMARY KEY,
+                    day_boundary TEXT NOT NULL,
+                    day_start_utc TEXT NOT NULL,
+                    day_end_utc TEXT NOT NULL,
+                    realized_profit REAL NOT NULL DEFAULT 0,
+                    realized_loss REAL NOT NULL DEFAULT 0,
+                    realized_net REAL NOT NULL DEFAULT 0,
+                    win_count INTEGER NOT NULL DEFAULT 0,
+                    loss_count INTEGER NOT NULL DEFAULT 0,
+                    zero_count INTEGER NOT NULL DEFAULT 0,
+                    trades_closed INTEGER NOT NULL DEFAULT 0,
+                    trades_opened INTEGER NOT NULL DEFAULT 0,
+                    start_balance REAL,
+                    end_balance REAL,
+                    unrealized_at_close REAL,
+                    equity_at_close REAL,
+                    open_positions_at_close INTEGER,
+                    intraday_min_net REAL,
+                    intraday_max_net REAL,
+                    breaker_triggered INTEGER NOT NULL DEFAULT 0,
+                    breaker_triggered_at TEXT,
+                    loss_limit_usd REAL,
+                    by_symbol TEXT,
+                    by_exit_reason TEXT,
+                    finalized INTEGER NOT NULL DEFAULT 0,
+                    backfilled INTEGER NOT NULL DEFAULT 0,
+                    updated_at TEXT NOT NULL
+                );
+            """)
             conn.commit()
 
     def _init_duckdb(self):
@@ -206,6 +240,94 @@ class DatabaseManager:
                 (since_iso,),
             )
             return [dict(row) for row in cursor.fetchall()]
+
+    def get_closed_trades_between(self, start_iso: str, end_iso: str) -> List[Dict[str, Any]]:
+        """[start, end) aralığında kapanmış işlemler."""
+        with sqlite3.connect(self.sqlite_path) as conn:
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute(
+                "SELECT * FROM trades WHERE status = 'CLOSED' AND exit_time >= ? AND exit_time < ? ORDER BY id",
+                (start_iso, end_iso),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def count_trades_opened_between(self, start_iso: str, end_iso: str) -> int:
+        with sqlite3.connect(self.sqlite_path) as conn:
+            return conn.execute(
+                "SELECT COUNT(*) FROM trades WHERE entry_time >= ? AND entry_time < ?", (start_iso, end_iso)
+            ).fetchone()[0]
+
+    def sum_closed_pnl_before(self, before_iso: str) -> float:
+        with sqlite3.connect(self.sqlite_path) as conn:
+            return float(conn.execute(
+                "SELECT COALESCE(SUM(COALESCE(pnl, 0)), 0) FROM trades WHERE status = 'CLOSED' AND exit_time < ?",
+                (before_iso,),
+            ).fetchone()[0])
+
+    def get_closed_exit_times_before(self, before_iso: str) -> List[str]:
+        with sqlite3.connect(self.sqlite_path) as conn:
+            rows = conn.execute(
+                "SELECT exit_time FROM trades WHERE status = 'CLOSED' AND exit_time IS NOT NULL AND exit_time < ?",
+                (before_iso,),
+            ).fetchall()
+            return [r[0] for r in rows]
+
+    # ==========================
+    # Günlük kâr/zarar arşivi
+    # ==========================
+    _DAILY_JSON_FIELDS = ("by_symbol", "by_exit_reason")
+
+    def upsert_daily_row(self, row: Dict[str, Any]) -> None:
+        data = dict(row)
+        for f in self._DAILY_JSON_FIELDS:
+            if f in data and not isinstance(data[f], str) and data[f] is not None:
+                data[f] = json.dumps(data[f], ensure_ascii=False)
+        data["updated_at"] = datetime.now(timezone.utc).isoformat()
+        cols = list(data.keys())
+        placeholders = ", ".join("?" for _ in cols)
+        updates = ", ".join(f"{c} = excluded.{c}" for c in cols if c != "day")
+        with sqlite3.connect(self.sqlite_path) as conn:
+            conn.execute(
+                f"INSERT INTO daily_pnl ({', '.join(cols)}) VALUES ({placeholders}) "
+                f"ON CONFLICT(day) DO UPDATE SET {updates}",
+                [data[c] for c in cols],
+            )
+            conn.commit()
+
+    def _decode_daily(self, r: sqlite3.Row) -> Dict[str, Any]:
+        d = dict(r)
+        for f in self._DAILY_JSON_FIELDS:
+            try:
+                d[f] = json.loads(d[f]) if d.get(f) else {}
+            except Exception:
+                d[f] = {}
+        return d
+
+    def get_daily_row(self, day: str) -> Optional[Dict[str, Any]]:
+        with sqlite3.connect(self.sqlite_path) as conn:
+            conn.row_factory = sqlite3.Row
+            r = conn.execute("SELECT * FROM daily_pnl WHERE day = ?", (day,)).fetchone()
+            return self._decode_daily(r) if r else None
+
+    def get_daily_rows(self, day_from: Optional[str] = None, day_to: Optional[str] = None) -> List[Dict[str, Any]]:
+        q = "SELECT * FROM daily_pnl WHERE 1=1"
+        args: List[Any] = []
+        if day_from:
+            q += " AND day >= ?"
+            args.append(day_from)
+        if day_to:
+            q += " AND day <= ?"
+            args.append(day_to)
+        q += " ORDER BY day"
+        with sqlite3.connect(self.sqlite_path) as conn:
+            conn.row_factory = sqlite3.Row
+            return [self._decode_daily(r) for r in conn.execute(q, args).fetchall()]
+
+    def get_unfinalized_daily_rows(self) -> List[Dict[str, Any]]:
+        with sqlite3.connect(self.sqlite_path) as conn:
+            conn.row_factory = sqlite3.Row
+            return [self._decode_daily(r) for r in conn.execute(
+                "SELECT * FROM daily_pnl WHERE finalized = 0").fetchall()]
 
     def get_closed_trade_stats(self) -> Dict[str, Any]:
         """Tüm kapanmış işlemler için limitsiz toplam PnL ve sayılar."""

@@ -140,7 +140,7 @@ class CircuitBreakerConfig(BaseModel):
     """Günlük devre kesici ayarları — DB KV 'circuit_breaker_config' içinde saklanır."""
     enabled: bool = Field(default=True, description="Devre kesici aktif mi? Kapalıysa limit aşılsa da yeni işlem açılır")
     generate_signals_when_locked: bool = Field(default=True, description="Kilitliyken sinyal üretmeye devam et (yalnız işlem açma engellenir)")
-    day_boundary: Literal["utc", "broker"] = Field(default="utc", description="Günlük hesabın başlangıcı: UTC 00:00 veya broker günü (22:00 UTC)")
+    day_boundary: Literal["utc", "broker", "tsi"] = Field(default="tsi", description="Günlük hesabın başlangıcı: UTC 00:00, broker günü (22:00 UTC) veya TSİ 00:00 (21:00 UTC)")
     override_day: Optional[str] = Field(default=None, description="Bu gün (YYYY-MM-DD) için kilit elle açıldı; ertesi gün kendiliğinden biter")
 
 

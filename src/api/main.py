@@ -60,6 +60,13 @@ async def background_market_ticker():
 
             # 2. Her 30 saniyede bir tam zaman dilimi barlarını ve SMC yapılarını güncelle (15 tickte bir)
             tick_count += 1
+
+            # Günlük kâr/zarar arşivi: dakikada bir güncelle (gün devrinde önceki gün kesinleşir)
+            if tick_count % 30 == 1:
+                try:
+                    await asyncio.to_thread(autopilot_engine.update_daily_ledger)
+                except Exception as e:
+                    print(f"Daily ledger update error: {e}")
             if tick_count % 15 == 0:
                 await live_engine.update_all_timeframes()
 

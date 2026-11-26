@@ -17,17 +17,25 @@ SIGNAL_LIFECYCLE_KV_KEY = "signal_lifecycle_config"
 CIRCUIT_BREAKER_KV_KEY = "circuit_breaker_config"
 COOLDOWNS_KV_KEY = "symbol_cooldowns"
 BROKER_DAY_START_HOUR_UTC = 22
+TSI_DAY_START_HOUR_UTC = 21  # TSİ (UTC+3) gece yarısı
+DAY_START_HOUR_UTC = {"utc": 0, "broker": BROKER_DAY_START_HOUR_UTC, "tsi": TSI_DAY_START_HOUR_UTC}
 
 
 def compute_day_start(now: datetime, boundary: str = "utc") -> datetime:
-    """Günlük hesabın başlangıcı: UTC 00:00 veya broker günü (en son 22:00 UTC)."""
+    """Günlük hesabın başlangıcı: UTC 00:00, broker günü (22:00 UTC) veya TSİ gece yarısı (21:00 UTC)."""
     now = now.astimezone(timezone.utc)
-    if boundary == "broker":
-        start = now.replace(hour=BROKER_DAY_START_HOUR_UTC, minute=0, second=0, microsecond=0)
-        if start > now:
-            start -= timedelta(days=1)
-        return start
-    return now.replace(hour=0, minute=0, second=0, microsecond=0)
+    hour = DAY_START_HOUR_UTC.get(boundary, 0)
+    start = now.replace(hour=hour, minute=0, second=0, microsecond=0)
+    if start > now:
+        start -= timedelta(days=1)
+    return start
+
+
+def day_label(day_start: datetime, boundary: str = "utc") -> str:
+    """Gün anahtarı (YYYY-MM-DD): UTC → aynı tarih; TSİ → yerel tarih; broker → işlem günü (ertesi tarih)."""
+    hour = DAY_START_HOUR_UTC.get(boundary, 0)
+    shift = timedelta(hours=(24 - hour) % 24)
+    return (day_start.astimezone(timezone.utc) + shift).date().isoformat()
 
 
 def generate_signal_uid(symbol: str) -> str:
@@ -292,7 +300,8 @@ class AutopilotEngine:
 
     def override_circuit_breaker_today(self, active: bool = True) -> CircuitBreakerConfig:
         """Bugünkü kilidi elle açar (ertesi gün kendiliğinden biter) veya geri alır."""
-        day_key = compute_day_start(datetime.now(timezone.utc), self.circuit_cfg.day_boundary).date().isoformat()
+        boundary = self.circuit_cfg.day_boundary
+        day_key = day_label(compute_day_start(datetime.now(timezone.utc), boundary), boundary)
         cfg = self.circuit_cfg.model_copy(update={"override_day": day_key if active else None})
         return self.save_circuit_breaker_config(cfg)
 
@@ -523,7 +532,7 @@ class AutopilotEngine:
         daily_net = daily["loss"] + daily["profit"] + unrealized_pnl
         daily_loss_limit = -(self.initial_balance * (self.daily_drawdown_limit_pct / 100.0))
         limit_exceeded = daily_net <= daily_loss_limit
-        override_key = daily["day_start"].date().isoformat()
+        override_key = day_label(daily["day_start"], self.circuit_cfg.day_boundary)
         override_active = self.circuit_cfg.override_day == override_key
         circuit_breaker = limit_exceeded and self.circuit_cfg.enabled and not override_active
 
@@ -580,6 +589,11 @@ class AutopilotEngine:
         self.db.close_trade(trade_id, exit_price=curr_price, pnl=round(pnl, 2), exit_reason="MANUAL_CLOSE")
         self.set_symbol_cooldown(sym)
         return {"status": "ok", "trade_id": trade_id, "pnl": round(pnl, 2), "exit_price": curr_price}
+
+    def update_daily_ledger(self, now: Optional[datetime] = None) -> Optional[Dict[str, Any]]:
+        """Bugünün daily_pnl satırını günceller; biten günleri kesinleştirir, eksik günleri doldurur."""
+        from src.execution.daily_ledger import DailyLedger
+        return DailyLedger(self).update(now)
 
     def _is_locked_now(self) -> bool:
         """Devre kesici durumunu o anki günlük kapanışlar + yüzen PnL ile yeniden hesaplar."""
