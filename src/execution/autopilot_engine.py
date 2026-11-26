@@ -21,6 +21,16 @@ TSI_DAY_START_HOUR_UTC = 21  # TSİ (UTC+3) gece yarısı
 DAY_START_HOUR_UTC = {"utc": 0, "broker": BROKER_DAY_START_HOUR_UTC, "tsi": TSI_DAY_START_HOUR_UTC}
 
 
+# Giriş kapısı (A2): OHLC fiyatı canlı fiyattan bu kadar ATR'den fazla saparsa veri bayat sayılır
+MAX_FEED_DRIFT_ATR = 0.25
+# Saat başından sonra yeni H1 mumunun gelmesi için tanınan tolerans
+BAR_GRACE = timedelta(minutes=3)
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
 def compute_day_start(now: datetime, boundary: str = "utc") -> datetime:
     """Günlük hesabın başlangıcı: UTC 00:00, broker günü (22:00 UTC) veya TSİ gece yarısı (21:00 UTC)."""
     now = now.astimezone(timezone.utc)
@@ -595,6 +605,27 @@ class AutopilotEngine:
         from src.execution.daily_ledger import DailyLedger
         return DailyLedger(self).update(now)
 
+    def _entry_gate(self, cand: ScreenerCandidate) -> Tuple[bool, float, str]:
+        """Canlı mid fiyatı alır; OHLC verisi bayat/kaymışsa adayı reddeder. (ok, canlı_fiyat, neden)"""
+        live = self.get_realtime_price(cand.ticker, fallback_price=None, allow_cache=False)
+        if not live or live <= 0:
+            return False, 0.0, "NO_LIVE_PRICE"
+        now = _utcnow()
+        if cand.bar_time:
+            try:
+                bar_dt = datetime.fromisoformat(cand.bar_time)
+                hour_start = now.replace(minute=0, second=0, microsecond=0)
+                if bar_dt < hour_start and (now - hour_start) > BAR_GRACE:
+                    cand.feed_stale = True
+                    return False, live, "FEED_STALE"
+            except ValueError:
+                pass
+        if cand.atr14 and cand.atr14 > 0:
+            cand.drift_atr = round(abs(cand.price - live) / cand.atr14, 3)
+            if cand.drift_atr > MAX_FEED_DRIFT_ATR:
+                return False, live, "FEED_DRIFT"
+        return True, float(live), ""
+
     def _is_locked_now(self) -> bool:
         """Devre kesici durumunu o anki günlük kapanışlar + yüzen PnL ile yeniden hesaplar."""
         return self.get_operations_summary().daily_circuit_breaker_active
@@ -659,7 +690,12 @@ class AutopilotEngine:
             # Signal Trigger: Setup Score >= 75 and clear direction
             if cand.score >= 75 and cand.setup in ["BUY", "SELL"] and cand.price > 0:
                 direction = cand.setup
-                price = cand.price
+                # A2: giriş ve SL/TP canlı mid fiyattan; bayat/kaymış OHLC ile sinyal de üretilmez
+                gate_ok, live_price, gate_reason = self._entry_gate(cand)
+                if not gate_ok:
+                    trades_blocked.append({"signal_uid": None, "symbol": cand.ticker, "reason": gate_reason})
+                    continue
+                price = live_price
 
                 if "XAU" in cand.ticker:
                     sl_dist = 6.0

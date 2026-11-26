@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from src.common.types import OHLCVBar, TimeFrame, Direction
 from src.ingestion.live_feed import fetch_biquote_bars, bars_to_polars
-from src.smc.fvg_engine import detect_fvgs, calculate_displacement
+from src.smc.fvg_engine import detect_fvgs, calculate_displacement, calculate_atr
 from src.smc.structure_engine import detect_swings, detect_structure_and_obs
 from src.ml.setup_scorer import SetupFeatures
 
@@ -25,6 +25,11 @@ class ScreenerCandidate(BaseModel):
     fvgs_count: int = 0
     obs_count: int = 0
     updated_at: str
+    # Veri kalitesi (A2): giriş kapısı canlı fiyatla karşılaştırır
+    atr14: float = 0.0
+    bar_time: Optional[str] = None
+    drift_atr: Optional[float] = None
+    feed_stale: bool = False
 
 
 class ScreenerEngine:
@@ -104,6 +109,8 @@ class ScreenerEngine:
         events, obs = detect_structure_and_obs(df, swings, symbol=ticker, timeframe=timeframe)
         fvgs = detect_fvgs(df, symbol=ticker, timeframe=timeframe)
         disp_df = calculate_displacement(df)
+        atr_vals = calculate_atr(df, period=14).to_list()
+        atr14 = float(atr_vals[-1]) if atr_vals and atr_vals[-1] is not None else 0.0
         has_disp = bool(disp_df["is_displacement"].tail(3).any()) if "is_displacement" in disp_df.columns else False
 
         score = 0
@@ -193,7 +200,9 @@ class ScreenerEngine:
             timeframe=timeframe.value,
             fvgs_count=len(active_fvgs),
             obs_count=len(active_obs),
-            updated_at=now_iso
+            updated_at=now_iso,
+            atr14=atr14,
+            bar_time=bars[-1].timestamp.isoformat(),
         )
 
         self.cached_radar[ticker.upper()] = candidate
