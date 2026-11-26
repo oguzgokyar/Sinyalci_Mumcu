@@ -84,6 +84,7 @@ def detect_structure_and_obs(
     active_lows = [s for s in swings if s.direction == Direction.BULLISH]
 
     current_trend = Direction.BULLISH
+    ob_indices: List[int] = []
 
     for i in range(len(df)):
         c = closes[i]
@@ -118,9 +119,8 @@ def detect_structure_and_obs(
                         open_price=opens[ob_idx],
                         close_price=closes[ob_idx],
                         created_at=timestamps[ob_idx],
-                        is_extreme=True,
-                        has_swept_liquidity=True
                     ))
+                    ob_indices.append(ob_idx)
 
         # Check Bearish Break (Price closes below an active Swing Low)
         for sl in list(active_lows):
@@ -150,8 +150,17 @@ def detect_structure_and_obs(
                         open_price=opens[ob_idx],
                         close_price=closes[ob_idx],
                         created_at=timestamps[ob_idx],
-                        is_extreme=True,
-                        has_swept_liquidity=True
                     ))
+                    ob_indices.append(ob_idx)
+
+    # Geçersizlik: OB mumundan sonra bir mum GÖVDESİ uzak kenarın ötesinde kapanırsa blok bozulmuştur.
+    # (Fitille geçmek süpürmedir, geçersizlik değildir.)
+    for ob, ob_idx in zip(obs, ob_indices):
+        for j in range(ob_idx + 1, len(df)):
+            c = closes[j]
+            if (ob.direction == Direction.BULLISH and c < ob.bottom) or \
+               (ob.direction == Direction.BEARISH and c > ob.top):
+                ob.invalidated = True
+                break
 
     return events, obs

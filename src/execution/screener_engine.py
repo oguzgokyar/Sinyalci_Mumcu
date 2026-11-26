@@ -30,6 +30,10 @@ class ScreenerCandidate(BaseModel):
     bar_time: Optional[str] = None
     drift_atr: Optional[float] = None
     feed_stale: bool = False
+    # Temas edilen OB bölgesi (A7: bölge başına tek işlem)
+    ob_top: Optional[float] = None
+    ob_bottom: Optional[float] = None
+    ob_created_at: Optional[str] = None
 
 
 class ScreenerEngine:
@@ -148,21 +152,25 @@ class ScreenerEngine:
                 score = min(score, 45)
 
         # 2. SMC Kurumsal Confluence Check (50 Puan)
-        active_obs = [ob for ob in obs if not ob.mitigated]
+        # A7: gövde kapanışıyla kırılmış (invalidated) bloklar puan almaz
+        active_obs = [ob for ob in obs if not ob.mitigated and not ob.invalidated]
         active_fvgs = [f for f in fvgs if not f.mitigated]
 
         # Son OB teması kontrolü
         ob_tapped = False
+        tapped_ob = None
         if active_obs:
             recent_ob = active_obs[-1]
             if recent_ob.direction == Direction.BULLISH and is_bullish:
                 if bars[-1].low <= recent_ob.top and bars[-1].close >= recent_ob.bottom:
                     ob_tapped = True
+                    tapped_ob = recent_ob
                     score += 25
                     reasons.append(f"H1 Boğa Order Block ({recent_ob.bottom:.4f}-{recent_ob.top:.4f}) test edildi")
             elif recent_ob.direction == Direction.BEARISH and is_bearish:
                 if bars[-1].high >= recent_ob.bottom and bars[-1].close <= recent_ob.top:
                     ob_tapped = True
+                    tapped_ob = recent_ob
                     score += 25
                     reasons.append(f"H1 Ayı Order Block ({recent_ob.bottom:.4f}-{recent_ob.top:.4f}) test edildi")
 
@@ -203,6 +211,9 @@ class ScreenerEngine:
             updated_at=now_iso,
             atr14=atr14,
             bar_time=bars[-1].timestamp.isoformat(),
+            ob_top=tapped_ob.top if tapped_ob else None,
+            ob_bottom=tapped_ob.bottom if tapped_ob else None,
+            ob_created_at=tapped_ob.created_at.isoformat() if tapped_ob else None,
         )
 
         self.cached_radar[ticker.upper()] = candidate

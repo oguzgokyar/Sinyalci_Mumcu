@@ -16,6 +16,8 @@ from src.execution.signal_lifecycle import compute_expires_at, evaluate_signal
 SIGNAL_LIFECYCLE_KV_KEY = "signal_lifecycle_config"
 CIRCUIT_BREAKER_KV_KEY = "circuit_breaker_config"
 COOLDOWNS_KV_KEY = "symbol_cooldowns"
+TRADED_ZONES_KV_KEY = "traded_zones"
+TRADED_ZONE_TTL = timedelta(days=7)
 BROKER_DAY_START_HOUR_UTC = 22
 TSI_DAY_START_HOUR_UTC = 21  # TSİ (UTC+3) gece yarısı
 DAY_START_HOUR_UTC = {"utc": 0, "broker": BROKER_DAY_START_HOUR_UTC, "tsi": TSI_DAY_START_HOUR_UTC}
@@ -301,6 +303,26 @@ class AutopilotEngine:
         if self.signal_cfg.enabled:
             self._backfill_legacy_signals()
         self._load_cooldowns()
+        self._load_traded_zones()
+
+    # ---------- A7: bölge başına tek işlem ----------
+    @staticmethod
+    def zone_key(cand: ScreenerCandidate) -> Optional[str]:
+        if not cand.ob_created_at or cand.ob_top is None or cand.ob_bottom is None:
+            return None
+        return f"{cand.ticker.upper()}|{cand.setup}|{cand.ob_created_at}|{round(cand.ob_top, 5)}|{round(cand.ob_bottom, 5)}"
+
+    def _load_traded_zones(self):
+        cutoff = datetime.now(timezone.utc) - TRADED_ZONE_TTL
+        try:
+            raw = json.loads(self.db.get_kv(TRADED_ZONES_KV_KEY, "") or "{}")
+            self.traded_zones = {k: v for k, v in raw.items() if datetime.fromisoformat(v) > cutoff}
+        except Exception:
+            self.traded_zones = {}
+
+    def _mark_zone_traded(self, key: str):
+        self.traded_zones[key] = datetime.now(timezone.utc).isoformat()
+        self.db.set_kv(TRADED_ZONES_KV_KEY, json.dumps(self.traded_zones))
 
     def save_circuit_breaker_config(self, cfg: CircuitBreakerConfig) -> CircuitBreakerConfig:
         """Devre kesici ayarlarını kalıcı yazar ve çalışan motora anında uygular."""
@@ -690,6 +712,10 @@ class AutopilotEngine:
             # Signal Trigger: Setup Score >= 75 and clear direction
             if cand.score >= 75 and cand.setup in ["BUY", "SELL"] and cand.price > 0:
                 direction = cand.setup
+                zkey = self.zone_key(cand)
+                if zkey and zkey in self.traded_zones:
+                    trades_blocked.append({"signal_uid": None, "symbol": cand.ticker, "reason": "ZONE_USED"})
+                    continue
                 # A2: giriş ve SL/TP canlı mid fiyattan; bayat/kaymış OHLC ile sinyal de üretilmez
                 gate_ok, live_price, gate_reason = self._entry_gate(cand)
                 if not gate_ok:
@@ -755,6 +781,8 @@ class AutopilotEngine:
                     self.db.update_signal_status(sig_id, "EXECUTED")
                     trades_opened.append({"trade_id": trade_id, "signal_uid": signal_uid, "symbol": cand.ticker})
                     open_symbols.add(cand.ticker)
+                    if zkey:
+                        self._mark_zone_traded(zkey)
 
         return {
             "status": "circuit_breaker_active" if locked else "success",
