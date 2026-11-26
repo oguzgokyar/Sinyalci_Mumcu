@@ -126,7 +126,7 @@ class LiveMarketEngine:
     Includes automated NewsGuard economic calendar sync and SMT intermarket correlation.
     """
 
-    def __init__(self, primary_symbol: str = "EURUSD", benchmark_symbol: str = "DXY"):
+    def __init__(self, primary_symbol: str = "EURUSD", benchmark_symbol: str = "DXY", news_service=None):
         self.primary_symbol = primary_symbol
         self.benchmark_symbol = benchmark_symbol
         self.is_running = False
@@ -143,11 +143,11 @@ class LiveMarketEngine:
 
         self.hmm_model = MarketRegimeHMM(n_regimes=3)
         self.scorer = SetupScorer()
-        self.news_guard = NewsGuard()
-        self.calendar_worker = CalendarSyncWorker()
-        
-        # Load local calendar cache on startup
-        self.news_guard.load_from_cache_file()
+        # Tek haber kaynağı (A5): otopilotla paylaşılan NewsService (takvim + bekçi)
+        from src.ml.news_service import NewsService
+        self.news_service = news_service or NewsService()
+        self.news_guard = self.news_service.guard
+        self.calendar_worker = self.news_service.worker
         
         self.last_hmm_fit_bar_time: Optional[datetime] = None
         self.is_hmm_fitted: bool = False
@@ -164,17 +164,14 @@ class LiveMarketEngine:
         """Starts WebSocket streaming and calendar sync worker."""
         self.is_running = True
         await self.ws_client.start()
-        # Perform initial calendar sync and load events into news guard
-        events = await self.calendar_worker.sync_now()
-        if events:
-            self.news_guard.load_from_calendar_events(events)
-        await self.calendar_worker.start()
+        # İlk takvim senkronu + saatlik periyodik senkron (her senkron bekçiye yüklenir)
+        await self.news_service.start()
 
     async def stop(self):
         """Stops WebSocket and background tasks cleanly."""
         self.is_running = False
         await self.ws_client.stop()
-        await self.calendar_worker.stop()
+        await self.news_service.stop()
 
     def on_ws_tick(self, tick: Dict[str, Any]):
         """Callback invoked immediately when a real-time tick pushes from Biquote."""

@@ -369,6 +369,10 @@
             <span class="text-[11px] text-emerald-400 bg-emerald-950 border border-emerald-800 px-2 py-0.5 rounded">Deterministik FSM</span>
           </h2>
           <p class="text-xs text-gray-400 mt-0.5">Bir işlemin taranmasından kâr realizasyonuna kadar geçen tüm algoritmik basamaklar.</p>
+          <!-- Haber Kalkanı: tek haber kaynağının canlı durumu (/api/v1/news/status) -->
+          <div id="news-source-badge" class="mt-1.5 inline-flex flex-wrap items-center gap-1.5 text-[11px] text-gray-400 bg-dark-950 border border-gray-800 rounded px-2 py-1">
+            Haber kaynağı yükleniyor...
+          </div>
         </div>
         <div class="text-xs text-blue-400 font-num">Adım detayını görmek için üzerine tıklayın</div>
       </div>
@@ -2936,8 +2940,44 @@
       }
     }
 
+    // ==========================================
+    // HABER KALKANI ROZETİ (Strateji › Pipeline)
+    // ==========================================
+    function fmtTsi(iso) {
+      if (!iso) return '-';
+      return new Date(iso).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    }
+
+    async function loadNewsBadge() {
+      const el = document.getElementById('news-source-badge');
+      if (!el) return;
+      try {
+        const res = await fetch('/api/v1/news/status');
+        const s = await res.json();
+        const state = s.stale
+          ? '<span class="text-red-300 bg-red-950 border border-red-800 px-1.5 rounded font-bold">BAYAT — yeni işlem kapalı</span>'
+          : '<span class="text-emerald-300 bg-emerald-950 border border-emerald-800 px-1.5 rounded font-bold">CANLI</span>';
+        const nxt = s.next_high_impact
+          ? `Sıradaki yüksek etkili: <span class="text-gray-200">${s.next_high_impact.title} (${s.next_high_impact.currency})</span> ${fmtTsi(s.next_high_impact.time)} TSİ`
+          : 'Yaklaşan yüksek etkili haber yok';
+        const blocked = Object.entries(s.blackouts || {}).filter(([, v]) => v).map(([k]) => k);
+        const blk = blocked.length
+          ? `<span class="text-amber-300">Kara pencere: ${blocked.join(', ')}</span>`
+          : '<span class="text-gray-500">Kara pencere yok</span>';
+        el.innerHTML = `📰 <span class="text-gray-200 font-semibold">Haber Kalkanı:</span> ${s.source} ${state}
+          <span>· Son senkron: ${fmtTsi(s.last_sync)} TSİ</span>
+          <span>· ${s.events_count} olay (${s.high_impact_count} yüksek)</span>
+          <span>· ${nxt}</span> <span>· ${blk}</span>
+          ${s.last_error ? `<span class="text-red-400" title="${s.last_error}">· Son hata var</span>` : ''}`;
+      } catch (e) {
+        el.innerHTML = '<span class="text-red-400">Haber kaynağı durumu alınamadı</span>';
+      }
+    }
+
     // Start App
     logEvent("Sistem başlatıldı. Canlı piyasa verileri taranıyor...");
+    loadNewsBadge();
+    setInterval(loadNewsBadge, 60000);
     initChart();
     loadWatchlistCheckboxes();
     fetchLiveMarketData(true);

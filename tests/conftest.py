@@ -54,4 +54,5 @@ def ap(tmp_path, monkeypatch):
     screener = FakeScreener()
     engine = AutopilotEngine(db=db, screener=screener)
     monkeypatch.setattr(engine.news_guard, "is_in_blackout", lambda *a, **k: False)
+    monkeypatch.setattr(engine.news_service, "is_stale", lambda *a, **k: False)
     return engine, db, screener, prices

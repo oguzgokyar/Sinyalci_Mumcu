@@ -18,6 +18,7 @@ from src.execution.signal_lifecycle import (
     build_knowledge_section as build_signal_lifecycle_knowledge,
 )
 from src.common.settings_manager import SettingsManager
+from src.ml.news_service import NewsService
 from src.execution.backtest_engine import BacktestEngine, BacktestConfig, BacktestReport
 from src.execution.screener_engine import ScreenerEngine, ScreenerCandidate
 from src.execution.autopilot_engine import AutopilotEngine, AutopilotState, PaperPosition
@@ -31,9 +32,11 @@ db = DatabaseManager(
     duckdb_path=config.storage.duckdb_path
 )
 
-live_engine = LiveMarketEngine(primary_symbol="EURUSD", benchmark_symbol="DXY")
+# Tek haber kaynağı (A5): kokpit ve otopilot aynı takvim + bekçiyi kullanır
+news_service = NewsService()
+live_engine = LiveMarketEngine(primary_symbol="EURUSD", benchmark_symbol="DXY", news_service=news_service)
 screener_engine = ScreenerEngine()
-autopilot_engine = AutopilotEngine(db=db, screener=screener_engine)
+autopilot_engine = AutopilotEngine(db=db, screener=screener_engine, news_service=news_service)
 autopilot_engine.live_engine = live_engine
 is_bot_paused = False
 
@@ -699,12 +702,20 @@ def get_feed_status():
     }
 
 
+@router.get("/news/status")
+def get_news_status():
+    """Tek haber kaynağının durumu: kaynak, son senkron, kapsam, bayatlık, sıradaki önemli olay, kara pencereler."""
+    svc = live_engine.news_service
+    data = svc.status(autopilot_engine.get_watchlist())
+    data["shared_with_autopilot"] = autopilot_engine.news_service is svc
+    return data
+
+
 @router.get("/news/calendar")
 async def get_news_calendar(symbol: Optional[str] = Query(None), sync_now: bool = Query(False)):
     """Returns macroeconomic calendar events and active blackout status."""
     if sync_now:
-        await live_engine.calendar_worker.sync_now(force=True)
-        live_engine.news_guard.load_from_calendar_events(live_engine.calendar_worker.cached_events)
+        await live_engine.news_service.sync(force=True)
 
     check_sym = symbol or live_engine.primary_symbol
     upcoming = live_engine.news_guard.get_upcoming_events(symbol=check_sym, hours_ahead=24)

@@ -5,7 +5,7 @@ import os
 import urllib.request
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Callable
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +37,8 @@ class CalendarSyncWorker:
         self.last_sync_time: Optional[datetime] = None
         self.last_error: Optional[str] = None
         self.cached_events: List[Dict[str, Any]] = []
+        # Başarılı her senkrondan sonra çağrılır (NewsService bekçiye yükler)
+        self.on_events: Optional[Callable[[List[Dict[str, Any]]], Any]] = None
         self.is_running = False
         self.task: Optional[asyncio.Task] = None
 
@@ -54,6 +56,8 @@ class CalendarSyncWorker:
                 data = json.load(f)
                 if isinstance(data, list):
                     self.cached_events = data
+                    # Önbellek dosyası yalnızca başarılı senkronda yazılır: mtime = son başarılı senkron
+                    self.last_sync_time = datetime.fromtimestamp(self.cache_path.stat().st_mtime, tz=timezone.utc)
                     logger.info(f"Loaded {len(data)} events from calendar cache ({self.cache_path})")
                     return data
         except Exception as e:
@@ -101,6 +105,8 @@ class CalendarSyncWorker:
             events = await asyncio.to_thread(self._fetch_from_network)
             if events:
                 self._save_cache_to_disk(events)
+                if self.on_events:
+                    self.on_events(events)
                 return events
         except Exception as e:
             self.last_error = str(e)

@@ -24,6 +24,22 @@ class EconomicEvent(BaseModel):
     previous: Optional[str] = None
 
 
+# ABD endeksleri USD haberlerinden etkilenir (takvimde ayrı para birimi yok)
+USD_INDICES = {"NAS100", "US100", "USTEC", "NDX", "US30", "DJ30", "DJI", "SPX", "SPX500", "US500"}
+
+
+def symbol_currencies(symbol: str) -> List[str]:
+    """Sembolün haber takvimindeki ilgili para birimleri: EURUSD → [EUR, USD]; XAUUSD → [XAU, USD]; NAS100 → [USD]."""
+    s = symbol.upper().strip()
+    if s in USD_INDICES:
+        return ["USD"]
+    if s.startswith(("XAU", "XAG")):
+        return [s[:3], "USD"]
+    if len(s) == 6 and s.isalpha():
+        return [s[:3], s[3:]]
+    return [s]
+
+
 class NewsGuard:
     """
     Suspends trading around High-Impact macroeconomic releases (CPI, NFP, FOMC, etc.).
@@ -86,7 +102,10 @@ class NewsGuard:
         self.events.sort(key=lambda e: e.timestamp)
         logger.info(f"NewsGuard updated: {len(self.events)} total economic events tracked.")
 
-    def load_from_cache_file(self, path: Path | str = "data/cache/economic_calendar.json") -> bool:
+    def load_from_cache_file(self, path: Optional[Path | str] = None) -> bool:
+        if path is None:
+            from src.ml.calendar_sync import CACHE_FILE
+            path = CACHE_FILE
         cache_path = Path(path)
         if not cache_path.exists():
             return False
@@ -110,14 +129,7 @@ class NewsGuard:
         else:
             current_time = current_time.astimezone(timezone.utc)
 
-        # Parse relevant currencies from symbol
-        # e.g., EURUSD -> ["EUR", "USD"], XAUUSD -> ["XAU", "USD"]
-        rel_currencies = []
-        clean_sym = symbol.upper()
-        if len(clean_sym) == 6:
-            rel_currencies = [clean_sym[:3], clean_sym[3:]]
-        else:
-            rel_currencies = [clean_sym]
+        rel_currencies = symbol_currencies(symbol)
 
         for event in self.events:
             if event.impact == ImpactLevel.HIGH and event.currency in rel_currencies:
@@ -144,13 +156,7 @@ class NewsGuard:
 
         cutoff = current_time + timedelta(hours=hours_ahead)
 
-        rel_currencies = None
-        if symbol:
-            clean_sym = symbol.upper()
-            if len(clean_sym) == 6:
-                rel_currencies = {clean_sym[:3], clean_sym[3:]}
-            else:
-                rel_currencies = {clean_sym}
+        rel_currencies = set(symbol_currencies(symbol)) if symbol else None
 
         results = []
         for event in self.events:

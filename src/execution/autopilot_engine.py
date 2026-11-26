@@ -9,6 +9,7 @@ from src.common.types import Direction, TimeFrame
 from src.storage.db_manager import DatabaseManager
 from src.execution.screener_engine import ScreenerEngine, ScreenerCandidate
 from src.ml.news_guard import NewsGuard
+from src.ml.news_service import NewsService
 from src.ingestion.live_feed import is_in_rollover_window
 from src.common.settings_schema import SignalLifecycleConfig, CircuitBreakerConfig
 from src.execution.signal_lifecycle import compute_expires_at, evaluate_signal
@@ -218,10 +219,12 @@ class AutopilotEngine:
     - Daily Drawdown Circuit Breaker & News/Rollover guards
     """
 
-    def __init__(self, db: DatabaseManager, screener: ScreenerEngine):
+    def __init__(self, db: DatabaseManager, screener: ScreenerEngine, news_service: Optional[NewsService] = None):
         self.db = db
         self.screener = screener
-        self.news_guard = NewsGuard()
+        # Tek haber kaynağı (A5): routes.py kokpitle aynı örneği verir
+        self.news_service = news_service or NewsService()
+        self.news_guard = self.news_service.guard
         self.is_running = False
         self.live_engine: Optional[Any] = None
         self.symbol_cooldowns: Dict[str, datetime] = {}
@@ -704,9 +707,13 @@ class AutopilotEngine:
             if self.is_in_cooldown(cand.ticker, now_dt):
                 continue
 
-            in_news = self.news_guard.is_in_blackout(cand.ticker)
-            in_rollover = is_in_rollover_window(now_dt)
-            if in_news or in_rollover:
+            qualifies = cand.score >= 75 and cand.setup in ["BUY", "SELL"] and cand.price > 0
+            news_reason = self.news_service.blocks_new_trade(cand.ticker)
+            if news_reason:
+                if qualifies:
+                    trades_blocked.append({"signal_uid": None, "symbol": cand.ticker, "reason": news_reason})
+                continue
+            if is_in_rollover_window(now_dt):
                 continue
 
             # Signal Trigger: Setup Score >= 75 and clear direction
