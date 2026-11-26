@@ -581,7 +581,20 @@ class AutopilotEngine:
         self.set_symbol_cooldown(sym)
         return {"status": "ok", "trade_id": trade_id, "pnl": round(pnl, 2), "exit_price": curr_price}
 
+    def _is_locked_now(self) -> bool:
+        """Devre kesici durumunu o anki günlük kapanışlar + yüzen PnL ile yeniden hesaplar."""
+        return self.get_operations_summary().daily_circuit_breaker_active
+
     async def run_cycle(self) -> Dict[str, Any]:
+        """Tek seferde yalnızca bir döngü çalışır; çakışan çağrı beklemeden 'busy' döner."""
+        if not hasattr(self, "_cycle_lock"):
+            self._cycle_lock = asyncio.Lock()
+        if self._cycle_lock.locked():
+            return {"status": "busy", "timestamp": datetime.now(timezone.utc).isoformat()}
+        async with self._cycle_lock:
+            return await self._run_cycle_impl()
+
+    async def _run_cycle_impl(self) -> Dict[str, Any]:
         """
         Executes one full autopilot cycle:
         1. Scan configured watchlist symbols
@@ -671,8 +684,12 @@ class AutopilotEngine:
                 signals_created.append({"signal_uid": signal_uid, "symbol": cand.ticker, "direction": direction})
 
                 # 2. Autopilot Execution
+                if self.enabled and not locked and cand.ticker not in open_symbols and len(open_trades) < 5:
+                    # Tarama ~20 sn sürer: kilidi işlem açmadan hemen önce taze veriyle yeniden kontrol et
+                    if self._is_locked_now():
+                        locked = True
                 if self.enabled and locked and cand.ticker not in open_symbols:
-                    trades_blocked.append({"signal_uid": signal_uid, "symbol": cand.ticker})
+                    trades_blocked.append({"signal_uid": signal_uid, "symbol": cand.ticker, "reason": "CIRCUIT"})
                 elif self.enabled and cand.ticker not in open_symbols and len(open_trades) < 5:
                     lot = 0.50 if "XAU" in cand.ticker else (1.0 if not ("NAS" in cand.ticker or "TEC" in cand.ticker) else 1.0)
                     trade_id = self.db.record_trade(
@@ -695,6 +712,7 @@ class AutopilotEngine:
             "signals_created": len(signals_created),
             "trades_opened": len(trades_opened),
             "trades_blocked": len(trades_blocked),
+            "blocked": [{"symbol": b["symbol"], "reason": b.get("reason", "")} for b in trades_blocked],
             "trades_closed": len(closed_trades),
             "signals_expired": len(expired_signals),
             "timestamp": now_dt.isoformat()

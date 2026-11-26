@@ -14,10 +14,14 @@ class FakeScreener:
         self.last_scan_time = None
         self.next_candidates = []
         self.scan_hook = None  # tarama sırasında çalıştırılacak yan etki (ör. zarar yazmak)
+        self.scan_delay = 0.0  # eşzamanlılık testleri için yapay gecikme (sn)
 
     async def scan_all(self, timeframe=None):
         if self.scan_hook:
             self.scan_hook()
+        if self.scan_delay:
+            import asyncio
+            await asyncio.sleep(self.scan_delay)
         self.last_scan_time = datetime.now(timezone.utc)
         return list(self.next_candidates)
 
