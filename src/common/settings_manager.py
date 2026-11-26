@@ -1,4 +1,5 @@
 import json
+import os
 import time
 from pathlib import Path
 from typing import Dict, Any, Optional
@@ -8,7 +9,7 @@ from src.common.settings_schema import (
     TestConnectionResponse
 )
 
-SETTINGS_FILE = Path("config/app_settings.json")
+SETTINGS_FILE = Path(os.environ.get("SINYALCI_SETTINGS_FILE", "config/app_settings.json"))
 
 
 class SettingsManager:

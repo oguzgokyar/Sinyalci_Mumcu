@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Query, Body
 from typing import Dict, Any, Optional
 from datetime import datetime
-from src.common.config import load_app_config
+from src.common.config import load_app_config, assert_not_live_db_under_pytest
 from src.common.types import TimeFrame
 from src.storage.db_manager import DatabaseManager
 from src.ingestion.live_feed import LiveMarketEngine
@@ -25,6 +25,7 @@ from src.execution.autopilot_engine import AutopilotEngine, AutopilotState, Pape
 
 router = APIRouter(prefix="/api/v1")
 config = load_app_config()
+assert_not_live_db_under_pytest(config.storage.sqlite_path)
 db = DatabaseManager(
     sqlite_path=config.storage.sqlite_path,
     duckdb_path=config.storage.duckdb_path

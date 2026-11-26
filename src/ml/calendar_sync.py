@@ -10,8 +10,8 @@ from typing import List, Dict, Any, Optional
 logger = logging.getLogger(__name__)
 
 CALENDAR_FEED_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
-CACHE_DIR = Path("data/cache")
-CACHE_FILE = CACHE_DIR / "economic_calendar.json"
+CACHE_FILE = Path(os.environ.get("SINYALCI_CALENDAR_CACHE", "data/cache/economic_calendar.json"))
+CACHE_DIR = CACHE_FILE.parent
 
 
 class CalendarSyncWorker:

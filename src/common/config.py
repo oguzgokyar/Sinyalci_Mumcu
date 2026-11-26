@@ -1,3 +1,5 @@
+import os
+import sys
 from pathlib import Path
 from typing import Dict
 import yaml
@@ -55,6 +57,20 @@ class AppConfig(BaseModel):
     instruments: Dict[str, InstrumentSetting] = Field(default_factory=dict)
 
 
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+LIVE_SQLITE_PATH = PROJECT_ROOT / "data" / "sinyalci.db"
+
+
+def assert_not_live_db_under_pytest(sqlite_path: str) -> None:
+    """pytest çalışırken canlı veritabanı açılırsa durdurur (testler canlı işlemleri kapatmasın)."""
+    if "pytest" not in sys.modules:
+        return
+    if Path(sqlite_path).resolve() == LIVE_SQLITE_PATH.resolve():
+        raise RuntimeError(
+            "Testler canlı data/sinyalci.db'ye erişemez; tests/conftest.py SINYALCI_SQLITE_PATH ayarlamalı."
+        )
+
+
 def load_app_config(
     config_path: str = "config/config.yaml",
     instruments_path: str = "config/instruments.yaml"
@@ -81,6 +97,11 @@ def load_app_config(
     risk_cfg = RiskConfig(**base_data.get("risk", {}))
     guards_cfg = GuardsConfig(**base_data.get("guards", {}))
     storage_cfg = StorageConfig(**base_data.get("storage", {}))
+    # Test/izole ortam: env değişkenleri depolama yollarını ezer
+    if os.environ.get("SINYALCI_SQLITE_PATH"):
+        storage_cfg.sqlite_path = os.environ["SINYALCI_SQLITE_PATH"]
+    if os.environ.get("SINYALCI_DUCKDB_PATH"):
+        storage_cfg.duckdb_path = os.environ["SINYALCI_DUCKDB_PATH"]
 
     instruments_map = {
         sym: InstrumentSetting(**details)

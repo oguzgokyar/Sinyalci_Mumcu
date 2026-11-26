@@ -49,7 +49,7 @@
     ]
   },
   "risk": {
-    "max_risk_per_trade": 0.015,
+    "max_risk_per_trade": 0.01,
     "tp1_rr_ratio": 2.0,
     "tp1_partial_pct": 0.5,
     "tp2_rr_ratio": 4.0,
