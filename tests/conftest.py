@@ -33,3 +33,25 @@ os.environ["SINYALCI_CALENDAR_CACHE"] = str(_cal_tmp)
 
 def pytest_sessionfinish(session, exitstatus):
     shutil.rmtree(_TMP, ignore_errors=True)
+
+
+import pytest  # noqa: E402
+
+
+@pytest.fixture
+def ap(tmp_path, monkeypatch):
+    """Geçici DB + sahte screener + sözlükle beslenen canlı fiyat (ağ yok)."""
+    import src.execution.autopilot_engine as ape
+    import src.ingestion.live_feed as live_feed
+    from src.execution.autopilot_engine import AutopilotEngine
+    from src.storage.db_manager import DatabaseManager
+    from helpers_ap import FakeScreener
+
+    prices = {}
+    monkeypatch.setattr(live_feed, "fetch_biquote_quote", lambda s: prices.get(s.upper()))
+    monkeypatch.setattr(ape, "is_in_rollover_window", lambda dt=None: False)
+    db = DatabaseManager(sqlite_path=str(tmp_path / "s.db"), duckdb_path=str(tmp_path / "a.duckdb"))
+    screener = FakeScreener()
+    engine = AutopilotEngine(db=db, screener=screener)
+    monkeypatch.setattr(engine.news_guard, "is_in_blackout", lambda *a, **k: False)
+    return engine, db, screener, prices

@@ -293,10 +293,32 @@ class AutopilotEngine:
         """Resets paper wallet balance and wipes open simulated trades."""
         self.initial_balance = initial_balance
         self.db.set_kv("paper_initial_balance", str(initial_balance))
-        # Kapat tüm açık işlemleri
-        open_trades = self.db.get_open_trades()
-        for t in open_trades:
-            self.db.close_trade(t["id"], exit_price=t["entry_price"], pnl=0.0, exit_reason="WALLET_RESET")
+        # Tüm açık işlemleri canlı fiyat ve gerçek PnL ile kapat
+        self.close_all("WALLET_RESET")
+
+    def close_all(self, reason: str) -> Dict[str, Any]:
+        """Tüm açık işlemleri canlı mid fiyat ve gerçek PnL ile kapatır (acil kapatma / kasa sıfırlama).
+
+        Canlı fiyat alınamazsa giriş fiyatından 0 PnL ile kapatılır ve neden `<reason>_NOPRICE` olarak işaretlenir.
+        """
+        closed = 0
+        noprice = 0
+        for t in self.db.get_open_trades():
+            sym = t["symbol"]
+            price = self.get_realtime_price(sym, fallback_price=None, allow_cache=False)
+            if price and price > 0:
+                pnl, _, _, _, _, _ = calculate_trade_metrics(
+                    sym, t["direction"], t["entry_price"], price, t["stop_loss"], t["take_profit"], t["lot_size"]
+                )
+                ok = self.db.close_trade(t["id"], exit_price=price, pnl=round(pnl, 2), exit_reason=reason)
+            else:
+                noprice += 1
+                ok = self.db.close_trade(t["id"], exit_price=t["entry_price"], pnl=0.0,
+                                         exit_reason=f"{reason}_NOPRICE")
+            if ok:
+                closed += 1
+                self.set_symbol_cooldown(sym)
+        return {"closed": closed, "noprice": noprice}
 
     def toggle_autopilot(self, enabled: bool) -> bool:
         self.enabled = enabled

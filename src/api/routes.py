@@ -389,14 +389,12 @@ def resume_bot():
 @router.post("/control/panic_close")
 def panic_close():
     # In live mode this calls MT5 close all
-    open_trades = db.get_open_trades()
-    for t in open_trades:
-        db.close_trade(trade_id=t["id"], exit_price=t["entry_price"], pnl=0.0, exit_reason="PANIC_CLOSE")
-        autopilot_engine.set_symbol_cooldown(t["symbol"])
+    result = autopilot_engine.close_all("PANIC_CLOSE")
     return {
         "status": "ok",
         "action": "PANIC_CLOSE_TRIGGERED",
-        "closed_count": len(open_trades)
+        "closed_count": result["closed"],
+        "noprice_count": result["noprice"]
     }
 
 
