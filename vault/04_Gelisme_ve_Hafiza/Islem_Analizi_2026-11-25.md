@@ -8,7 +8,7 @@ tags: [analiz, strateji, veri_kalitesi, haber_kalkani, skor, risk]
 
 # Derin İşlem Analizi — 25.11.2026
 
-- durum:: bulgular_dogrulandi_duzeltme_bekliyor
+- durum:: cozuldu (bkz. [[Acil_Duzeltmeler_2026-11-26]])
 - gunluk_net:: -1781.17 USD realize (39 kapanış), açık #82 USDJPY
 - kok_neden_1:: biquote_ohlc_gecikmesi (14:00 UTC sonrası)
 - kok_neden_2:: autopilot_news_guard_bos

@@ -34,6 +34,14 @@ $$\text{Lot Miktarı} = \frac{\text{Risk Tutarı}}{\text{Stop Loss Mesafesi (Pip
 - Tüm emirler broker sunucusunda geçerli **Hard Stop-Loss** ile açılır (istemci kapansa dahi hesap korunur).
 - Maksimum kayma (slippage) sınırı: Forex için 1.5 pip, Altın (XAUUSD) için 30 centtir. Bu eşik aşılırsa emir reddedilir.
 
+## 5. Uygulama durumu (26.11.2026)
+- **Giriş kapısı:** giriş = canlı mid. OHLC fiyatı canlı fiyattan > 0,25 ATR saparsa `FEED_DRIFT`; son H1 mumu güncel değilse `FEED_STALE` (3 dk tolerans); canlı fiyat yoksa `NO_LIVE_PRICE`.
+- **Yeniden giriş bekleme süresi:** SL/TP/BE, elle ve acil kapanışların hepsi aynı `reentry_cooldown_min` (canlıda 15 dk) değerini kullanır; KV'de kalıcıdır.
+- **Devre kesici:** her işlemden hemen önce yeniden kontrol edilir; `run_cycle` tekildir. Gün sınırı TSİ 00:00 (`day_boundary=tsi`).
+- **Acil kapatma / kasa sıfırlama:** canlı fiyat ve gerçek PnL ile kaydedilir (`*_NOPRICE` yedeği).
+- **Günlük arşiv:** `daily_pnl` tablosu, `/api/v1/daily-stats`.
+- Ayrıntı: [[04_Gelisme_ve_Hafiza/Acil_Duzeltmeler_2026-11-26]].
+
 ## İlgili Notlar
 - [[01_Mimari/Durum_Makinesi_FSM]] — Pozisyon takip adımları.
 - [[03_AI_ve_Filtreler/Haber_Kalkani_ve_Swap_Yonetimi]] — Swap ve seans korumaları.

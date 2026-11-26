@@ -33,6 +33,11 @@ Bir mumun sıradan bir hareket yerine kurumsal itki sayılması için 2 katı g�
 - **Mitigasyon:** Fiyatın MT seviyesine fitil atıp tepki vermesi.
 - **Geçersizlik (Breaker Block):** Mum gövdesinin OB seviyesini ters yönde kırması. İptal edilen blok ters yönlü direnç/destek haline gelir.
 
+### 3.1 Uygulama durumu (26.11.2026)
+- `structure_engine.detect_structure_and_obs`: OB mumundan sonra bir **gövde kapanışı** uzak kenarın ötesindeyse `invalidated=True` olur (fitil geçişi süpürmedir, geçersizlik değildir).
+- `has_swept_liquidity` / `is_extreme` artık sabit `True` değil; gerçek tespit henüz yok, varsayılan `False`.
+- Screener yalnızca geçerli OB'lere temas puanı verir ve adaya `ob_top/ob_bottom/ob_created_at` yazar. Otopilot bölge başına tek işlem açar (KV `traded_zones`, 7 gün).
+
 ## 4. Break of Structure (BOS) vs Change of Character (CHoCH)
 - **BOS (Trend Devamı):** Mevcut trend yönündeki bir önceki Swing High/Low seviyesinin kırılması.
 - **CHoCH (Trend Dönüşü):** Trend yönünün tersine ilk defa gerçekleşen karşıt Swing kırılımı.

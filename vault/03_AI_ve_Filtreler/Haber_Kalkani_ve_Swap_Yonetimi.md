@@ -18,6 +18,12 @@ tags: [kalkan, haber_filtresi, swap, rollover, cvd, orderflow]
   - Açık pozisyonlarda kâr > 1R ise Stop Loss derhal Breakeven'a çekilir veya %50 kısmi kâr alınır.
   - Haber açıklandıktan sonraki ilk **15-30 dakika boyunca** piyasanın oluşturduğu devasa mumlar ve yapay FVG'ler yok sayılır (Full Sweep riski).
 
+### 1.1 Uygulama durumu (26.11.2026) — Tek haber kaynağı
+- `src/ml/news_service.py` → `NewsService`: tek `CalendarSyncWorker` (ForexFactory/FairEconomy haftalık JSON, saatlik senkron) ve tek `NewsGuard`. `routes.py` aynı örneği `LiveMarketEngine` ve `AutopilotEngine`'e verir.
+- Kara pencere: yüksek etkili olaydan 45 dk önce ile 15 dk sonrası. Eşleme: `symbol_currencies` (XAU* → XAU+USD; NAS100/USTEC/US30/SPX → USD).
+- Takvim 26 saatten uzun senkronlanamazsa `NEWS_FEED_STALE` → yeni işlem açılmaz. Durum: `GET /api/v1/news/status` + Strateji pipeline rozeti (`#news-source-badge`).
+- Ayrıntı: [[04_Gelisme_ve_Hafiza/Acil_Duzeltmeler_2026-11-26]].
+
 ## 2. XAUUSD ve Gece Rollover Kalkanı
 - **Gece Rollover (21:00 - 23:00 GMT):** Broker spreadleri normalin 5 ila 20 katına fırlar ($0.20'den $4.00'a çıkar).
 - **21:00 - 22:00 GMT Molası:** XAUUSD piyasası 1 saatlik takas molasına girer; 20:55'te spread patlar.
