@@ -42,6 +42,8 @@ tags: [index, mimari, smc, forex, emtia]
 - [[04_Gelisme_ve_Hafiza/Tam_Sistem_Denetimi_2026-11-24]] — 6 ajanlı denetim: testlerin canlı DB'de panik kapanış yapması, 0-PnL panik, kalıcı "günlük" devre kesici, yetkisiz API.
 - [[04_Gelisme_ve_Hafiza/Gunluk_PnL_ve_Devre_Kesici_Duzeltmesi]] — Kalıcı kilit hatası: günlük PnL tarih sınırı, aç/kapa devre kesici, kilitliyken sinyal üretimi, Günlük Zarar/Kâr kartları.
 - [[04_Gelisme_ve_Hafiza/Islem_Analizi_2026-11-25]] — Derin işlem analizi: Biquote OHLC gecikmesi, autopilot haber kalkanının boş olması, sabit pip SL/ATR uyumsuzluğu, etkisiz skor filtreleri.
+- [[04_Gelisme_ve_Hafiza/Arastirma_SLTP_ve_Strateji_Bosluklari_2026-11-25]] — 60 günlük backtest: SL/TP/giriş yöntemleri, rastgele taban karşılaştırması, bölge-çapalı yöntem önerisi, plan-kod boşluk tablosu, haber kaynağı doğrulaması.
+- [[04_Gelisme_ve_Hafiza/SMC_Uygunluk_Denetimi_OB_FVG_2026-11-25]] — Sinyal algoritmasının OB/FVG/BOS tanımlarına uygunluğu: OB temaslarının %5,8'i SMC-uyumlu, yön SMA50'den, SMC bonus puan; ölçüm ve eksik listesi.
 - [[04_Gelisme_ve_Hafiza/Uygulama_Fazi_ve_Test_Raporu]] — Güncel test sayısı, TDD doğrulama ve modüler bileşen raporu.
 - [[04_Gelisme_ve_Hafiza/5_Buyuk_Otorite_Metodoloji_Matrisi]] — ICT, Photon, Phantom, MentFX ve TTrades metodolojilerinin karşılaştırmalı analizi.
 - [[04_Gelisme_ve_Hafiza/Quant_ve_Topluluk_Tuzaklari]] — r/algotrading verileri (%48-52 placebo oranı), lookahead bias, geciken OB'ler ve spread patlamaları.

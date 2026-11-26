@@ -23,6 +23,9 @@ tags: [analiz, strateji, veri_kalitesi, haber_kalkani, skor, risk]
 5. **SL yapısal seviyeye göre konmuyor.** XAU ayı OB'si 3516–3540 (24 puan genişlik) olduğu halde SL girişin 6 puan üstünde, yani OB'nin içinde (#61, #62).
 6. **Korelasyon kontrolü yok.** Aynı anda EURUSD BUY (USD kısa) ile GBPUSD SELL ve USDJPY BUY (USD uzun) pozisyonları açıktı. 16 UTC'deki USD satışı bunlardan ikisini stop etti.
 
+7. **PANIC_CLOSE'ların hepsi test çalıştırmasından geldi.** 08:49:19, 13:01:19, 13:01:55, 13:02:14 ve 22:45:52 kapanışlarının her biri, Hermes `state.db` kayıtlarında bir pytest çıktısından 2–6 sn önceye denk geliyor. `tests/test_api.py::test_control_pause_and_panic_close` canlı `data/sinyalci.db` üzerinde çalışıyor. 22:45:52'deki kapanış analiz oturumundaki test çalıştırmasıydı: #82 USDJPY 0 PnL ile kapandı. Düzeltme planı: Faz 0 (test DB izolasyonu).
+8. **Displacement puanı yön ayırt etmiyor.** `has_disp`, trendin tersine kopuşta da +10 veriyor.
+
 ## Başarı nedenleri
 - XAU SELL: güçlü trend günü (3550 → 3426). Ayı yönü D1/H1 ile uyumluydu; 12 puanlık TP ≈0,4 ATR olduğu için 4–25 dk içinde doldu (5 TP × 600 $).
 - EURUSD #78: 16 UTC USD satışıyla TP (+400 $). Kenar (edge) değil, makro hareket.

@@ -44,6 +44,10 @@ Bir mumun sıradan bir hareket yerine kurumsal itki sayılması için 2 katı g�
 - Sadece **Premium (>%50)** bölgesinde Bearish OB/FVG aranır.
 - **OTE (Optimal Trade Entry):** Fibonacci %61.8 - %78.6 aralığı.
 
+## Uygulama Durumu (25.11.2026 denetimi)
+- uygulama_uyumu:: kismi — FVG tanımı uygun; OB tanımı, OB yaşam döngüsü, sweep/IDM, Premium/Discount ve HTF bias kodda yok veya sabit kodlu.
+- Ayrıntı ve ölçümler: [[04_Gelisme_ve_Hafiza/SMC_Uygunluk_Denetimi_OB_FVG_2026-11-25]]
+
 ## İlgili Notlar
 - [[02_Cekirdek_Moduller/Tuzak_ve_Inducement_Filtresi]] — Hangi OB tuzak, hangisi geçerli?
 - [[02_Cekirdek_Moduller/CISD_Giris_Tetikleyicisi]] — M15 mum kapanış tetikleyicisi.
