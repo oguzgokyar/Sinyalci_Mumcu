@@ -1,0 +1,15 @@
+# Ön kayıt E02 (OB temasını zorunlu kapı yapmak) — 2026-11-27T23:24:50.057030+00:00
+# tür: correctness · hipotez: 
+name: E02
+arm: A
+description: 'Kontrol: bugünkü canlı motor'
+symbols:
+- XAUUSD
+start: '2025-01-01'
+end: '2026-08-01'
+cadence_min: 5
+include_forming: true
+kv: {}
+cost_mult: 1.0
+seed: 1
+unlock_holdout: false
