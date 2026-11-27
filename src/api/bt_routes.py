@@ -361,3 +361,23 @@ def bt_live_monitor(days: int = 21):
     else:
         status = "uyarı" if live["ci_hi"] < expected["expectancy_r"] else "uyumlu"
     return {"live": live, "expected": expected, "status": status}
+
+
+@bt_router.get("/bars")
+def bt_bars(symbol: str, start: str, end: str, tf: int = 60):
+    """Tekrar oynatma grafiği: depodaki mid mumları (en fazla 14 gün)."""
+    from src.backtest.loader import load_mid
+    from src.backtest.market_data.resample import resample
+    try:
+        a, b = datetime.fromisoformat(start), datetime.fromisoformat(end)
+    except ValueError:
+        raise HTTPException(400, "tarih biçimi")
+    if b <= a or b - a > timedelta(days=14) or tf not in (1, 5, 15, 60):
+        raise HTTPException(400, "aralık en fazla 14 gün, tf ∈ {1,5,15,60}")
+    df = load_mid(symbol.upper(), a, b)
+    if df.is_empty():
+        return []
+    if tf > 1:
+        df = resample(df, tf)
+    return [{"time": int(r["ts"].timestamp()), "open": r["open"], "high": r["high"], "low": r["low"], "close": r["close"]}
+            for r in df.iter_rows(named=True)]

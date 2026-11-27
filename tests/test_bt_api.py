@@ -95,3 +95,26 @@ def test_live_flags_require_confirmation(client):
 def test_live_monitor_shape(client):
     d = client.get("/api/v1/bt/live-monitor").json()
     assert {"live", "expected", "status"} <= set(d) and d["status"] in ("uyumlu", "uyarı", "veri yok")
+
+
+def test_bars_for_replay(client, tmp_path, monkeypatch):
+    import polars as pl
+    monkeypatch.setenv("SINYALCI_MARKET_DIR", str(tmp_path / "m"))
+    from src.backtest.market_data import store
+    d = datetime(2025, 3, 3, 10, tzinfo=timezone.utc)
+    df = pl.DataFrame({"ts": [d + timedelta(minutes=i) for i in range(180)], "open": [1.1] * 180, "high": [1.1002] * 180,
+                       "low": [1.0998] * 180, "close": [1.1001] * 180, "volume": [1.0] * 180}
+                      ).with_columns(pl.col("ts").dt.cast_time_unit("ms"))
+    p = store.day_path("EURUSD", "BID", d.date())
+    p.parent.mkdir(parents=True, exist_ok=True)
+    df.write_parquet(p)
+    r = client.get("/api/v1/bt/bars", params={"symbol": "EURUSD", "start": "2025-03-03T10:00:00+00:00",
+                                               "end": "2025-03-03T13:00:00+00:00", "tf": 60}).json()
+    assert len(r) == 3 and r[0]["time"] == int(d.timestamp()) and r[0]["high"] == pytest.approx(1.1002 + store_spread_half())
+    assert client.get("/api/v1/bt/bars", params={"symbol": "EURUSD", "start": "2025-01-01T00:00:00+00:00",
+                                                  "end": "2025-03-01T00:00:00+00:00", "tf": 60}).status_code == 400
+
+
+def store_spread_half():
+    from src.backtest.market_data.resample import DEFAULT_SPREAD
+    return DEFAULT_SPREAD["EURUSD"] / 2
