@@ -76,5 +76,18 @@ Plan: `.hermes/plans/2026-11-27_200000-tatil-kalkani.md` (rev2) · Prototip: `/o
 
 Uygulama: [[02_Cekirdek_Moduller/Risk_ve_Yurutme_Motoru]] §6.
 
+## A/B sonuçları (27.11, hızlı mod, 2023-01 → 2026-07, holdout kapalı)
+| Deney | Kural (B kolu) | İşlem A → B | Δ E[R] [%95 GA] | En büyük düşüş A → B | WF Δ>0 | Karar (önceden kayıtlı K8) |
+|---|---|---|---|---|---|---|
+| [[04_Gelisme_ve_Hafiza/BT_E14_2026-11-27\|E14]] | tam tatil | 6327 → 6171 | +0,009 [+0,001; +0,018] | 464 → 398R | %50 | **kabul** (risk kuralı) |
+| [[04_Gelisme_ve_Hafiza/BT_E17_2026-11-27\|E17]] | kapalı seans | 6322 → 6310 | +0,001 [−0,003; +0,005] | 464 → 457R | %75 | belirsiz |
+| [[04_Gelisme_ve_Hafiza/BT_E18_2026-11-27\|E18]] | NY saatli rollover | 6331 → 6357 | −0,003 [−0,010; +0,005] | 460 → 477R | %25 | belirsiz |
+
+Yorum:
+- E14 tatil işlemlerini (156 adet) çıkarıyor, beklentiyi bozmuyor ve en büyük düşüşü ~%14 azaltıyor. Sıradaki adım: holdout'ta (2026-08 → 11) bir kez doğrulama.
+- E17 backtestte neredeyse etkisiz, çünkü P0 düzeltmesi kapalı piyasa girişlerini zaten engelliyor. Canlıdaki asıl risk (bayat WS → REST son fiyatı) backtestte simüle edilmiyor; kural bir doğruluk düzeltmesi olarak nötr ve güvenli.
+- E18 kanıtla desteklenmiyor: eski UTC penceresi kışın normal saatleri (15:50–16:15 NY) engelliyordu, yeni pencere gerçek rollover'ı engelliyor; net etki hafif olumsuz. Backtest maliyet modelinin rollover spread sıçramasını ne kadar yakaladığı doğrulanmadı.
+- E17/E18 "correctness" türünde; `scripts/bt.py` bu türü performans kuralıyla değerlendiriyor (tasarım gereği).
+
 ## İlgili
 [[01_Mimari/Backtest_Lab_Mimarisi]] · [[04_Gelisme_ve_Hafiza/BT_Kosu_BASE_FAST_A_2026-11-27]] · [[04_Gelisme_ve_Hafiza/Islem_Analizi_2026-11-27]] · [[02_Cekirdek_Moduller/Risk_ve_Yurutme_Motoru]]

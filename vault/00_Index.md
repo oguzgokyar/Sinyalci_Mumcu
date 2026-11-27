@@ -53,6 +53,9 @@ tags: [index, mimari, smc, forex, emtia]
 - [[04_Gelisme_ve_Hafiza/BT_Mutabakat_2026-11-27]] — V4 canlı mutabakatı 26.11: giriş 5/8 (eşleşmeyenlerin hepsi 75 puan eşiğinde), çıkış 5/5; NAS100 USTEC↔USATECH fiyat farkı.
 - [[04_Gelisme_ve_Hafiza/BT_Kosu_BASE_FAST_A_2026-11-27]] — İlk 4 yıllık temel koşu (hızlı mod): 6350 işlem, −0,072R/işlem, rastgele yönden anlamlı biçimde kötü.
 - [[04_Gelisme_ve_Hafiza/Tatil_Etkisi_Analizi_2026-11-27]] — Tatil kuralı yok; FF "Holiday" LOW sayılıyor. 26.11 Şükran: 9/9 SL (−1.994 $). 4 yılda tam tatil E[R] −0,43 [−0,65; −0,20] vs normal −0,07. Tatil Kalkanı planı (E14).
+- [[04_Gelisme_ve_Hafiza/BT_E14_2026-11-27]] — E14 tatil kalkanı A/B: **kabul** (risk). Δ +0,009R [+0,001; +0,018], en büyük düşüş 464 → 398R.
+- [[04_Gelisme_ve_Hafiza/BT_E17_2026-11-27]] — E17 kapalı seans: belirsiz, etkisi nötr (Δ +0,001R, 12 işlem).
+- [[04_Gelisme_ve_Hafiza/BT_E18_2026-11-27]] — E18 NY saatli rollover: belirsiz, hafif olumsuz (Δ −0,003R, düşüş 460 → 477R).
 - [[04_Gelisme_ve_Hafiza/SMC_Uygunluk_Denetimi_OB_FVG_2026-11-25]] — Sinyal algoritmasının OB/FVG/BOS tanımlarına uygunluğu: OB temaslarının %5,8'i SMC-uyumlu, yön SMA50'den, SMC bonus puan; ölçüm ve eksik listesi.
 - [[04_Gelisme_ve_Hafiza/Kaynak_Dogrulama_SMC_2026-11-26]] — Önceki araştırma iddialarının doğrulanması (kaynaksız %58–68 kazanma iddiası vb.) ve doğrulanmış ampirik SMC/OB/FVG çalışmaları.
 - [[04_Gelisme_ve_Hafiza/Tam_Sistem_Analizi_ve_Puanlama_2026-11-26]] — Katman bazında eksikler (veri, karar, filtre, yürütme, risk, backtest lookahead) ve mevcut/gelişmiş sistem puanlaması.
