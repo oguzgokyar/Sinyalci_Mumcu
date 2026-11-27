@@ -105,7 +105,13 @@
   // ------------------------------------------------------------------ 3. yeni deney
   function renderForm() {
     $('btlab-code').innerHTML = st.catalog.map((c) => `<option value="${c.code}">${c.code} — ${esc(c.title)} (${c.kind})</option>`).join('');
-    $('btlab-symbols').innerHTML = SYMS.map((s) => `<label class="flex items-center gap-1"><input type="checkbox" class="btlab-sym accent-blue-500" value="${s}" checked /> ${s}</label>`).join('');
+    $('btlab-symbols').innerHTML = SYMS.map((s) => `<label class="flex items-center gap-1"><input type="checkbox" class="btlab-sym accent-blue-500" value="${s}" checked /> ${s}</label>`).join('');    const fill = () => {   // adayın hazır B ayarı (tek değişken) forma yazılır
+      const c = st.catalog.find((x) => x.code === $('btlab-code').value);
+      $('btlab-kv').value = c && c.b_kv ? JSON.stringify(c.b_kv) : '';
+      $('btlab-forming').checked = !!(c && c.code === 'E01');
+    };
+    $('btlab-code').onchange = fill;
+    fill();
   }
 
   async function btLabSubmit() {
@@ -368,7 +374,7 @@
 
   function renderFlags(flags) {
     $('btlab-live-flags').innerHTML = flags.length ? flags.map((f) =>
-      `<div class="flex items-center justify-between border-t border-gray-800 pt-1"><span>${esc(f.code)} · ${esc(f.flag)}</span>
+      `<div class="flex items-center justify-between gap-2 border-t border-gray-800 pt-1"><span>${esc(f.code)} · ${esc(f.title || f.flag)}</span>
        <button class="px-2 py-0.5 rounded border ${f.enabled ? 'border-emerald-700 text-emerald-300' : 'border-gray-700'}" onclick="btLabToggleFlag('${f.flag}', ${!f.enabled})">${f.enabled ? 'AÇIK — kapat' : 'kapalı — aç'}</button></div>`).join('')
       : 'Canlı bayrak yok: kabul alan aday olunca burada onayla açılır/kapatılır.';
   }

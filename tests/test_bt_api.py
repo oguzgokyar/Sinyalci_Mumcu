@@ -126,3 +126,15 @@ def test_bars_for_replay(client, tmp_path, monkeypatch):
 def store_spread_half():
     from src.backtest.market_data.resample import DEFAULT_SPREAD
     return DEFAULT_SPREAD["EURUSD"] / 2
+
+
+def test_preregister_uses_catalog_b_preset(client, tmp_path):
+    import json
+    import yaml
+    r = client.post("/api/v1/bt/experiments", json={"code": "E14", "symbols": ["EURUSD"], "start": "2025-01-01",
+                                                    "end": "2025-03-01", "cadence_min": 0})
+    assert r.status_code == 200, r.text
+    b = yaml.safe_load((tmp_path / "exp" / "E14_B.yaml").read_text())
+    assert json.loads(b["kv"]["market_calendar_guard"])["block_holidays"] is True
+    assert b["include_forming"] is True
+    assert client.get("/api/v1/bt/catalog").json()["candidates"][13]["b_kv"]

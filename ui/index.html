@@ -688,6 +688,48 @@
             </div>
           </div>
 
+          <!-- Accordion 6: Piyasa Takvimi Kalkanı (tatil, kapalı seans, NY rollover) -->
+          <div class="bg-dark-950/80 border border-gray-800 rounded-lg overflow-hidden shadow transition-all">
+            <div onclick="toggleStrategyAccordion('strat-acc-mcal', event)" class="flex justify-between items-center p-3 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
+              <div class="flex items-center gap-2">
+                <svg id="strat-acc-mcal-chevron" class="w-4 h-4 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                </svg>
+                <span class="font-bold text-gray-200 text-xs">6. Piyasa Takvimi Kalkanı</span>
+              </div>
+              <span id="mcal-status-badge" class="text-[10px] text-gray-400 font-mono bg-dark-950 px-1.5 py-0.5 rounded border border-gray-800">-</span>
+            </div>
+            <div id="strat-acc-mcal-body" class="hidden p-3.5 border-t border-gray-800/70 bg-dark-950/40 space-y-2.5 text-[11px]">
+              <p class="text-[10px] text-gray-500">Yalnızca <b>yeni işlem açılışını</b> engeller; açık pozisyonların SL/TP yönetimi ve radar sürer. Engeller İşlemler sekmesinde ve Backtest Lab'da neden koduyla görünür.</p>
+              <label class="flex items-center justify-between gap-2 text-gray-200 cursor-pointer font-bold">
+                <span>Kalkan Aktif</span>
+                <input type="checkbox" id="mcal-enabled" class="accent-blue-500 w-4 h-4" onchange="saveMarketCalendar({enabled: this.checked})" />
+              </label>
+              <label class="flex items-center justify-between gap-2 text-gray-300 cursor-pointer"><span>Tam tatil <span class="text-gray-500">(HOLIDAY · ABD/İngiltere/Euro/Japonya)</span></span>
+                <input type="checkbox" id="mcal-holidays" class="accent-blue-500 w-4 h-4" onchange="saveMarketCalendar({block_holidays: this.checked})" /></label>
+              <label class="flex items-center justify-between gap-2 text-gray-300 cursor-pointer"><span>Kapalı seans <span class="text-gray-500">(MARKET_CLOSED · hafta sonu, CME arası)</span></span>
+                <input type="checkbox" id="mcal-closed" class="accent-blue-500 w-4 h-4" onchange="saveMarketCalendar({block_closed_sessions: this.checked})" /></label>
+              <label class="flex items-center justify-between gap-2 text-gray-300 cursor-pointer"><span>Rollover NY saatine göre <span class="text-gray-500">(16:50–17:15 NY)</span></span>
+                <input type="checkbox" id="mcal-rollover" class="accent-blue-500 w-4 h-4" onchange="saveMarketCalendar({rollover_ny_time: this.checked})" /></label>
+              <label class="flex items-center justify-between gap-2 text-gray-300 cursor-pointer"><span>Erken kapanış günleri <span class="text-gray-500">(veri desteklemiyor)</span></span>
+                <input type="checkbox" id="mcal-early" class="accent-blue-500 w-4 h-4" onchange="saveMarketCalendar({block_early_close: this.checked})" /></label>
+              <label class="flex items-center justify-between gap-2 text-gray-300 cursor-pointer"><span>Yıl sonu 24.12–02.01 <span class="text-gray-500">(veri desteklemiyor)</span></span>
+                <input type="checkbox" id="mcal-yearend" class="accent-blue-500 w-4 h-4" onchange="saveMarketCalendar({block_year_end: this.checked})" /></label>
+              <label class="flex items-center justify-between gap-2 text-gray-300 cursor-pointer"><span>Haftalık açılış Paz 17–19 NY <span class="text-gray-500">(zayıf kanıt)</span></span>
+                <input type="checkbox" id="mcal-weekly" class="accent-blue-500 w-4 h-4" onchange="saveMarketCalendar({block_weekly_open: this.checked})" /></label>
+              <label class="flex items-center justify-between gap-2 text-gray-300 cursor-pointer"><span>ForexFactory "Holiday" kayıtlarını da kullan</span>
+                <input type="checkbox" id="mcal-ff" class="accent-blue-500 w-4 h-4" onchange="saveMarketCalendar({use_ff_holidays: this.checked})" /></label>
+              <div>
+                <div class="text-gray-400 mb-1">Şu an (izleme listesi):</div>
+                <div id="mcal-now" class="font-num text-[10px] text-gray-300 space-y-0.5">-</div>
+              </div>
+              <div>
+                <div class="text-gray-400 mb-1">Önümüzdeki 14 gün:</div>
+                <div id="mcal-upcoming" class="font-num text-[10px] text-gray-300 space-y-0.5">-</div>
+              </div>
+            </div>
+          </div>
+
         </div>
       </div>
 
@@ -1139,6 +1181,7 @@
         loadOperationsData();
       } else if (tab === 'strategy') {
         loadStrategySteps();
+        loadMarketCalendar();
         loadWatchlistCheckboxes();
         loadSignalLifecycleSettings();
       } else if (tab === 'settings') {
@@ -2038,6 +2081,44 @@
       }
     }
 
+
+    // ==============================================================
+    // PİYASA TAKVİMİ KALKANI (tatil, kapalı seans, NY rollover)
+    // ==============================================================
+    let mcalCfg = null;
+    const MCAL_LABEL = { HOLIDAY: 'Tatil', MARKET_CLOSED: 'Kapalı seans', ROLLOVER: 'Rollover', HOLIDAY_EARLY: 'Erken kapanış',
+                         YEAR_END: 'Yıl sonu', WEEKLY_OPEN: 'Haftalık açılış' };
+    async function loadMarketCalendar() {
+      try {
+        const r = await fetch('/api/v1/operations/market-calendar?days=14');
+        const d = await r.json();
+        mcalCfg = d.config;
+        const map = { 'mcal-enabled': 'enabled', 'mcal-holidays': 'block_holidays', 'mcal-closed': 'block_closed_sessions',
+                      'mcal-rollover': 'rollover_ny_time', 'mcal-early': 'block_early_close', 'mcal-yearend': 'block_year_end',
+                      'mcal-weekly': 'block_weekly_open', 'mcal-ff': 'use_ff_holidays' };
+        Object.entries(map).forEach(([id, k]) => { const el = document.getElementById(id); if (el) el.checked = !!mcalCfg[k]; });
+        const badge = document.getElementById('mcal-status-badge');
+        if (badge) { badge.textContent = mcalCfg.enabled ? 'AKTİF' : 'KAPALI';
+                     badge.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded border ' + (mcalCfg.enabled ? 'text-emerald-300 border-emerald-800 bg-emerald-950' : 'text-gray-400 border-gray-800 bg-dark-950'); }
+        const now = document.getElementById('mcal-now');
+        if (now) now.innerHTML = Object.entries(d.now || {}).map(([s, b]) =>
+          `<div>${s}: ${b ? `<span class="text-amber-300">${MCAL_LABEL[b.code] || b.code}</span> · ${b.detail}${mcalCfg.enabled ? '' : ' <span class="text-gray-500">(kalkan kapalı — engellenmiyor)</span>'}` : '<span class="text-emerald-400">açık</span>'}</div>`).join('') || '-';
+        const up = document.getElementById('mcal-upcoming');
+        if (up) up.innerHTML = (d.upcoming || []).map((u) =>
+          `<div>${u.date.slice(8, 10)}.${u.date.slice(5, 7)} · <b>${u.market}</b> ${u.name} <span class="${u.kind === 'closed' ? 'text-rose-300' : 'text-amber-300'}">${u.kind === 'closed' ? 'tatil' : 'erken kapanış'}</span> · ${u.symbols.join(', ')}</div>`).join('') || '<span class="text-gray-500">Tatil yok</span>';
+      } catch (e) { console.error('Piyasa takvimi yüklenemedi', e); }
+    }
+    async function saveMarketCalendar(edited) {
+      const payload = { ...(mcalCfg || {}), ...edited };   // gönderilmeyen alanlar varsayılana dönmesin
+      try {
+        const r = await fetch('/api/v1/operations/market-calendar', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+                                                                       body: JSON.stringify(payload) });
+        if (!r.ok) throw new Error(await r.text());
+        logEvent('Piyasa takvimi kalkanı güncellendi.');
+      } catch (e) { alert('Kaydedilemedi: ' + e.message); }
+      loadMarketCalendar();
+    }
+
     // ==============================================================
     // STRATEJİ YAPILANDIRMASI AKORDİYON KONTROLLERİ
     // ==============================================================
@@ -2046,7 +2127,8 @@
       'strat-acc-wallet',
       'strat-acc-lifecycle',
       'strat-acc-watchlist',
-      'strat-acc-circuit'
+      'strat-acc-circuit',
+      'strat-acc-mcal'
     ];
 
     function toggleStrategyAccordion(sectionId, event) {

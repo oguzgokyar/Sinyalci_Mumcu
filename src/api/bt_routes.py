@@ -208,6 +208,8 @@ def bt_preregister(body: Dict[str, Any] = Body(...)):
               "include_forming": True, "cost_mult": float(body.get("cost_mult", 1.0)), "seed": 1}
     over = dict(body.get("b_overrides") or {})
     kv_b = {str(k): str(v) for k, v in (over.pop("kv", None) or {}).items()}
+    if not over and not kv_b and cand.get("b_kv"):
+        kv_b = dict(cand["b_kv"])  # adayın hazır B ayarı (tek değişken)
     try:
         a = RunSpec(name=code, arm="A", description="Kontrol: bugünkü canlı motor", **common)
         b = RunSpec(name=code, arm="B", description=str(body.get("hypothesis", "")), kv=kv_b,
@@ -317,13 +319,26 @@ def bt_run_equity(rid: int):
 
 # ---------------------------------------------------------------- canlı bayraklar ve izleme
 
-LIVE_FLAGS: Dict[str, Dict[str, Any]] = {}  # {flag: {"code": "E..", "kv": "..."}} — aday bayrak eklendikçe doldurulur
+def _mcal_get() -> bool:
+    from src.api.routes import autopilot_engine
+    return bool(autopilot_engine.calendar_cfg.enabled)
+
+
+def _mcal_set(enabled: bool) -> None:
+    from src.api.routes import autopilot_engine
+    autopilot_engine.save_market_calendar_config(autopilot_engine.calendar_cfg.model_copy(update={"enabled": enabled}))
+
+
+# Canlı bayraklar: değişiklik çalışan motora ANINDA uygulanır (yalnızca KV yazmak yetmez; motor KV'yi açılışta okur)
+LIVE_FLAGS: Dict[str, Dict[str, Any]] = {
+    "market_calendar_guard": {"code": "E14/E17/E18", "title": "Piyasa takvimi kalkanı (tatil, kapalı seans, NY rollover)",
+                              "get": _mcal_get, "set": _mcal_set},
+}
 
 
 @bt_router.get("/live-flags")
 def bt_live_flags():
-    from src.api.routes import db
-    return [{"flag": f, **meta, "enabled": db.get_kv(meta["kv"], "false") == "true"} for f, meta in LIVE_FLAGS.items()]
+    return [{"flag": f, "code": m["code"], "title": m["title"], "enabled": m["get"]()} for f, m in LIVE_FLAGS.items()]
 
 
 @bt_router.put("/live-flags/{flag}")
@@ -332,9 +347,8 @@ def bt_live_flag_set(flag: str, body: Dict[str, Any] = Body(...)):
         raise HTTPException(404, "bayrak yok")
     if str(body.get("confirm", "")).strip() != flag:
         raise HTTPException(400, f"onay için bayrak adını ({flag}) yazın")
-    from src.api.routes import db
-    db.set_kv(LIVE_FLAGS[flag]["kv"], "true" if body.get("enabled") else "false")
-    return {"flag": flag, "enabled": bool(body.get("enabled"))}
+    LIVE_FLAGS[flag]["set"](bool(body.get("enabled")))
+    return {"flag": flag, "enabled": LIVE_FLAGS[flag]["get"]()}
 
 
 @bt_router.get("/live-monitor")

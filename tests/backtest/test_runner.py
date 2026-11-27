@@ -150,3 +150,40 @@ def test_chunked_run_equals_single_run():
     chunked = BacktestRunner(None, cfg, scorer=scripted_scorer(plan)).run(chunks=chunks)
     strip = lambda ts: [{k: v for k, v in t.items() if k != "id"} for t in ts]
     assert strip(chunked.trades) == strip(single.trades) and len(single.trades) >= 2
+
+
+def test_market_calendar_guard_in_replay_via_kv():
+    """E14: B kolu KV ile kalkanı açar; MLK (19.01.2026) gününde giriş HOLIDAY ile engellenir, A kolu açar."""
+    mlk = datetime(2026, 1, 19, 8, 0, tzinfo=UTC)
+    path = const_path(180)
+    plan_start = int((mlk - T0).total_seconds() // 60)
+
+    def scorer(sym, bars, now):
+        p = bars[-1].close
+        return ScreenerCandidate(ticker=sym, price=p, setup="BUY", score=80, reason="t", rsi=50, ema10=p, sma50=p,
+                                 updated_at=now.isoformat(), atr14=0.0010, bar_time=bars[-1].timestamp.isoformat())
+    market = HistoricalMarket({"EURUSD": flat_m1(path, start=mlk)})
+    cfg = dict(symbols=["EURUSD"], start=mlk + timedelta(minutes=60), end=mlk + timedelta(minutes=120), cadence_min=5)
+    ra = BacktestRunner(market, RunConfig(**cfg), scorer=scorer).run()
+    from src.common.settings_schema import MarketCalendarGuardConfig
+    b = BacktestRunner(market, RunConfig(**cfg, kv={"market_calendar_guard": MarketCalendarGuardConfig(enabled=True).model_dump_json()}),
+                       scorer=scorer)
+    rb = b.run()
+    assert len(ra.trades) == 1 and not rb.trades
+    assert rb.blocked[0]["reason"] == "HOLIDAY" and "Martin Luther King" in rb.blocked[0]["detail"]
+
+
+def test_live_kv_keys_include_market_calendar():
+    from src.backtest.runner import LIVE_KV_KEYS
+    assert "market_calendar_guard" in LIVE_KV_KEYS
+
+
+def test_catalog_calendar_candidates_carry_b_presets():
+    import json
+    from src.backtest.catalog import get
+    for code in ("E14", "E17", "E18"):
+        c = get(code)
+        cfg = json.loads(c["b_kv"]["market_calendar_guard"])
+        assert cfg["enabled"] is True
+    assert json.loads(get("E14")["b_kv"]["market_calendar_guard"])["block_closed_sessions"] is False
+    assert json.loads(get("E17")["b_kv"]["market_calendar_guard"])["block_holidays"] is False

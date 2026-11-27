@@ -42,6 +42,18 @@ REQUIRED_STRATEGY_IDS = [
     "circuit-limit",
     "circuit-state-text",
     "circuit-override-btn",
+    # 6. Piyasa Takvimi Kalkanı
+    "mcal-enabled",
+    "mcal-holidays",
+    "mcal-closed",
+    "mcal-rollover",
+    "mcal-early",
+    "mcal-yearend",
+    "mcal-weekly",
+    "mcal-ff",
+    "mcal-upcoming",
+    "mcal-now",
+    "mcal-status-badge",
 ]
 
 STRATEGY_ACCORDION_SECTIONS = [
@@ -50,6 +62,7 @@ STRATEGY_ACCORDION_SECTIONS = [
     "strat-acc-lifecycle",
     "strat-acc-watchlist",
     "strat-acc-circuit",
+    "strat-acc-mcal",
 ]
 
 

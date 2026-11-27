@@ -9,6 +9,7 @@ from src.common.settings_schema import (
     AppSettings,
     SignalLifecycleConfig,
     CircuitBreakerConfig,
+    MarketCalendarGuardConfig,
     TestConnectionRequest,
     TestConnectionResponse
 )
@@ -164,6 +165,38 @@ def get_daily_stats(day_from: Optional[str] = Query(None, alias="from"), day_to:
 def get_daily_stats_today():
     """Bugünün canlı günlük satırı (çağrıda güncellenir)."""
     return autopilot_engine.update_daily_ledger()
+
+
+@router.get("/operations/market-calendar")
+def get_market_calendar(start: Optional[str] = None, days: int = 14):
+    """Piyasa takvimi kalkanı ayarları, yaklaşan tatiller ve izleme listesindeki sembollerin şu anki takvim durumu."""
+    from datetime import date as _date, timezone as _tz
+    from src.common import market_calendar as mc
+    cfg = autopilot_engine.calendar_cfg
+    now = datetime.now(_tz.utc)
+    extra = news_service.holidays() if cfg.use_ff_holidays else None
+    symbols = autopilot_engine.get_watchlist()
+    d0 = _date.fromisoformat(start) if start else now.date()
+    now_state = {}
+    for s in symbols:
+        b = mc.evaluate(s, now, cfg.model_copy(update={"enabled": True}), extra=extra)
+        now_state[s] = {"code": b.code, "detail": b.detail} if b else None
+    return {"config": cfg.model_dump(), "upcoming": mc.upcoming(symbols, d0, max(1, min(days, 60)), extra=extra),
+            "now": now_state, "active": cfg.enabled}
+
+
+@router.put("/operations/market-calendar")
+def update_market_calendar(body: Dict[str, Any] = Body(...)):
+    """Gönderilen alanları mevcut ayarla birleştirir (eksik alanlar varsayılana dönmez), kaydeder ve motora uygular."""
+    from fastapi import HTTPException
+    from pydantic import ValidationError
+    try:
+        cfg = MarketCalendarGuardConfig.model_validate({**autopilot_engine.calendar_cfg.model_dump(), **body})
+    except ValidationError as e:
+        raise HTTPException(422, e.errors(include_url=False, include_context=False))
+    saved = autopilot_engine.save_market_calendar_config(cfg)
+    return {"status": "ok", "message": "Piyasa takvimi kalkanı kaydedildi ve canlı motora uygulandı.",
+            "config": saved.model_dump()}
 
 
 @router.put("/operations/circuit-breaker")
