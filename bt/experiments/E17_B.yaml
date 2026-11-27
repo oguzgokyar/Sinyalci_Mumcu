@@ -1,0 +1,23 @@
+# Ön kayıt E17 (Kapalı seansta yeni işlem yok (hafta sonu, CME arası, CME tatil kapanışı)) — 2026-11-27T19:07:54.357490+00:00
+# tür: correctness · hipotez: önceden tanımlı takvim kuralı (Tatil_Etkisi_Analizi_2026-11-27) yeni işlemi engellerse beklenti bozulmaz, düşüş azalır
+name: E17
+arm: B
+description: önceden tanımlı takvim kuralı (Tatil_Etkisi_Analizi_2026-11-27) yeni
+  işlemi engellerse beklenti bozulmaz, düşüş azalır
+symbols:
+- XAUUSD
+- EURUSD
+- GBPUSD
+- USDJPY
+- NAS100
+start: '2023-01-01'
+end: '2026-08-01'
+cadence_min: 0
+include_forming: true
+kv:
+  market_calendar_guard: '{"enabled": true, "block_holidays": false, "block_closed_sessions":
+    true, "rollover_ny_time": false, "block_early_close": false, "block_year_end":
+    false, "block_weekly_open": false}'
+cost_mult: 1.0
+seed: 1
+unlock_holdout: false
