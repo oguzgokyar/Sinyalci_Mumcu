@@ -22,21 +22,8 @@ def test_lot_size_calculation():
     assert lots == 2.5
 
 
-def test_swap_and_rollover_guards():
-    risk_mgr = RiskManager(account_balance=50000.0)
-
-    # 1. Rollover window test (21:15 UTC): Should be blocked!
-    rollover_time = datetime(2026, 11, 24, 21, 15, tzinfo=timezone.utc)
-    assert risk_mgr.is_rollover_window(rollover_time) is True
-
-    # 2. Normal trading hour (14:30 UTC): Allowed
-    normal_time = datetime(2026, 11, 24, 14, 30, tzinfo=timezone.utc)
-    assert risk_mgr.is_rollover_window(normal_time) is False
-
-    # 3. Wednesday Gold Triple Swap Guard:
-    # Wednesday 18:00 UTC: Long on XAUUSD should be BLOCKED!
-    # 2026-11-25 is Wednesday (weekday == 2)
-    wednesday_time = datetime(2026, 11, 25, 18, 0, tzinfo=timezone.utc)
-    assert risk_mgr.is_wednesday_gold_blocked("XAUUSD", Direction.BULLISH, wednesday_time) is True
-    # But Short on Gold is allowed
-    assert risk_mgr.is_wednesday_gold_blocked("XAUUSD", Direction.BEARISH, wednesday_time) is False
+def test_dead_time_guards_removed_single_source_is_market_calendar():
+    """Rollover/Cuma/Çarşamba kuralları RiskManager'da tanımlı ama hiç çağrılmıyordu (mükerrer, ölü).
+    Zaman kurallarının tek kaynağı src/common/market_calendar.py."""
+    for name in ("is_rollover_window", "is_wednesday_gold_blocked", "is_friday_weekend_close"):
+        assert not hasattr(RiskManager, name)

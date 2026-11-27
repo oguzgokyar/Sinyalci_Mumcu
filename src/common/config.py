@@ -22,15 +22,6 @@ class RiskConfig(BaseModel):
     max_open_correlated_risk: float = 0.025
 
 
-class GuardsConfig(BaseModel):
-    news_blackout_before_min: int = 45
-    news_blackout_after_min: int = 15
-    rollover_start_utc: str = "20:45"
-    rollover_end_utc: str = "22:15"
-    friday_close_hour_utc: int = 20
-    wednesday_gold_long_cutoff_hour_utc: int = 17
-
-
 class StorageConfig(BaseModel):
     redis_url: str = "redis://localhost:6379/0"
     sqlite_path: str = "data/sinyalci.db"
@@ -52,7 +43,6 @@ class AppConfig(BaseModel):
     log_level: str = "INFO"
     server: ServerConfig = Field(default_factory=ServerConfig)
     risk: RiskConfig = Field(default_factory=RiskConfig)
-    guards: GuardsConfig = Field(default_factory=GuardsConfig)
     storage: StorageConfig = Field(default_factory=StorageConfig)
     instruments: Dict[str, InstrumentSetting] = Field(default_factory=dict)
 
@@ -95,7 +85,6 @@ def load_app_config(
 
     server_cfg = ServerConfig(**base_data.get("server", {}))
     risk_cfg = RiskConfig(**base_data.get("risk", {}))
-    guards_cfg = GuardsConfig(**base_data.get("guards", {}))
     storage_cfg = StorageConfig(**base_data.get("storage", {}))
     # Test/izole ortam: env değişkenleri depolama yollarını ezer
     if os.environ.get("SINYALCI_SQLITE_PATH"):
@@ -114,7 +103,6 @@ def load_app_config(
         log_level=log_level,
         server=server_cfg,
         risk=risk_cfg,
-        guards=guards_cfg,
         storage=storage_cfg,
         instruments=instruments_map,
     )

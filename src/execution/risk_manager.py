@@ -5,7 +5,8 @@ from src.common.types import Direction
 
 class RiskManager:
     """
-    Manages capital risk, position sizing, dynamic stop loss, rollover and swap guards.
+    Manages capital risk, position sizing and dynamic stop loss.
+    Zaman kuralları (rollover, hafta sonu, tatil) burada DEĞİL: tek kaynak src/common/market_calendar.py.
     """
 
     def __init__(
@@ -56,45 +57,3 @@ class RiskManager:
             return anchor_price - buffer
         else:
             return anchor_price + buffer
-
-    def is_rollover_window(self, dt: Optional[datetime] = None) -> bool:
-        """20:45 to 22:15 UTC daily broker rollover and spread blowout window."""
-        if dt is None:
-            dt = datetime.now(timezone.utc)
-        else:
-            dt = dt.astimezone(timezone.utc)
-
-        minute_of_day = dt.hour * 60 + dt.minute
-        # 20:45 = 1245 min, 22:15 = 1335 min
-        return 1245 <= minute_of_day <= 1335
-
-    def is_wednesday_gold_blocked(
-        self,
-        symbol: str,
-        direction: Direction,
-        dt: Optional[datetime] = None
-    ) -> bool:
-        """
-        Blocks new Long positions on Gold (XAUUSD) after Wednesday 17:00 UTC
-        to eliminate devastating 3-day negative triple swap drag on swing trades.
-        """
-        if dt is None:
-            dt = datetime.now(timezone.utc)
-        else:
-            dt = dt.astimezone(timezone.utc)
-
-        # dt.weekday() == 2 -> Wednesday
-        if "XAU" in symbol and direction == Direction.BULLISH:
-            if dt.weekday() == 2 and dt.hour >= 17:
-                return True
-        return False
-
-    def is_friday_weekend_close(self, dt: Optional[datetime] = None) -> bool:
-        """Friday after 20:00 UTC weekend gap risk."""
-        if dt is None:
-            dt = datetime.now(timezone.utc)
-        else:
-            dt = dt.astimezone(timezone.utc)
-
-        # dt.weekday() == 4 -> Friday
-        return dt.weekday() == 4 and dt.hour >= 20

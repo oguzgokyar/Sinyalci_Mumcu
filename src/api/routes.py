@@ -57,10 +57,15 @@ def get_health():
 
 @router.get("/strategy")
 def get_strategy():
+    from src.common.market_calendar import ROLLOVER_LABEL
+    shields = SettingsManager.load_settings().shields
+    cal = autopilot_engine.calendar_cfg
     return {
         "app": config.app_name,
         "risk": config.risk.model_dump(),
-        "guards": config.guards.model_dump(),
+        # canlı kaynaklardan (tek gerçek): Ayarlar → haber dakikaları, KV → piyasa takvimi kalkanı
+        "guards": {**shields.model_dump(), "rollover": ROLLOVER_LABEL[cal.rollover_mode],
+                   "market_calendar": cal.model_dump()},
         "instruments": {
             sym: inst.model_dump()
             for sym, inst in config.instruments.items()

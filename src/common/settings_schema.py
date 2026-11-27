@@ -94,10 +94,7 @@ class RiskStrategyConfig(BaseModel):
 class ShieldsConfig(BaseModel):
     news_blackout_before_min: int = Field(default=45, ge=15, le=120, description="Haber öncesi karartma (dakika)")
     news_blackout_after_min: int = Field(default=15, ge=5, le=60, description="Haber sonrası karartma (dakika)")
-    rollover_start_utc: str = Field(default="20:45", description="Günlük rollover başlangıç (UTC)")
-    rollover_end_utc: str = Field(default="22:15", description="Günlük rollover bitiş (UTC)")
-    friday_close_hour_utc: int = Field(default=20, ge=16, le=23, description="Cuma kapanış saati (UTC)")
-    wednesday_gold_long_cutoff_hour_utc: int = Field(default=17, ge=12, le=21, description="Çarşamba Altın Long kesme saati")
+    # Rollover/hafta sonu/tatil kuralları burada değil: MarketCalendarGuardConfig (KV market_calendar_guard)
 
 
 def _default_signal_ttls() -> Dict[str, int]:
