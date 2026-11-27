@@ -60,6 +60,7 @@ durum:: kodda, varsayılan kapalı (A/B + onay sonrası açılır)
 - Ayar: `MarketCalendarGuardConfig`, KV `market_calendar_guard`. Uçlar: `GET/PUT /api/v1/operations/market-calendar` (birleştirerek kaydeder; yaklaşan tatiller ve sembollerin anlık durumunu da döner). Strateji sekmesinde "6. Piyasa Takvimi Kalkanı" akordiyonu; Backtest Lab'da `market_calendar_guard` canlı bayrağı (motora anında uygulanır); Bilgi Bankası bölümü.
 - Gerekçe ve ölçüm: [[04_Gelisme_ve_Hafiza/Tatil_Etkisi_Analizi_2026-11-27]] · katalog E14 / E14b–d / E17 / E18.
 - Bilinen eksik: FF haber karartması hâlâ yalnızca `HIGH` etkiyi engelliyor. Bilgi Bankası'ndaki eski "Rollover 20:45–22:15 UTC / Çarşamba XAU long bloke" metni kodla uyuşmuyor (Çarşamba kuralı uygulanmıyor).
+- **Örtüşen eski ayarlar (27.11 tespiti):** `friday_close_hour_utc` (20) ve `wednesday_gold_long_cutoff_hour_utc` (17) ayarlarda ve vault'ta var. `RiskManager.is_friday_weekend_close` / `is_wednesday_gold_blocked` tanımlı ama canlı motor bunları **hiç çağırmıyor** (ölü kod). Çalışan tek eski kural `is_in_rollover_window` (sabit UTC). Takvim kalkanının hafta sonu ve rollover kısmı bunlarla örtüşüyor; tek yerde birleştirilmeli.
 
 ## İlgili Notlar
 - [[01_Mimari/Durum_Makinesi_FSM]] — Pozisyon takip adımları.
