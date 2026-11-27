@@ -1,0 +1,23 @@
+# Ön kayıt E14 (Tatil kalkanı: ilgili piyasanın tam tatilinde yeni işlem yok) — 2026-11-27T19:07:54.274933+00:00
+# tür: risk · hipotez: önceden tanımlı takvim kuralı (Tatil_Etkisi_Analizi_2026-11-27) yeni işlemi engellerse beklenti bozulmaz, düşüş azalır
+name: E14
+arm: B
+description: önceden tanımlı takvim kuralı (Tatil_Etkisi_Analizi_2026-11-27) yeni
+  işlemi engellerse beklenti bozulmaz, düşüş azalır
+symbols:
+- XAUUSD
+- EURUSD
+- GBPUSD
+- USDJPY
+- NAS100
+start: '2023-01-01'
+end: '2026-08-01'
+cadence_min: 0
+include_forming: true
+kv:
+  market_calendar_guard: '{"enabled": true, "block_holidays": true, "block_closed_sessions":
+    false, "rollover_ny_time": false, "block_early_close": false, "block_year_end":
+    false, "block_weekly_open": false}'
+cost_mult: 1.0
+seed: 1
+unlock_holdout: false
