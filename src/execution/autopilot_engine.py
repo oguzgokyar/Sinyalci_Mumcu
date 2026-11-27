@@ -11,7 +11,8 @@ from src.execution.screener_engine import ScreenerEngine, ScreenerCandidate
 from src.ml.news_guard import NewsGuard
 from src.ml.news_service import NewsService
 from src.ingestion.live_feed import is_in_rollover_window
-from src.common.settings_schema import SignalLifecycleConfig, CircuitBreakerConfig
+from src.common.settings_schema import SignalLifecycleConfig, CircuitBreakerConfig, MarketCalendarGuardConfig
+from src.common import market_calendar
 from src.execution.signal_lifecycle import compute_expires_at, evaluate_signal
 from src.backtest.recorder import JournalWriter
 
@@ -19,6 +20,7 @@ SIGNAL_LIFECYCLE_KV_KEY = "signal_lifecycle_config"
 CIRCUIT_BREAKER_KV_KEY = "circuit_breaker_config"
 COOLDOWNS_KV_KEY = "symbol_cooldowns"
 TRADED_ZONES_KV_KEY = "traded_zones"
+MARKET_CALENDAR_KV_KEY = "market_calendar_guard"
 TRADED_ZONE_TTL = timedelta(days=7)
 BROKER_DAY_START_HOUR_UTC = 22
 TSI_DAY_START_HOUR_UTC = 21  # TSİ (UTC+3) gece yarısı
@@ -322,6 +324,11 @@ class AutopilotEngine:
             self.circuit_cfg = CircuitBreakerConfig.model_validate_json(raw_cb) if raw_cb else CircuitBreakerConfig()
         except Exception:
             self.circuit_cfg = CircuitBreakerConfig()
+        raw_mc = self.db.get_kv(MARKET_CALENDAR_KV_KEY, "")
+        try:
+            self.calendar_cfg = MarketCalendarGuardConfig.model_validate_json(raw_mc) if raw_mc else MarketCalendarGuardConfig()
+        except Exception:
+            self.calendar_cfg = MarketCalendarGuardConfig()
         if self.signal_cfg.enabled:
             self._backfill_legacy_signals()
         self._load_cooldowns()
@@ -345,6 +352,25 @@ class AutopilotEngine:
     def _mark_zone_traded(self, key: str):
         self.traded_zones[key] = self.clock.now().isoformat()
         self.db.set_kv(TRADED_ZONES_KV_KEY, json.dumps(self.traded_zones))
+
+    def save_market_calendar_config(self, cfg: MarketCalendarGuardConfig) -> MarketCalendarGuardConfig:
+        """Piyasa takvimi kalkanı ayarlarını kalıcı yazar ve çalışan motora anında uygular."""
+        self.db.set_kv(MARKET_CALENDAR_KV_KEY, cfg.model_dump_json())
+        self.calendar_cfg = cfg
+        return cfg
+
+    def calendar_block(self, symbol: str, now: datetime):
+        """Yeni işlemi engelleyen takvim nedeni (tatil, kapalı seans, NY rollover...) ya da None."""
+        cfg = self.calendar_cfg
+        if not cfg.enabled:
+            return None
+        extra = None
+        if cfg.use_ff_holidays and hasattr(self.news_service, "holidays"):
+            try:
+                extra = self.news_service.holidays()
+            except Exception:
+                extra = None
+        return market_calendar.evaluate(symbol, now, cfg, extra=extra)
 
     def save_circuit_breaker_config(self, cfg: CircuitBreakerConfig) -> CircuitBreakerConfig:
         """Devre kesici ayarlarını kalıcı yazar ve çalışan motora anında uygular."""
@@ -772,7 +798,14 @@ class AutopilotEngine:
                 if qualifies:
                     trades_blocked.append({"signal_uid": None, "symbol": cand.ticker, "reason": news_reason})
                 continue
-            if self.rollover_fn(now_dt):
+            cal = self.calendar_block(cand.ticker, now_dt)
+            if cal:
+                if qualifies:
+                    trades_blocked.append({"signal_uid": None, "symbol": cand.ticker, "reason": cal.code,
+                                           "detail": cal.detail})
+                continue
+            # Eski sabit UTC rollover penceresi; takvim kalkanı NY saatli rollover uyguluyorsa onun yerine geçer
+            if not (self.calendar_cfg.enabled and self.calendar_cfg.rollover_ny_time) and self.rollover_fn(now_dt):
                 continue
 
             # Signal Trigger: Setup Score >= 75 and clear direction
@@ -856,7 +889,8 @@ class AutopilotEngine:
             "signals_created": len(signals_created),
             "trades_opened": len(trades_opened),
             "trades_blocked": len(trades_blocked),
-            "blocked": [{"symbol": b["symbol"], "reason": b.get("reason", "")} for b in trades_blocked],
+            "blocked": [{"symbol": b["symbol"], "reason": b.get("reason", ""), **({"detail": b["detail"]} if b.get("detail") else {})}
+                        for b in trades_blocked],
             "trades_closed": len(closed_trades),
             "signals_expired": len(expired_signals),
             "timestamp": now_dt.isoformat()
