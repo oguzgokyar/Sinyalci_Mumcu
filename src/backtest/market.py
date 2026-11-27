@@ -13,6 +13,7 @@ import polars as pl
 from src.common.types import OHLCVBar, TimeFrame
 
 MIN_MS = 60_000
+MAX_QUOTE_AGE_MIN = 5  # canlı: WS tick 15 sn tazelik + REST; backtestte M1 çözünürlüğünde 5 dk
 HOUR_MS = 3_600_000
 
 
@@ -59,11 +60,17 @@ class HistoricalMarket:
         return int(np.searchsorted(self.s[sym].ts, as_of_ms - MIN_MS, side="right"))
 
     def price(self, symbol: str, as_of: datetime) -> Optional[float]:
+        """as_of'ta kapanmış son M1 mid kapanışı. Son mum MAX_QUOTE_AGE_MIN'den eskiyse None (piyasa kapalı /
+        veri boşluğu → canlıdaki gibi tick yok; otopilot NO_LIVE_PRICE ile reddeder)."""
         sym = symbol.upper()
         if sym not in self.s:
             return None
         k = self._closed_minutes_end(sym, _ms(as_of))
-        return float(self.s[sym].c[k - 1]) if k > 0 else None
+        if k <= 0:
+            return None
+        if _ms(as_of) - (int(self.s[sym].ts[k - 1]) + MIN_MS) > MAX_QUOTE_AGE_MIN * MIN_MS:
+            return None
+        return float(self.s[sym].c[k - 1])
 
     def last_minute(self, symbol: str, as_of: datetime) -> Optional[int]:
         sym = symbol.upper()

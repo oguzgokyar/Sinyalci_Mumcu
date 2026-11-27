@@ -71,3 +71,29 @@ def test_weekend_gap_gives_stale_last_bar():
     m = HistoricalMarket({"EURUSD": df})
     bars = m.bars("EURUSD", datetime(2026, 3, 7, 12, 0, tzinfo=UTC))
     assert bars[-1].timestamp == datetime(2026, 3, 6, 20, tzinfo=UTC)
+
+
+def test_price_none_when_symbol_has_no_recent_quote():
+    """Kapalı piyasa / veri boşluğu: son M1 5 dk'dan eskiyse canlıdaki gibi 'tick yok' (None)."""
+    df = random_walk_m1(n=600)  # 00:00 → 09:59
+    m = HistoricalMarket({"EURUSD": df})
+    assert m.price("EURUSD", datetime(2026, 3, 2, 10, 5, tzinfo=UTC)) is not None   # son mum 09:59, 6 dk önce kapandı? 10:00 kapanışı → 5 dk
+    assert m.price("EURUSD", datetime(2026, 3, 2, 10, 6, tzinfo=UTC)) is None
+    assert m.price("EURUSD", datetime(2026, 3, 2, 12, 0, tzinfo=UTC)) is None
+
+
+def test_no_entry_on_symbol_without_quotes_while_others_trade():
+    from src.backtest.runner import BacktestRunner, RunConfig
+    from src.execution.screener_engine import ScreenerCandidate
+    eur = random_walk_m1(n=60 * 6)
+    nas = random_walk_m1(n=60 * 3, p0=18000.0, vol=2.0)  # 03:00'te kapanıyor
+    m = HistoricalMarket({"EURUSD": eur, "NAS100": nas})
+
+    def scorer(sym, bars, now):
+        p = bars[-1].close
+        return ScreenerCandidate(ticker=sym, price=p, setup="BUY", score=80, reason="t", rsi=50, ema10=p, sma50=p,
+                                 updated_at=now.isoformat(), atr14=p * 0.002, bar_time=bars[-1].timestamp.isoformat())
+    cfg = RunConfig(symbols=["NAS100"], start=datetime(2026, 3, 2, 4, tzinfo=UTC), end=datetime(2026, 3, 2, 6, tzinfo=UTC),
+                    cadence_min=0)
+    res = BacktestRunner(m, cfg, scorer=scorer).run()
+    assert not res.trades and any(b["reason"] == "NO_LIVE_PRICE" for b in res.blocked)
