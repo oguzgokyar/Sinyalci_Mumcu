@@ -50,7 +50,7 @@ durum:: **canlıda aktif** (27.11 22:05 UTC, kullanıcı onayı): tatil + kapal�
 
 | Kod | Kural | Varsayılan alt bayrak |
 |---|---|---|
-| `MARKET_CLOSED` | hafta sonu, CME günlük arası 17–18 NY (endekste 16:15–18), Kutsal Cuma, 25 Ara/1 Oca, ABD tatilinde 13:00 NY sonrası CME | açık |
+| `MARKET_CLOSED` | hafta sonu, CME günlük arası 17–18 NY (endekste 16:15–18), Kutsal Cuma, 24 Ara 17:00 NY → 25 Ara ve 31 Ara 17:00 NY → 1 Oca, ABD tatili **ve erken kapanış günlerinde** 13:00 NY sonrası CME. Veri kalite raporu (`quality.report(df, symbol)`) da aynı fonksiyonu kullanır | açık |
 | `HOLIDAY` | ilgili piyasanın tam tatili: US/NYSE, UK, TARGET2, Japonya (tam liste) + ad-hoc + FF "Holiday" (canlı); UTC günü | açık |
 | `ROLLOVER` | **her zaman** (kalkan kapalıyken de): `utc_fixed` 20:50–21:15 UTC (varsayılan) · `ny` 16:50–17:15 NY | `utc_fixed` |
 | `HOLIDAY_EARLY` | ABD erken kapanış günleri | kapalı |

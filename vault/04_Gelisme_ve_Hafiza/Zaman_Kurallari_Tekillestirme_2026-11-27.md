@@ -35,6 +35,13 @@ katman:: yürütme / ayarlar
 - Eski kod (`c32b5cf`, git worktree) ile yeni kod aynı veride (2025-10 → 2026-04, 5 sembol, hızlı mod) birebir aynı işlemleri açtı: kalkan kapalı 994, E14 ayarı 968; işlem özetleri eşit.
 - Canlı: `/strategy` guards `20:50–21:15 UTC`; `/knowledge` içinde "20:45" ve "Çarşamba 17:00" yok; kokpit `calendar_block = MARKET_CLOSED · Hafta sonu`.
 
+## Ek: veri kalite raporu (aynı gün)
+- `src/backtest/market_data/quality.py` kendi sabit UTC kapanış saatlerini kullanıyordu (yaz saatine göre 20:55–22:05). Kışın XAU/NAS'ın 22–23 UTC arası boşluk sayılıyordu. Artık `market_calendar.market_closed(symbol, t)` kullanıyor; bu yedinci mükerrer tanımdı.
+- Gerçek veride (5 sembol × 5 ay) iki takvim eksiği çıktı ve düzeltildi:
+  - FX'te 24.12 / 31.12 17:00 NY sonrası kapalı (25.12 ve 01.01 seansları o saatte başlar).
+  - ABD erken kapanış günlerinde CME 13:00 NY'de durur (NAS100 03.07.2025'te veri 12:58 NY'de bitiyor).
+- Kalan boşluklar gerçek veri delikleri: NAS100 MLK sabahı, USDJPY kış rollover'ında 11–18 dk fiyat yok.
+
 ## Dersler
 1. **Önce kaynak kod, sonra kayıtlar.** Vault ve Bilgi Bankası tasarımı anlatıyordu, gerçekleşeni değil. Planın ilk revizyonunda bile `config.yaml` "kullanılmıyor" sanıldı, çünkü arama yanlış fonksiyon adıyla (`load_config(` yerine `load_app_config`) yapılmıştı.
 2. **Yeni kural eklemeden önce aynı kavramın bütün tanımlarını ve okuyucularını envanterle.** Takvim kalkanı ilk sürümde rollover için dördüncü bir tanım eklemişti.
