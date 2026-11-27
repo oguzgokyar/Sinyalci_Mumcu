@@ -1,0 +1,19 @@
+# Ön kayıt E01 (Kararı yalnızca kapanmış mumla vermek) — 2026-11-27T21:21:57.975860+00:00
+# tür: correctness · hipotez: 
+name: E01
+arm: B
+description: ''
+symbols:
+- XAUUSD
+- EURUSD
+- GBPUSD
+- USDJPY
+- NAS100
+start: '2026-01-01'
+end: '2026-08-01'
+cadence_min: 5
+include_forming: false
+kv: {}
+cost_mult: 1.0
+seed: 1
+unlock_holdout: false
