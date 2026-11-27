@@ -16,6 +16,10 @@ _TMP = Path(tempfile.mkdtemp(prefix="sinyalci_test_"))
 os.environ["SINYALCI_TEST_TMP"] = str(_TMP)
 os.environ["SINYALCI_SQLITE_PATH"] = str(_TMP / "sinyalci_test.db")
 os.environ["SINYALCI_DUCKDB_PATH"] = str(_TMP / "analytics_test.duckdb")
+os.environ["SINYALCI_MARKET_DIR"] = str(_TMP / "market")
+os.environ["SINYALCI_BT_DUCKDB"] = str(_TMP / "backtest_test.duckdb")
+os.environ["SINYALCI_JOURNAL_DIR"] = str(_TMP / "journal")
+os.environ["SINYALCI_NEWS_ARCHIVE_DIR"] = str(_TMP / "news_archive")
 
 _settings_src = _ROOT / "config" / "app_settings.json"
 _settings_tmp = _TMP / "app_settings.json"

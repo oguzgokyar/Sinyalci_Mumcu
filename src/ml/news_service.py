@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional
 
 from src.ml.calendar_sync import CalendarSyncWorker
 from src.ml.news_guard import ImpactLevel, NewsGuard
+from src.backtest.recorder import archive_news
 
 SOURCE_NAME = "ForexFactory (FairEconomy) haftalık ekonomik takvim"
 STALE_AFTER = timedelta(hours=26)
@@ -20,9 +21,17 @@ class NewsService:
         self.worker = worker or CalendarSyncWorker(sync_interval_hours=SYNC_INTERVAL_HOURS)
         self.worker.sync_interval = timedelta(hours=SYNC_INTERVAL_HOURS)
         self.guard = guard or NewsGuard()
-        self.worker.on_events = self.guard.load_from_calendar_events
+        self.worker.on_events = self._on_events
         if self.worker.cached_events:
             self.guard.load_from_calendar_events(self.worker.cached_events)
+
+    def _on_events(self, events):
+        """Senkron sonrası: bekçiyi yükle, ardından haftalık arşive yaz (BT0; hata bekçiyi etkilemez)."""
+        self.guard.load_from_calendar_events(events)
+        try:
+            archive_news(events)
+        except Exception as e:
+            print(f"Haber arşivi yazılamadı: {e}")
 
     async def start(self):
         await self.worker.sync_now()

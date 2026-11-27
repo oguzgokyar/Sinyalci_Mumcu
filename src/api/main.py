@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from src.api.routes import router, live_engine, autopilot_engine, screener_engine
 from src.api.websocket_hub import WebSocketHub
+from src.backtest.recorder import record_biquote
 
 
 ws_hub = WebSocketHub()
@@ -69,6 +70,13 @@ async def background_market_ticker():
                     print(f"Daily ledger update error: {e}")
             if tick_count % 15 == 0:
                 await live_engine.update_all_timeframes()
+
+            # BT0.1: kapanmış Biquote H1/M5 mumlarını backtest paritesi için arşivle (30 dk'da bir)
+            if tick_count % 900 == 5:
+                try:
+                    await asyncio.to_thread(record_biquote, autopilot_engine.get_watchlist())
+                except Exception as e:
+                    print(f"Biquote kaydedici hatası: {e}")
 
             # 3. Her 18 saniyede bir otopilot ve screener tarama döngüsünü çalıştır (9 tickte bir)
             if tick_count % 9 == 0:

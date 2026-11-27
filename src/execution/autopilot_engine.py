@@ -13,6 +13,7 @@ from src.ml.news_service import NewsService
 from src.ingestion.live_feed import is_in_rollover_window
 from src.common.settings_schema import SignalLifecycleConfig, CircuitBreakerConfig
 from src.execution.signal_lifecycle import compute_expires_at, evaluate_signal
+from src.backtest.recorder import JournalWriter
 
 SIGNAL_LIFECYCLE_KV_KEY = "signal_lifecycle_config"
 CIRCUIT_BREAKER_KV_KEY = "circuit_breaker_config"
@@ -228,6 +229,9 @@ class AutopilotEngine:
         self.is_running = False
         self.live_engine: Optional[Any] = None
         self.symbol_cooldowns: Dict[str, datetime] = {}
+        # BT0.3: karar günlüğü (her döngünün girdileri + kararı); canlı davranışı değiştirmez
+        self.journal = JournalWriter()
+        self._cycle_ctx: Dict[str, Any] = {}
 
         self._load_config()
 
@@ -633,6 +637,7 @@ class AutopilotEngine:
     def _entry_gate(self, cand: ScreenerCandidate) -> Tuple[bool, float, str]:
         """Canlı mid fiyatı alır; OHLC verisi bayat/kaymışsa adayı reddeder. (ok, canlı_fiyat, neden)"""
         live = self.get_realtime_price(cand.ticker, fallback_price=None, allow_cache=False)
+        self._cycle_ctx.setdefault("prices", {})[cand.ticker] = live
         if not live or live <= 0:
             return False, 0.0, "NO_LIVE_PRICE"
         now = _utcnow()
@@ -662,7 +667,41 @@ class AutopilotEngine:
         if self._cycle_lock.locked():
             return {"status": "busy", "timestamp": datetime.now(timezone.utc).isoformat()}
         async with self._cycle_lock:
-            return await self._run_cycle_impl()
+            result = await self._run_cycle_impl()
+            self._write_journal(result)
+            return result
+
+    def _write_journal(self, result: Dict[str, Any]) -> None:
+        """Döngü girdilerini ve kararını karar günlüğüne yazar. Hata döngüyü asla durdurmaz."""
+        try:
+            ctx = self._cycle_ctx or {}
+            bars_by_sym = getattr(self.screener, "last_bars", {}) or {}
+            bars = {}
+            for sym, blist in bars_by_sym.items():
+                rows = [{"t": b.timestamp.isoformat(), "o": b.open, "h": b.high, "l": b.low, "c": b.close,
+                         "v": b.volume} for b in blist]
+                if rows:
+                    bars[sym] = self.journal.bars_entry(sym, rows[:-1], rows[-1])
+            open_trades = self.db.get_open_trades()
+            record = {
+                "ts": ctx.get("now", datetime.now(timezone.utc)).isoformat(),
+                "candidates": [c.model_dump() for c in ctx.get("candidates", [])],
+                "prices": ctx.get("prices", {}),
+                "bars": bars,
+                "state": {
+                    "open": [{"id": t["id"], "symbol": t["symbol"], "direction": t["direction"],
+                              "entry": t["entry_price"], "sl": t["stop_loss"], "tp": t["take_profit"]}
+                             for t in open_trades],
+                    "cooldowns": {k: v.isoformat() for k, v in self.symbol_cooldowns.items()},
+                    "zones": len(getattr(self, "traded_zones", {}) or {}),
+                    "locked": result.get("status") == "circuit_breaker_active",
+                    "enabled": self.enabled,
+                },
+                "result": result,
+            }
+            self.journal.write(record)
+        except Exception as e:
+            print(f"Karar günlüğü yazılamadı: {e}")
 
     async def _run_cycle_impl(self) -> Dict[str, Any]:
         """
@@ -676,6 +715,7 @@ class AutopilotEngine:
         self.screener.watchlist = self.get_watchlist()
         candidates = await self.screener.scan_all()
         now_dt = datetime.now(timezone.utc)
+        self._cycle_ctx = {"now": now_dt, "candidates": list(candidates), "prices": {}}
 
         # 1. Manage Open Trades (FSM transitions & SL/TP exits) ALWAYS runs!
         closed_trades = self._manage_open_trades()

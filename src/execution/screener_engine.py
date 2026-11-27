@@ -48,6 +48,7 @@ class ScreenerEngine:
         self.watchlist = watchlist or list(self.DEFAULT_WATCHLIST)
         self.cached_radar: Dict[str, ScreenerCandidate] = {}
         self.last_scan_time: Optional[datetime] = None
+        self.last_bars: Dict[str, List[OHLCVBar]] = {}
 
     def calculate_technicals(self, closes: List[float]) -> Dict[str, float]:
         """Calculates 10 EMA, 50 SMA, and 14-period RSI."""
@@ -84,6 +85,7 @@ class ScreenerEngine:
     def analyze_symbol(self, ticker: str, timeframe: TimeFrame = TimeFrame.H1) -> ScreenerCandidate:
         """Analyzes a single symbol using live Biquote bars."""
         bars = fetch_biquote_bars(ticker, timeframe, limit=50)
+        self.last_bars[ticker.upper()] = bars  # BT0.3: karar günlüğü için girdiler
         now_iso = datetime.now(timezone.utc).isoformat()
 
         if not bars or len(bars) < 15:
