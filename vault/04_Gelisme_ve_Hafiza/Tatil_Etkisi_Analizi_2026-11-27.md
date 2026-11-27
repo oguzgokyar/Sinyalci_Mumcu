@@ -3,7 +3,7 @@ title: Tatil Etkisi Analizi
 created: 2026-11-27
 type: analiz
 tags: [tatil, risk, backtest, haber]
-durum:: kodda (varsayılan kapalı); E14 örneklem içi kabul, holdout belirsiz — canlı kararı kullanıcıda
+durum:: canlıda aktif (27.11, kullanıcı kararı, risk tercihi); E14 örneklem içi kabul, holdout belirsiz
 katman:: karar-filtresi
 ---
 

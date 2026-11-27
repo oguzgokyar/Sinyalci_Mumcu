@@ -24,6 +24,9 @@ tags: [kalkan, haber_filtresi, swap, rollover, cvd, orderflow]
 - Takvim 26 saatten uzun senkronlanamazsa `NEWS_FEED_STALE` → yeni işlem açılmaz. Durum: `GET /api/v1/news/status` + Strateji pipeline rozeti (`#news-source-badge`).
 - Ayrıntı: [[04_Gelisme_ve_Hafiza/Acil_Duzeltmeler_2026-11-26]].
 
+> [!warning] Kod durumu (27.11.2026, kaynak koddan doğrulandı)
+> Bu nottaki Çarşamba XAU long yasağı **uygulanmıyor** (`RiskManager.is_wednesday_gold_blocked` çağrılmıyor). Canlıdaki rollover engeli 20:50–21:15 UTC (`live_feed.is_in_rollover_window`). Tatil ve kapalı seans kuralları: [[02_Cekirdek_Moduller/Risk_ve_Yurutme_Motoru]] §6. Düzeltme planı: `.hermes/plans/2026-11-27_223000-zaman-kurallari-tekillestirme.md`.
+
 ## 2. XAUUSD ve Gece Rollover Kalkanı
 - **Gece Rollover (21:00 - 23:00 GMT):** Broker spreadleri normalin 5 ila 20 katına fırlar ($0.20'den $4.00'a çıkar).
 - **21:00 - 22:00 GMT Molası:** XAUUSD piyasası 1 saatlik takas molasına girer; 20:55'te spread patlar.
