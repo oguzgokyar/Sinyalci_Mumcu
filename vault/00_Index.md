@@ -19,6 +19,8 @@ tags: [index, mimari, smc, forex, emtia]
 - [[01_Mimari/Durum_Makinesi_FSM]] — 11 aşamalı işlem yaşam döngüsü (`SCAN_BIAS` $\to$ `WAIT_POI_TAP` $\to$ `LTF_CONFIRM` $\to$ `IN_POSITION`).
 - [[01_Mimari/Iletisim_ve_Port_Haritasi]] — Port haritası, Traefik SSL ve WebSocket bağlantı rotaları.
 - [[01_Mimari/Dinamik_Konfigurasyon_ve_HotReload]] — Observer tabanlı dinamik ayar enjeksiyonu, Fernet şifreleme ve SQLite/YAML çift yönlü senkronizasyonu.
+- [[01_Mimari/Backtest_Lab_Mimarisi]] — Backtest Lab (BT0–BT7): canlı motorun kendisiyle geri oynatma, M1'den oluşan mum, HistData+Dukascopy, A/B + kilitli dönem, V1–V8 doğrulama, `/api/v1/bt` ve Backtest Lab sekmesi.
+- [[01_Mimari/SMC_Simulasyon_Mimarisi]] — Strateji Laboratuvarı v1: kanonik SMC primitifleri, kurulum modelleri, gerçekçi yürütme simülatörü, rastgele taban ve kanıt kapısı (plan).
 
 ## 02. Çekirdek Modüller (SMC & İnfaz)
 - [[02_Cekirdek_Moduller/SMC_Algoritmik_Motor]] — Displacement, FVG (CE %50), OB (Mean Threshold %50), BOS/CHoCH ve OTE matematiksel kuralları.
@@ -43,7 +45,17 @@ tags: [index, mimari, smc, forex, emtia]
 - [[04_Gelisme_ve_Hafiza/Gunluk_PnL_ve_Devre_Kesici_Duzeltmesi]] — Kalıcı kilit hatası: günlük PnL tarih sınırı, aç/kapa devre kesici, kilitliyken sinyal üretimi, Günlük Zarar/Kâr kartları.
 - [[04_Gelisme_ve_Hafiza/Islem_Analizi_2026-11-25]] — Derin işlem analizi: Biquote OHLC gecikmesi, autopilot haber kalkanının boş olması, sabit pip SL/ATR uyumsuzluğu, etkisiz skor filtreleri.
 - [[04_Gelisme_ve_Hafiza/Arastirma_SLTP_ve_Strateji_Bosluklari_2026-11-25]] — 60 günlük backtest: SL/TP/giriş yöntemleri, rastgele taban karşılaştırması, bölge-çapalı yöntem önerisi, plan-kod boşluk tablosu, haber kaynağı doğrulaması.
+- [[04_Gelisme_ve_Hafiza/Acil_Duzeltmeler_2026-11-26]] — A1–A8: test izolasyonu, canlı mid girişi ve bayat veri kapısı, tek bekleme süresi, devre kesici yeniden kontrolü, tek haber kaynağı (NewsService), OB geçersizliği ve bölge hafızası, günlük kâr/zarar arşivi (daily_pnl).
+- [[04_Gelisme_ve_Hafiza/Islem_Analizi_2026-11-26]] — A1–A8 sonrası ilk gün: girişler canlı, döngü yok; XAU/NAS stopları 0,2 ATR, Asya seansı ve tatil işlemleri, açık risk > devre kesici payı, engellenen adaylar kaydedilmiyor.
+- [[04_Gelisme_ve_Hafiza/Islem_Analizi_2026-11-27]] — 26–27.11 (#96–#107): −5,1R; OB'siz 75 puan, yönsüz displacement, yüzdesel EMA eşiği, oluşan mumla OB, bölge örtüşmesi, açık risk; what-if: K-B7 +647 $, seans/bölge yakınlığı kazananları da engelliyor.
+- [[04_Gelisme_ve_Hafiza/Backtest_Mimarisi_Arastirma_2026-11-27]] — Backtest mimarisi araştırması: aynı kodla canlı/backtest (karar çekirdeği), M1'den oluşan mum, Dukascopy paritesi (−0,3 pip), PBO/DSR, doğrulama paketi V1–V8; plan onay bekliyor.
+- [[04_Gelisme_ve_Hafiza/HistData_Veri_Kaynagi_2026-11-27]] — Dukascopy yavaşlatmasına çözüm: HistData yıllık/aylık M1 (5 sembol × 46 ay, 5 dk), ay bazında kaynak seçimi, NY duvar saati (DST) tuzağı, Dukascopy paritesi 0 dk / ~0 fark.
+- [[04_Gelisme_ve_Hafiza/BT_Mutabakat_2026-11-27]] — V4 canlı mutabakatı 26.11: giriş 5/8 (eşleşmeyenlerin hepsi 75 puan eşiğinde), çıkış 5/5; NAS100 USTEC↔USATECH fiyat farkı.
+- [[04_Gelisme_ve_Hafiza/BT_Kosu_BASE_FAST_A_2026-11-27]] — İlk 4 yıllık temel koşu (hızlı mod): 6350 işlem, −0,072R/işlem, rastgele yönden anlamlı biçimde kötü.
 - [[04_Gelisme_ve_Hafiza/SMC_Uygunluk_Denetimi_OB_FVG_2026-11-25]] — Sinyal algoritmasının OB/FVG/BOS tanımlarına uygunluğu: OB temaslarının %5,8'i SMC-uyumlu, yön SMA50'den, SMC bonus puan; ölçüm ve eksik listesi.
+- [[04_Gelisme_ve_Hafiza/Kaynak_Dogrulama_SMC_2026-11-26]] — Önceki araştırma iddialarının doğrulanması (kaynaksız %58–68 kazanma iddiası vb.) ve doğrulanmış ampirik SMC/OB/FVG çalışmaları.
+- [[04_Gelisme_ve_Hafiza/Tam_Sistem_Analizi_ve_Puanlama_2026-11-26]] — Katman bazında eksikler (veri, karar, filtre, yürütme, risk, backtest lookahead) ve mevcut/gelişmiş sistem puanlaması.
+- [[04_Gelisme_ve_Hafiza/Lab_Beklenti_ve_Karar_Dogrulama_2026-11-26]] — Lab rev2 kritik eksikleri (G1–G9), gerçekçi doğruluk beklentisi ve kararların A/B backtest protokolü.
 - [[04_Gelisme_ve_Hafiza/Uygulama_Fazi_ve_Test_Raporu]] — Güncel test sayısı, TDD doğrulama ve modüler bileşen raporu.
 - [[04_Gelisme_ve_Hafiza/5_Buyuk_Otorite_Metodoloji_Matrisi]] — ICT, Photon, Phantom, MentFX ve TTrades metodolojilerinin karşılaştırmalı analizi.
 - [[04_Gelisme_ve_Hafiza/Quant_ve_Topluluk_Tuzaklari]] — r/algotrading verileri (%48-52 placebo oranı), lookahead bias, geciken OB'ler ve spread patlamaları.

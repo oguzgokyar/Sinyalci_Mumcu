@@ -8,8 +8,8 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
 # Uygulama Fazı ve Test Doğrulama Raporu
 
 - durum:: tamamlandi
-- toplam_test:: 131_passed
-- son_guncelleme:: 2026-11-24_strateji_akordiyon_ui
+- toplam_test:: 348_passed
+- son_guncelleme:: 2026-11-27_histdata_veri_kaynagi (+27 test; 340 passed, tam paket izole)
 - kod_kapsami:: tum_moduller_tdd_ile_dogrulandi
 
 ## 1. Tamamlanan Modüller ve Mimari İlerleyişi
@@ -41,10 +41,14 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
 6. **Backend API & Web Kokpiti (`src/api/`, `ui/`):**
    - FastAPI REST uçları (`/api/v1/strategy`, `/positions`, `/market/state`, `/screener/radar`, `/operations/summary`).
    - Olay güdümlü WebSocket hub (`/ws` üzerinden `market_tick` ve `positions_tick`).
-   - TradingView Lightweight Charts grafikli, 5 sekmeli (Kokpit, İşlemler, Strateji, Ayarlar, Bilgi Bankası) Web Arayüzü (`ui/index.html`).
+   - TradingView Lightweight Charts grafikli, 6 sekmeli (Kokpit, İşlemler, Strateji, Ayarlar, Bilgi Bankası, Backtest Lab) Web Arayüzü (`ui/index.html`, `ui/bt.js`).
 
-## 2. Test Sonuçları (114/114 PASS)
-toplam_test:: 131_passed
+## 2. Test Sonuçları
+toplam_test:: 348_passed
+
+> 27.11 Backtest Lab (BT0–BT7): `tests/backtest/` (dukascopy, store, recorders, bt0 hooks, resample/kalite/parite, market, runner, eval, pipeline, compare, e2e, validation V3/V7/V8, reconcile V4, journal_check V5), `tests/core/` (karakterizasyon golden, portlar, score_bars), `tests/test_bt_api.py` (10), `tests/test_ui_bt.py` (6) → 348. Bkz. [[01_Mimari/Backtest_Lab_Mimarisi]].
+> 27.11 backtest altyapısı (BT0–BT7, başka oturum) 313'e çıkardı. HistData veri kaynağı: +27 test — `tests/backtest/test_histdata.py` (form/anahtar, NY duvar saati→UTC ve DST günleri, ZIP), `test_histdata_store.py` (ay bazında kaynak seçimi, ASK'nin yalnız Dukascopy BID ile eşlenmesi, birleştirme), `test_histdata_fetch.py` (indirme planı, aya taşan saatler, parite kayması, Dukascopy iş listesi). Bkz. [[04_Gelisme_ve_Hafiza/HistData_Veri_Kaynagi_2026-11-27]].
+> 26.11 acil düzeltmeler (A1–A8): +47 test — `test_isolation.py`, `test_close_all.py`, `test_cooldown.py`, `test_breaker_recheck.py`, `test_daily_pnl.py`, `test_entry_gate.py`, `test_ob_lifecycle.py`, `test_news_service.py`. Test oturumu artık canlı DB/ayar/takvim dosyalarına dokunmaz (`tests/conftest.py`); panik testi yeniden etkin. Bkz. [[04_Gelisme_ve_Hafiza/Acil_Duzeltmeler_2026-11-26]].
 
 Tüm modüller TDD (Test-Driven Development) kırmızı-yeşil-refactor döngüsüyle doğrulanmıştır. `PYTHONPATH=. .venv/bin/pytest tests -q` ile 114 testin tamamı yeşildir (Hermes ortamında `PYTHONPATH=.` zorunlu).
 

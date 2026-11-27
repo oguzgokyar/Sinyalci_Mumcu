@@ -52,5 +52,6 @@ Geliştiricilerin backtestlerde düştüğü en büyük tuzak, tamamlanmamış �
 ```
 
 ## İlgili Notlar
+- [[04_Gelisme_ve_Hafiza/HistData_Veri_Kaynagi_2026-11-27]] — Backtest M1 verisi: HistData (HDBID, 2023-01 → 2026-10) + Dukascopy (yakın günler, spread örnekleri); ay bazında kaynak seçimi.
 - [[01_Mimari/Sistem_Mimarisi]] — Çoklu zaman dilimi hiyerarşisi.
 - [[04_Gelisme_ve_Hafiza/Quant_ve_Topluluk_Tuzaklari]] — Lookahead bias ve simülasyon hataları.

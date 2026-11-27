@@ -1,0 +1,92 @@
+---
+title: Backtest Lab Mimarisi (BT0–BT7)
+created: 2026-11-27
+type: mimari
+tags: [backtest, mimari, dogrulama, api, ui]
+durum:: aktif
+katman:: arastirma
+---
+
+# Backtest Lab Mimarisi (BT0–BT7)
+
+Amaç: strateji/risk değişikliklerini **canlı motorun kendi koduyla**, gelecek veriye bakmadan, gerçek spread maliyetiyle ve istatistiksel olarak ölçmek. Plan: `.hermes/plans/2026-11-27_123000-backtest-mimarisi.md` (rev1.2). Araştırma: [[04_Gelisme_ve_Hafiza/Backtest_Mimarisi_Arastirma_2026-11-27]].
+
+## Temel ilke: tek karar çekirdeği
+- `AutopilotEngine` backtestte **olduğu gibi** çalışır; yalnızca portlar değişir: `clock` (`SimClock`), `price_source`, `uid_fn`, `rollover_fn` (`src/execution/autopilot_engine.py`), DB saati (`DatabaseManager(clock=...)`).
+- Puanlama saf fonksiyondur: `score_bars()` (`src/execution/screener_engine.py`) — canlı tarayıcı ve backtest aynı fonksiyonu çağırır.
+- Davranış değişmedi: `tests/core/test_characterization.py` (golden döngü) refaktörden önce yazıldı ve yeşil.
+
+## Veri katmanı (`src/backtest/market_data/`, `data/market/`)
+| Kaynak | Kapsam | Kullanım |
+|---|---|---|
+| HistData M1 BID (`side=HDBID`) | 2023-01 → 2026-10, 5 sembol | araştırma dönemi fiyatı → [[04_Gelisme_ve_Hafiza/HistData_Veri_Kaynagi_2026-11-27]] |
+| Dukascopy M1 BID/ASK (`dukascopy.py`, `store.py`) | son günler, içinde bulunulan ay, ayda 2 ASK örnek günü | mutabakat penceresi, saatlik spread modeli |
+| Biquote kaydı (`recorder.record_biquote`) | canlıdan 30 dk'da bir kapanmış H1/M5 | parite kontrolü |
+
+- Ay bazında tek kaynak (`loader.bid_source`); mid = BID + spread/2; spread = gerçek ASK − BID ya da saatlik model (`resample.spread_model`).
+- İndirici: `scripts/bt_fetch.py` (yavaşlatmaya dayanıklı, gün düzeyinde kalıcı), `scripts/bt_fetch_histdata.py`.
+- Kalite: `quality.report` (boşluk, tekrar, sıçrama). Bilinen eksik: kışın XAU/NAS 22–23 UTC günlük arası boşluk sayılıyor (DST).
+
+## Geri oynatma (`src/backtest/market.py`, `runner.py`)
+- `HistoricalMarket`: M1'den kapanmış H1 + **oluşan H1** (yalnızca `ts + 1 dk ≤ as_of` olan dakikalar → lookahead yok).
+- `BacktestRunner`: dakika dakika ilerler; açık pozisyonlar her M1 mumunun yolunda yönetilir (önce ters uç → SL, sonra lehte uç → TP; aynı mumda ikisi → SL; boşlukla açılışta açılıştan dolum). Karar döngüsü `cadence_min` (0 = yalnızca H1 kapanışı, 5 = varsayılan, 1 = birebir).
+- Geçici SQLite (canlı DB'ye dokunulmaz), ay ay parçalı koşu (durum parçalar arasında korunur), R brüt (mid) ve net (yarım+yarım spread).
+- Haber: `HistoricalNews` (arşiv `data/cache/news_archive/`); 2023–2026 için geçmiş takvim yok → temel koşularda **haber filtresi kapalı** (raporda belirtilir).
+- Ölçülen hız: 1 ay 5 sembol hızlı mod 18 sn, 5 dk mod 145 sn → 43 ay ≈ 13 dk / ≈ 1,75 saat.
+
+## Değerlendirme (`src/backtest/eval/`, `pipeline.py`)
+- Metrikler R tabanlı; kırılımlar sembol/saat/yıl/çıkış/yön.
+- Belirsizlik: takvim günü bloklu bootstrap (%95 GA); A/B eşleştirilmiş gün bootstrap'i.
+- Tabanlar: rastgele yön (aynı giriş anı ve SL/TP geometrisi; (aynı + ters)/2), ters yön.
+- **K8 kabul kuralı:** performans/doğruluk → Δ GA alt sınırı > 0 ve walk-forward (6 ay) pencerelerinin ≥ %60'ında Δ > 0; risk → Δ GA alt sınırı > −0,03R ve en büyük düşüş iyileşir.
+- Çoklu deneme: BH, DSR (deneme sayısı registry'den), PBO/CSCV.
+
+## Kayıt, ön kayıt ve kilitli dönem
+- `RunSpec` (`spec.py`) — YAML; `bt/experiments/`. Ön kayıt dosyaları **koşudan önce commit edilir** (API otomatik yapar).
+- Kilitli dönem: `HOLDOUT_START = 2026-08-01`; `check_holdout()` reddeder. Açılış deney başına **bir kez** (`bt_holdout_log`), onay metni = deney kodu.
+- Registry: `data/backtest.duckdb` (`bt_runs`, `bt_trades`, `bt_blocked`, `bt_experiments`, `bt_holdout_log`); süreçler arası kilitte 30 sn yeniden deneme.
+
+## Doğrulama paketi V1–V8
+| Kod | Kontrol | Yer | Durum (27.11) |
+|---|---|---|---|
+| V1 | Lookahead yok | `test_market.py`, `test_score_bars.py` | ✓ |
+| V2 | Çekirdek = eski kod | `test_characterization.py` | ✓ |
+| V3 | Muhasebe (Σ PnL = bakiye = günlük defter) | `test_validation.py` | ✓ (gerçek veride de tutarlı) |
+| V4 | Canlı mutabakat | `scripts/bt_reconcile.py` | ✗ 26.11: giriş 5/8, çıkış 5/5 → [[04_Gelisme_ve_Hafiza/BT_Mutabakat_2026-11-27]] |
+| V5 | Gece paritesi (karar günlüğü yeniden puanlama) | `scripts/bt_journal_check.py` | ilk kontrol 20 aday / 0 sapma; cron kurulmadı |
+| V6 | İstatistik kalibrasyonu | `test_eval.py` | ✓ |
+| V7 | Kadans duyarlılığı | `pipeline.cadence_report` | rapor |
+| V8 | Determinizm | `trades_hash` | ✓ |
+
+## Canlı kayıt (BT0)
+- Karar günlüğü `data/journal/YYYY-MM-DD.jsonl.gz` (30 gün): döngü girdileri (mumlar, adaylar, fiyatlar, durum) ve karar. V5 bununla yapılır.
+- Haber arşivi: her FF senkronunda haftalık dosya.
+
+## API — `src/api/bt_routes.py` (`/api/v1/bt`)
+`GET /status` · `GET /catalog` · `GET/POST /experiments` · `GET /experiments/{code}` · `POST /experiments/{code}/run` (409: zaten çalışıyor) · `POST /experiments/{code}/holdout` (400 onay, 409 ikinci açılış) · `GET /jobs/{id}` · `GET /runs`, `/runs/{id}`, `/trades`, `/blocked`, `/equity` · `GET /bars` (≤ 14 gün, tekrar oynatma) · `GET/PUT /live-flags` (onaylı) · `GET /live-monitor`.
+- Ağır iş API sürecinde değil: `nice -n 15 scripts/bt.py compare … --job <id>` ayrı süreç; ilerleme `data/bt_jobs/<id>.json`; WS olayı **`bt_job_progress`** (~6 sn, `main.py` döngüsü), yedek 5 sn yoklama.
+- Aynı A/B kolları (ör. hızlı modda E01) ön kayıtta reddedilir: H1 kapanışında oluşan mum yoktur.
+
+## Arayüz — "Backtest Lab" sekmesi (`ui/index.html` `#tab-btlab`, `ui/bt.js`)
+1. Durum şeridi: sembol × ay kapsama haritası (HistData/Dukascopy/kısmi, kilitli çerçeve), V1–V8, gece paritesi, indirici.
+2. Karar defteri: 16 aday (E01–E16), durum, ΔR, GA, kilit kullanımı.
+3. Yeni deney: aday, semboller, dönem (≤ 2026-08), mod, B farkı (kapanmış mum / KV JSON), hipotez → ön kayıt + çalıştır, ilerleme + kalan süre.
+4. Sonuç: kartlar (n, beklenti+GA, toplam R, düşüş, rastgele tabana fark, maliyetsiz, maliyet ×1/×1,5/×2, V3), Δ GA çubuğu, A/B sermaye eğrisi, walk-forward çubukları, sembol/yıl/engelleme kırılımları.
+5. İşlem tekrar oynatma: mum grafiği + giriş/SL/TP, "B'de yok · neden".
+6. Kilitli dönem paneli (kod yazarak + onay). 7. Canlı izleme + canlı bayraklar.
+- Eski "İnteraktif Backtest Laboratuvarı" kartı: "Hızlı test — kanıt değildir" + Lab bağlantısı.
+
+## CLI
+```
+PYTHONPATH=. .venv/bin/python scripts/bt.py status
+PYTHONPATH=. .venv/bin/python scripts/bt.py run bt/experiments/BASE.yaml --report
+PYTHONPATH=. .venv/bin/python scripts/bt.py compare A.yaml B.yaml --code E01 --kind correctness --report
+PYTHONPATH=. .venv/bin/python scripts/bt_reconcile.py --since 2026-11-27T13:47 --cadence 1 --report
+PYTHONPATH=. .venv/bin/python scripts/bt_journal_check.py --day 2026-11-27
+```
+
+## İlk temel sonuç
+[[04_Gelisme_ve_Hafiza/BT_Kosu_BASE_FAST_A_2026-11-27]] — 2023-01 → 2026-07, hızlı mod: 6350 işlem, net beklenti −0,072R [−0,110; −0,036], rastgele yöne göre −0,082R [−0,117; −0,050]. Bugünkü kurallar 4 yılın tamamında, her sembolde ve her yılda negatif.
+
+## İlgili
+- [[01_Mimari/Veri_ve_Depolama_Plani]] · [[04_Gelisme_ve_Hafiza/Uygulama_Fazi_ve_Test_Raporu]] · [[04_Gelisme_ve_Hafiza/Islem_Analizi_2026-11-27]]
