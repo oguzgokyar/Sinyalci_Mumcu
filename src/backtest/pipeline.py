@@ -6,7 +6,7 @@ K8 kabul kuralı (kullanıcı onaylı plan):
 - risk: Δ GA alt sınırı > −0,03R VE en büyük düşüş (R) iyileşir
 """
 import copy
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Dict, List, Optional
 
 import numpy as np
@@ -96,6 +96,38 @@ def compare_trades(a: List[Dict[str, Any]], b: List[Dict[str, Any]], start: date
             "verdict": v, "kind": kind}
 
 
+def month_chunks(start: datetime, end: datetime):
+    """[start, end) aralığını takvim ayı sınırlarında böler (bellek: bir seferde ~1 ay M1)."""
+    out, cur = [], start
+    while cur < end:
+        y, m = (cur.year + 1, 1) if cur.month == 12 else (cur.year, cur.month + 1)
+        nxt = min(datetime(y, m, 1, tzinfo=cur.tzinfo), end)
+        out.append((cur, nxt))
+        cur = nxt
+    return out
+
+
+BASELINE_LOOKAHEAD_DAYS = 15  # tabanda SL/TP yolu için giriş sonrası yüklenecek veri
+
+
+def attach_baselines_chunked(trades, symbols, loader) -> Dict[str, Any]:
+    """Tabanları ay ay hesaplar: her ayın işlemleri için o ay + 15 gün M1 yüklenir."""
+    by_month: Dict[str, list] = {}
+    for t in trades:
+        if t.get("status") == "CLOSED":
+            by_month.setdefault(t["entry_time"][:7], []).append(t)
+    agree = total = 0
+    for ym, group in sorted(by_month.items()):
+        y, m = int(ym[:4]), int(ym[5:7])
+        a = datetime(y, m, 1, tzinfo=timezone.utc)
+        b = month_chunks(a, a + timedelta(days=32))[0][1] + timedelta(days=BASELINE_LOOKAHEAD_DAYS)
+        info = attach_baselines(loader(symbols, a, b, warmup_days=0), group)
+        if info["n"]:
+            agree += round(info["sim_agreement"] * info["n"])
+            total += info["n"]
+    return {"sim_agreement": round(agree / total, 4) if total else None, "n": total}
+
+
 def run_spec(spec, market=None, registry=None, progress: Optional[Callable[[str], None]] = None,
              kv_base: Optional[Dict[str, str]] = None, scorer=None) -> Dict[str, Any]:
     """Tek koşu: kilit kontrolü → veri → canlı motorla geri oynatma → tabanlar → metrik → kayıt."""
@@ -107,16 +139,28 @@ def run_spec(spec, market=None, registry=None, progress: Optional[Callable[[str]
 
     spec.check_holdout()
     say = progress or (lambda m: None)
-    say("veri yükleniyor")
-    market = market or load_market(spec.symbols, spec.start_dt(), spec.end_dt())
     kv = dict(kv_base if kv_base is not None else live_kv_snapshot())
     kv.update(spec.kv)
-    say("geri oynatma")
-    res = BacktestRunner(market, RunConfig(symbols=spec.symbols, start=spec.start_dt(), end=spec.end_dt(),
-                                           cadence_min=spec.cadence_min, kv=kv, seed=spec.seed,
-                                           include_forming=spec.include_forming), scorer=scorer).run()
-    say("tabanlar")
-    sim = attach_baselines(market, res.trades)
+    cfg = RunConfig(symbols=spec.symbols, start=spec.start_dt(), end=spec.end_dt(), cadence_min=spec.cadence_min,
+                    kv=kv, seed=spec.seed, include_forming=spec.include_forming)
+    if market is not None:  # testler / küçük pencereler: hazır piyasa
+        res = BacktestRunner(market, cfg, scorer=scorer).run()
+        say("tabanlar")
+        sim = attach_baselines(market, res.trades)
+    else:
+        chunks = month_chunks(spec.start_dt(), spec.end_dt())
+        total = len(chunks)
+
+        def loader_for(i, c0, c1):
+            def _load():
+                say(f"geri oynatma {i + 1}/{total} ({c0.date()} → {c1.date()})")
+                return load_market(spec.symbols, c0, c1)
+            return _load
+
+        res = BacktestRunner(None, cfg, scorer=scorer).run(
+            chunks=[(loader_for(i, c0, c1), c0, c1) for i, (c0, c1) in enumerate(chunks)])
+        say("tabanlar")
+        sim = attach_baselines_chunked(res.trades, spec.symbols, load_market)
     summary = summarize_run(res.trades, cost_mult=spec.cost_mult)
     blocked_counts: Dict[str, int] = {}
     for b in res.blocked:

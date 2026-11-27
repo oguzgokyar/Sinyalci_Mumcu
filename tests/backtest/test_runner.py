@@ -133,3 +133,20 @@ def test_spread_recorded_for_costs():
     assert t["entry_spread"] == pytest.approx(0.00007) and t["exit_spread"] == pytest.approx(0.00007)
     assert t["r_gross"] == pytest.approx(-1.0)
     assert t["r_net"] == pytest.approx(-1.0 - 0.00007 / 0.0020)  # yarım+yarım spread / risk mesafesi
+
+
+def test_chunked_run_equals_single_run():
+    """Bellek için parça parça koşu: durum (açık pozisyon, cooldown) parçalar arasında korunur, sonuç aynı."""
+    path = const_path(65) + [(1.1000, 1.1001, 1.0975, 1.0978)] + const_path(60, 1.0978) + \
+        [(1.0978, 1.1030, 1.0977, 1.1025)] + const_path(60, 1.1025)
+    plan = {("EURUSD", 60, 250): ("BUY", 80, {})}
+    df = flat_m1(path)
+    market = HistoricalMarket({"EURUSD": df})
+    start, end = T0 + timedelta(minutes=60), T0 + timedelta(minutes=len(path))
+    cfg = RunConfig(symbols=["EURUSD"], start=start, end=end, cadence_min=5, kv={"reentry_cooldown_min": "15.0"})
+    single = BacktestRunner(market, cfg, scorer=scripted_scorer(plan)).run()
+    mid = T0 + timedelta(minutes=100)  # pozisyon açıkken parça sınırı
+    chunks = [(lambda: market, start, mid), (lambda: market, mid, end)]
+    chunked = BacktestRunner(None, cfg, scorer=scripted_scorer(plan)).run(chunks=chunks)
+    strip = lambda ts: [{k: v for k, v in t.items() if k != "id"} for t in ts]
+    assert strip(chunked.trades) == strip(single.trades) and len(single.trades) >= 2

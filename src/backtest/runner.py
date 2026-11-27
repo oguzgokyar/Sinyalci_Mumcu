@@ -119,7 +119,7 @@ class _PathPrices:
 
 
 class BacktestRunner:
-    def __init__(self, market: HistoricalMarket, cfg: RunConfig, scorer: Optional[Callable] = None,
+    def __init__(self, market: Optional[HistoricalMarket], cfg: RunConfig, scorer: Optional[Callable] = None,
                  workdir: Optional[Path] = None):
         self.market, self.cfg = market, cfg
         self.scorer = scorer or (lambda sym, bars, now: score_bars(sym, bars, now=now))
@@ -182,18 +182,20 @@ class BacktestRunner:
                 self._refresh_open()
         self.prices.mode, self.prices.bar = "close", {}
 
-    async def _run(self) -> RunResult:
-        self._build_engine()
-        self._refresh_open()
-        blocked: List[Dict[str, Any]] = []
+    def _set_market(self, market: HistoricalMarket):
+        self.market = market
+        self.prices.market = market
+        self.screener.market = market
+
+    async def _loop(self, minutes, blocked: List[Dict[str, Any]]) -> int:
         cycles = 0
-        minutes = self.market.all_minutes(self.cfg.start - timedelta(minutes=1), self.cfg.end)
         cad = self.cfg.cadence_min
+        start_ms = int(self.cfg.start.timestamp() * 1000)
         for m in minutes:
             m = int(m)
             self._path_step(m)
             as_of_ms = m + MIN_MS
-            if as_of_ms < int(self.cfg.start.timestamp() * 1000):
+            if as_of_ms < start_ms:
                 continue
             minute_of_hour = (as_of_ms // MIN_MS) % 60
             due = (minute_of_hour == 0) if cad == 0 else ((as_of_ms // MIN_MS) % cad == 0)
@@ -207,27 +209,62 @@ class BacktestRunner:
                 blocked.append({"time": now.isoformat(), **b})
             if res.get("trades_opened") or res.get("trades_closed"):
                 self._refresh_open()
+        return cycles
+
+    def _capture_spreads(self):
+        """Parça piyasası bellekten atılmadan önce giriş/çıkış spread'lerini kaydet."""
+        for t in self._read_trades():
+            for side, col in (("entry", "entry_time"), ("exit", "exit_time")):
+                key = (t["id"], side)
+                if key in self._spreads or not t.get(col):
+                    continue
+                v = self.market.spread(t["symbol"], datetime.fromisoformat(t[col]))
+                if v is not None:
+                    self._spreads[key] = v
+
+    async def _run(self, chunks=None) -> RunResult:
+        """chunks: [(market_yükleyici, başlangıç, bitiş), ...] — uzun dönemler için ay ay bellek dostu koşu.
+        Motor durumu (açık pozisyon, cooldown, kullanılan bölgeler) aynı DB'de kaldığı için parçalar arasında korunur."""
+        if chunks is None:
+            chunks = [(lambda: self.market, self.cfg.start, self.cfg.end)]
+        self._spreads: Dict[tuple, float] = {}
+        blocked: List[Dict[str, Any]] = []
+        cycles = 0
+        for i, (load, c0, c1) in enumerate(chunks):
+            market = load()
+            if i == 0:
+                self.market = market
+                self._build_engine()
+                self._refresh_open()
+            else:
+                self._set_market(market)
+            lo = c0 - timedelta(minutes=1) if i == 0 else c0
+            cycles += await self._loop(self.market.all_minutes(lo, c1), blocked)
+            self._capture_spreads()
         trades = self._collect_trades()
         signals = self.db.get_signals(limit=10_000_000)
         return RunResult(trades=trades, blocked=blocked, signals=signals, cycles=cycles,
                          config={"symbols": self.cfg.symbols, "start": self.cfg.start.isoformat(),
-                                 "end": self.cfg.end.isoformat(), "cadence_min": cad, "kv": self.cfg.kv,
-                                 "include_forming": self.cfg.include_forming, "seed": self.cfg.seed,
+                                 "end": self.cfg.end.isoformat(), "cadence_min": self.cfg.cadence_min,
+                                 "kv": self.cfg.kv, "include_forming": self.cfg.include_forming,
+                                 "seed": self.cfg.seed, "chunks": len(chunks),
                                  "news": "none" if self.cfg.news is None else type(self.cfg.news).__name__})
 
-    def _collect_trades(self) -> List[Dict[str, Any]]:
+    def _read_trades(self) -> List[Dict[str, Any]]:
         import sqlite3
         conn = sqlite3.connect(self.workdir / "bt.db")
         conn.row_factory = sqlite3.Row
         rows = [dict(r) for r in conn.execute("SELECT * FROM trades ORDER BY id")]
         conn.close()
+        return rows
+
+    def _collect_trades(self) -> List[Dict[str, Any]]:
+        rows = self._read_trades()
         for t in rows:
             risk = abs(t["entry_price"] - t["stop_loss"]) or float("nan")
-            et = datetime.fromisoformat(t["entry_time"])
-            t["entry_spread"] = self.market.spread(t["symbol"], et) or 0.0
+            t["entry_spread"] = self._spreads.get((t["id"], "entry"), 0.0)
             if t["status"] == "CLOSED" and t["exit_price"] is not None:
-                xt = datetime.fromisoformat(t["exit_time"])
-                t["exit_spread"] = self.market.spread(t["symbol"], xt) or 0.0
+                t["exit_spread"] = self._spreads.get((t["id"], "exit"), 0.0)
                 sign = 1 if t["direction"] in ("BUY", "BULLISH") else -1
                 t["r_gross"] = round(sign * (t["exit_price"] - t["entry_price"]) / risk, 6)
                 t["r_net"] = round(t["r_gross"] - (t["entry_spread"] / 2 + t["exit_spread"] / 2) / risk, 6)
@@ -236,9 +273,9 @@ class BacktestRunner:
                 t["r_gross"] = t["r_net"] = None
         return rows
 
-    def run(self) -> RunResult:
+    def run(self, chunks=None) -> RunResult:
         try:
-            return asyncio.run(self._run())
+            return asyncio.run(self._run(chunks))
         finally:
             if self._own_dir:
                 shutil.rmtree(self.workdir, ignore_errors=True)

@@ -61,6 +61,14 @@ def test_cost_multiplier_rescales_net():
     assert out[0]["r_net"] == pytest.approx(0.8)
 
 
+def test_month_chunks_cover_range_without_overlap():
+    from src.backtest.pipeline import month_chunks
+    ch = month_chunks(datetime(2025, 1, 15, tzinfo=UTC), datetime(2025, 4, 1, tzinfo=UTC))
+    assert ch[0] == (datetime(2025, 1, 15, tzinfo=UTC), datetime(2025, 2, 1, tzinfo=UTC))
+    assert ch[-1][1] == datetime(2025, 4, 1, tzinfo=UTC) and len(ch) == 3
+    assert all(a[1] == b[0] for a, b in zip(ch, ch[1:]))
+
+
 def test_catalog_lists_candidates_without_decisions():
     from src.backtest.catalog import CATALOG
     codes = [c["code"] for c in CATALOG]
