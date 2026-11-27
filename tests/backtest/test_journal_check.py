@@ -1,0 +1,47 @@
+"""BT4 — V5 ileriye dönük parite: karar günlüğündeki mumlarla çekirdeği yeniden çalıştır, aynı aday çıkmalı."""
+import gzip
+import json
+from datetime import datetime, timezone
+
+from src.backtest.recorder import JournalWriter
+from src.execution.screener_engine import score_bars
+
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "core"))
+from test_score_bars import load_bars  # noqa: E402
+
+NOW = datetime(2026, 11, 27, 10, tzinfo=timezone.utc)
+
+
+def _write(tmp_path, monkeypatch, tamper=None):
+    monkeypatch.setenv("SINYALCI_JOURNAL_DIR", str(tmp_path))
+    jw = JournalWriter()
+    for end in (60, 61):  # ikinci kayıtta kapanmış küme değişir; üçüncüde aynı kalır (yalnızca hash)
+        for rep in range(2 if end == 61 else 1):
+            bars = {}
+            cands = []
+            for sym in ("XAUUSD", "EURUSD"):
+                bl = load_bars(sym)[end - 50:end]
+                rows = [{"t": b.timestamp.isoformat(), "o": b.open, "h": b.high, "l": b.low, "c": b.close, "v": b.volume}
+                        for b in bl]
+                bars[sym] = jw.bars_entry(sym, rows[:-1], rows[-1])
+                c = score_bars(sym, bl, now=NOW).model_dump()
+                if tamper and sym == "EURUSD" and end == 61 and rep == 1:
+                    c["score"] += 5
+                cands.append(c)
+            jw.write({"ts": NOW.isoformat(), "candidates": cands, "bars": bars, "prices": {}, "state": {}, "result": {}},
+                     now=NOW)
+    return tmp_path / "2026-11-27.jsonl.gz"
+
+
+def test_journal_replay_matches(tmp_path, monkeypatch):
+    from src.backtest.journal_check import check_file
+    rep = check_file(_write(tmp_path, monkeypatch))
+    assert rep["records"] == 3 and rep["candidates"] == 6 and rep["mismatches"] == [] and rep["ok"]
+
+
+def test_journal_replay_detects_divergence(tmp_path, monkeypatch):
+    from src.backtest.journal_check import check_file
+    rep = check_file(_write(tmp_path, monkeypatch, tamper=True))
+    assert not rep["ok"] and rep["mismatches"][0]["symbol"] == "EURUSD" and "score" in rep["mismatches"][0]["fields"]

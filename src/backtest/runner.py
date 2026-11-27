@@ -42,6 +42,7 @@ class RunConfig:
     seed: int = 1
     include_forming: bool = True
     news: Optional[Any] = None     # blocks_new_trade(symbol, now) sağlayan nesne; None → haber filtresi yok
+    initial_state: Optional[Callable[[Any], None]] = None  # db → None: açık işlem/cooldown/bölge tohumlama (V4)
 
 
 @dataclass
@@ -137,6 +138,8 @@ class BacktestRunner:
         db.set_kv("watchlist_symbols", json.dumps([s.upper() for s in self.cfg.symbols]))
         for k, v in self.cfg.kv.items():
             db.set_kv(k, v)
+        if self.cfg.initial_state:
+            self.cfg.initial_state(db)
         self.prices = _PathPrices(self.market, self.clock)
         self.screener = _SimScreener(self.market, self.clock, self.scorer, self.cfg.include_forming)
         n = {"i": 0}
