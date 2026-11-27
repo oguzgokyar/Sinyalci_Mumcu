@@ -1,0 +1,135 @@
+"""BT3.2–3.3 — Geri oynatma motoru: canlı AutopilotEngine'i sim saat + geçmiş fiyatla çalıştırır."""
+from datetime import datetime, timedelta, timezone
+
+import numpy as np
+import polars as pl
+import pytest
+
+from src.backtest.market import HistoricalMarket
+from src.backtest.runner import BacktestRunner, RunConfig
+from src.execution.screener_engine import ScreenerCandidate
+
+UTC = timezone.utc
+T0 = datetime(2026, 3, 2, 8, 0, tzinfo=UTC)  # Pazartesi
+
+
+def flat_m1(path, start=T0, sym_spread=0.00007):
+    """path: dakika başına (open, high, low, close)."""
+    ts = [start + timedelta(minutes=i) for i in range(len(path))]
+    o, h, l, c = zip(*path)
+    return pl.DataFrame({"ts": ts, "open": o, "high": h, "low": l, "close": c, "volume": [1.0] * len(path),
+                         "spread": [sym_spread] * len(path)}).with_columns(pl.col("ts").dt.cast_time_unit("ms"))
+
+
+def const_path(n, p=1.1000):
+    return [(p, p + 0.00005, p - 0.00005, p)] * n
+
+
+def scripted_scorer(plan):
+    """plan: {(sym, dakika_ofseti): (setup, score, extra)} — o dakikadan itibaren aday döner."""
+    def scorer(sym, bars, now):
+        minute = int((now - T0).total_seconds() // 60)
+        setup, score, extra = "NONE", 0, {}
+        for (s, m0, m1), v in plan.items():
+            if s == sym and m0 <= minute < m1:
+                setup, score, extra = v
+        price = bars[-1].close if bars else 0.0
+        data = dict(ticker=sym, price=price, setup=setup, score=score, reason="test", rsi=50, ema10=price,
+                    sma50=price, updated_at=now.isoformat(), atr14=0.0010,
+                    bar_time=bars[-1].timestamp.isoformat() if bars else None)
+        data.update(extra)
+        return ScreenerCandidate(**data)
+    return scorer
+
+
+def run(paths, plan, **kw):
+    market = HistoricalMarket({s: flat_m1(p) for s, p in paths.items()})
+    cfg = RunConfig(symbols=list(paths), start=T0 + timedelta(minutes=60), end=T0 + timedelta(minutes=len(next(iter(paths.values())))),
+                    cadence_min=kw.pop("cadence_min", 5), kv=kw.pop("kv", {}), seed=1)
+    return BacktestRunner(market, cfg, scorer=scripted_scorer(plan), **kw).run()
+
+
+def test_entry_at_decision_minute_close_and_sl_exit_at_level():
+    path = const_path(120) + [(1.1000, 1.1001, 1.0975, 1.0978)] + const_path(60, 1.0978)
+    res = run({"EURUSD": path}, {("EURUSD", 60, 70): ("BUY", 80, {})})
+    t = res.trades[0]
+    assert t["entry_time"].startswith("2026-03-02T09:00")
+    assert t["entry_price"] == pytest.approx(1.1000)
+    assert t["exit_reason"] == "SL_HIT" and t["exit_price"] == pytest.approx(1.0980)  # SL seviyesinden
+    assert t["exit_time"].startswith("2026-03-02T10:01")  # SL mumunun kapanışı
+
+
+def test_sl_first_when_same_bar_hits_both():
+    path = const_path(70) + [(1.1000, 1.1050, 1.0970, 1.1000)] + const_path(30)
+    res = run({"EURUSD": path}, {("EURUSD", 60, 65): ("BUY", 80, {})})
+    assert res.trades[0]["exit_reason"] == "SL_HIT"
+
+
+def test_gap_fill_at_open():
+    path = const_path(70) + [(1.0970, 1.0975, 1.0960, 1.0965)] + const_path(30, 1.0965)
+    res = run({"EURUSD": path}, {("EURUSD", 60, 65): ("BUY", 80, {})})
+    assert res.trades[0]["exit_price"] == pytest.approx(1.0970)
+
+
+def test_tp_fills_at_level():
+    path = const_path(70) + [(1.1000, 1.1060, 1.0995, 1.1050)] + const_path(30, 1.105)
+    res = run({"EURUSD": path}, {("EURUSD", 60, 65): ("BUY", 80, {})})
+    t = res.trades[0]
+    assert t["exit_reason"] == "TP1_HIT" and t["exit_price"] == pytest.approx(1.1040)
+
+
+def test_cooldown_blocks_reentry_in_sim_time():
+    path = const_path(65) + [(1.1000, 1.1001, 1.0975, 1.0978)] + const_path(120, 1.0978)
+    res = run({"EURUSD": path}, {("EURUSD", 60, 185): ("BUY", 80, {})}, kv={"reentry_cooldown_min": "15.0"})
+    entries = [t["entry_time"][11:16] for t in res.trades]
+    assert entries[0] == "09:00"
+    assert entries[1] >= "09:21"  # SL 09:06'da; 15 dk bekleme → en erken 09:25 kararı
+
+
+def test_zone_once_sim():
+    path = const_path(65) + [(1.1000, 1.1001, 1.0975, 1.0978)] + const_path(120, 1.0978)
+    zone = {"ob_top": 1.0990, "ob_bottom": 1.0970, "ob_created_at": "2026-03-02T07:00:00+00:00"}
+    res = run({"EURUSD": path}, {("EURUSD", 60, 185): ("BUY", 80, zone)}, kv={"reentry_cooldown_min": "1.0"})
+    assert len(res.trades) == 1
+    assert any(b["reason"] == "ZONE_USED" for b in res.blocked)
+
+
+def test_max_open_counts_like_live():
+    """Canlı davranışın aynısı: 5 pozisyon sınırı döngü BAŞINDAKİ açık işlemlerle kontrol ediliyor;
+    aynı döngüde açılanlar sayılmıyor (bilinen hata, aday E16). Backtest bunu birebir taklit etmeli."""
+    syms = ["EURUSD", "GBPUSD", "USDJPY", "XAUUSD", "NAS100", "AUDUSD"]
+    plan = {(s, 60, 70): ("BUY", 80, {}) for s in syms}
+    res = run({s: const_path(90) for s in syms}, plan)
+    assert len(res.trades) == 6
+    plan2 = {**{(s, 60, 61): ("BUY", 80, {}) for s in syms[:5]}, ("AUDUSD", 65, 70): ("BUY", 80, {})}
+    assert len(run({s: const_path(90) for s in syms}, plan2).trades) == 5
+
+
+def test_blocked_reasons_recorded_with_time():
+    path = const_path(90)
+    res = run({"EURUSD": path}, {("EURUSD", 60, 70): ("BUY", 80, {"bar_time": "2026-03-02T07:00:00+00:00"})})
+    assert res.blocked and res.blocked[0]["reason"] == "FEED_STALE"
+    assert res.blocked[0]["time"].startswith("2026-03-02T09:05") and res.blocked[0]["symbol"] == "EURUSD"
+
+
+def test_runner_does_not_write_live_journal(tmp_path, monkeypatch):
+    monkeypatch.setenv("SINYALCI_JOURNAL_DIR", str(tmp_path / "j"))
+    run({"EURUSD": const_path(90)}, {("EURUSD", 60, 70): ("BUY", 80, {})})
+    assert not (tmp_path / "j").exists()
+
+
+def test_deterministic():
+    path = const_path(65) + [(1.1000, 1.1001, 1.0975, 1.0978)] + const_path(120, 1.0978)
+    plan = {("EURUSD", 60, 185): ("BUY", 80, {})}
+    a, b = run({"EURUSD": path}, plan), run({"EURUSD": path}, plan)
+    strip = lambda ts: [{k: v for k, v in t.items() if k != "id"} for t in ts]
+    assert strip(a.trades) == strip(b.trades)
+
+
+def test_spread_recorded_for_costs():
+    path = const_path(65) + [(1.1000, 1.1001, 1.0975, 1.0978)] + const_path(30, 1.0978)
+    res = run({"EURUSD": path}, {("EURUSD", 60, 65): ("BUY", 80, {})})
+    t = res.trades[0]
+    assert t["entry_spread"] == pytest.approx(0.00007) and t["exit_spread"] == pytest.approx(0.00007)
+    assert t["r_gross"] == pytest.approx(-1.0)
+    assert t["r_net"] == pytest.approx(-1.0 - 0.00007 / 0.0020)  # yarım+yarım spread / risk mesafesi
