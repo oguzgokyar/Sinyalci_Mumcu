@@ -1,0 +1,100 @@
+{
+ "c1": {
+  "status": "success",
+  "signals_created": 2,
+  "trades_opened": 2,
+  "trades_blocked": 2,
+  "trades_closed": 0
+ },
+ "c1_blocked": [
+  [
+   "NAS100",
+   "NO_LIVE_PRICE"
+  ],
+  [
+   "USDJPY",
+   "FEED_DRIFT"
+  ]
+ ],
+ "open_after_c1": [
+  [
+   "EURUSD",
+   "BUY",
+   1.1,
+   1.098,
+   1.104,
+   1.0
+  ],
+  [
+   "XAUUSD",
+   "SELL",
+   3560.0,
+   3566.0,
+   3548.0,
+   0.5
+  ]
+ ],
+ "exits_1": [
+  [
+   "EURUSD",
+   "SL_HIT",
+   -210.0
+  ]
+ ],
+ "cooldown_eur": true,
+ "c2": {
+  "status": "success",
+  "signals_created": 0,
+  "trades_opened": 0,
+  "trades_blocked": 3,
+  "trades_closed": 0
+ },
+ "c2_blocked": [
+  [
+   "NAS100",
+   "NO_LIVE_PRICE"
+  ],
+  [
+   "USDJPY",
+   "FEED_DRIFT"
+  ],
+  [
+   "XAUUSD",
+   "ZONE_USED"
+  ]
+ ],
+ "exits_2": [
+  [
+   "XAUUSD",
+   "TP1_HIT",
+   600.0
+  ]
+ ],
+ "signals": [
+  [
+   "EURUSD",
+   "BUY",
+   "EXECUTED",
+   1.1,
+   1.098,
+   1.104,
+   80
+  ],
+  [
+   "XAUUSD",
+   "SELL",
+   "EXECUTED",
+   3560.0,
+   3566.0,
+   3548.0,
+   76
+  ]
+ ],
+ "summary": {
+  "realized_pnl": 390.0,
+  "daily_net_pnl": 390.0,
+  "winning": 1,
+  "losing": 1,
+  "breaker": false
+ }
+}
