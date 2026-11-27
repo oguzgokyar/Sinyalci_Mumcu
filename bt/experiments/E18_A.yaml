@@ -1,0 +1,19 @@
+# Ön kayıt E18 (Rollover yasağı New York saatine göre (16:50–17:15 NY, yaz saati uyumlu)) — 2026-11-27T19:07:54.430995+00:00
+# tür: correctness · hipotez: önceden tanımlı takvim kuralı (Tatil_Etkisi_Analizi_2026-11-27) yeni işlemi engellerse beklenti bozulmaz, düşüş azalır
+name: E18
+arm: A
+description: 'Kontrol: bugünkü canlı motor'
+symbols:
+- XAUUSD
+- EURUSD
+- GBPUSD
+- USDJPY
+- NAS100
+start: '2023-01-01'
+end: '2026-08-01'
+cadence_min: 0
+include_forming: true
+kv: {}
+cost_mult: 1.0
+seed: 1
+unlock_holdout: false
