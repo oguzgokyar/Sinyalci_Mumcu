@@ -46,6 +46,14 @@ def test_preregister_writes_specs_and_rejects_locked_range(client, tmp_path):
     assert client.post("/api/v1/bt/experiments", json=dict(body, code="E99")).status_code == 404
 
 
+def test_preregister_rejects_identical_arms(client):
+    body = {"code": "E01", "kind": "correctness", "symbols": ["EURUSD"], "start": "2025-01-01", "end": "2025-07-01",
+            "cadence_min": 0, "b_overrides": {"include_forming": False}}
+    r = client.post("/api/v1/bt/experiments", json=body)
+    assert r.status_code == 400 and "oluşan mum" in r.json()["detail"]
+    assert client.post("/api/v1/bt/experiments", json=dict(body, b_overrides={})).status_code == 400
+
+
 def test_run_starts_job_and_job_status(client, tmp_path):
     client.post("/api/v1/bt/experiments", json={"code": "E01", "kind": "correctness", "symbols": ["EURUSD"],
                                                 "start": "2025-01-01", "end": "2025-02-01",

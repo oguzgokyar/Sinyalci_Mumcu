@@ -216,6 +216,12 @@ def bt_preregister(body: Dict[str, Any] = Body(...)):
         b.check_holdout()
     except Exception as e:
         raise HTTPException(400, str(e))
+    if b.model_dump(exclude={"arm", "description"}) == a.model_dump(exclude={"arm", "description"}):
+        raise HTTPException(400, "B kolu A ile aynı: en az bir fark gerekli")
+    if a.cadence_min == 0 and not b.include_forming and not kv_b and \
+            b.model_dump(exclude={"arm", "description", "include_forming"}) == a.model_dump(exclude={"arm", "description", "include_forming"}):
+        raise HTTPException(400, "Hızlı modda karar H1 kapanışında verilir; o anda oluşan mum yoktur, A ile B aynı çıkar. "
+                                 "Kapanmış mum denemesi için 5 dk ya da 1 dk mod seçin.")
     d = experiments_dir()
     d.mkdir(parents=True, exist_ok=True)
     pa, pb = d / f"{code}_A.yaml", d / f"{code}_B.yaml"

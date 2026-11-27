@@ -36,7 +36,7 @@
 <body class="p-3 md:p-4 space-y-4">
   <!-- Top Navigation Bar -->
   <header class="flex flex-wrap items-center justify-between border-b border-gray-800 pb-3 gap-3">
-    <div class="flex items-center gap-4">
+    <div class="flex flex-wrap items-center gap-4">
       <div class="flex items-center gap-2.5">
         <div id="live-indicator" class="h-3 w-3 rounded-full bg-emerald-500 animate-pulse"></div>
         <div>
@@ -49,7 +49,7 @@
       </div>
 
       <!-- Navigation Tabs -->
-      <nav class="flex items-center gap-1 bg-dark-900 border border-gray-800 rounded p-1 text-xs">
+      <nav class="flex flex-wrap items-center gap-1 bg-dark-900 border border-gray-800 rounded p-1 text-xs">
         <button id="nav-cockpit" onclick="switchTab('cockpit')" class="px-3 py-1.5 rounded font-bold tab-active transition">Canlı Kokpit</button>
         <button id="nav-operations" onclick="switchTab('operations')" class="px-3 py-1.5 rounded text-gray-400 hover:text-white transition flex items-center gap-1.5">
           <span>İşlemler & Sinyaller</span>
@@ -58,6 +58,7 @@
         <button id="nav-strategy" onclick="switchTab('strategy')" class="px-3 py-1.5 rounded text-gray-400 hover:text-white transition">Strateji & Backtest</button>
         <button id="nav-settings" onclick="switchTab('settings')" class="px-3 py-1.5 rounded text-gray-400 hover:text-white transition">Uygulama & API Ayarları</button>
         <button id="nav-knowledge" onclick="switchTab('knowledge')" class="px-3 py-1.5 rounded text-gray-400 hover:text-white transition">SMC Bilgi Bankası</button>
+        <button id="nav-btlab" onclick="switchTab('btlab')" class="px-3 py-1.5 rounded text-gray-400 hover:text-white transition">Backtest Lab</button>
       </nav>
     </div>
 
@@ -695,8 +696,8 @@
         <div>
           <div class="flex flex-wrap items-center justify-between border-b border-gray-800 pb-2 mb-3 gap-2">
             <div>
-              <h3 class="text-xs font-bold uppercase tracking-wider text-gray-200">İnteraktif Backtest Laboratuvarı</h3>
-              <p class="text-[11px] text-gray-400">Geçmiş veriler üzerinde SMC + FSM stratejisini test edin.</p>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-gray-200">Hızlı test — kanıt değildir</h3>
+              <p class="text-[11px] text-gray-400">Eski basit simülatör; karar için <button onclick="switchTab('btlab')" class="text-blue-400 hover:underline">Backtest Lab'a git →</button></p>
             </div>
             <div class="flex items-center gap-2">
               <input type="number" id="bt-balance" value="10000" step="1000" class="bg-dark-950 border border-gray-800 rounded px-2.5 py-1 text-xs text-gray-100 font-num w-28" title="Başlangıç Sermayesi ($)" />
@@ -967,6 +968,131 @@
   </div>
 
   <!-- ============================================================== -->
+  <!-- SEKME 5: BACKTEST LAB (BT7) — deney defteri, A/B, kilitli dönem -->
+  <!-- ============================================================== -->
+  <div id="tab-btlab" class="hidden space-y-4">
+    <div class="flex flex-wrap items-end justify-between gap-2 border-b border-gray-800 pb-2">
+      <div>
+        <h2 class="text-sm font-bold text-gray-100">Backtest Lab</h2>
+        <p class="text-xs text-gray-400">Canlı motorun kendisiyle geçmiş veride A/B deneyi · kabul kuralı: GA alt sınırı &gt; 0 ve walk-forward pencerelerinin ≥ %60'ı</p>
+      </div>
+      <span id="btlab-lock-badge" class="text-[11px] px-2 py-1 rounded bg-amber-950 border border-amber-800 text-amber-300 font-num">🔒 2026-08 → bugün kilitli</span>
+    </div>
+
+    <!-- 1. Durum şeridi -->
+    <section id="btlab-status" class="bg-dark-900 border border-gray-800 rounded p-3 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-gray-200">Veri ve doğrulama durumu</h3>
+        <div id="btlab-status-badges" class="flex flex-wrap gap-1.5 text-[11px]"></div>
+      </div>
+      <div class="overflow-x-auto"><div id="btlab-coverage" class="text-[10px] font-num min-w-[640px]"></div></div>
+      <div id="btlab-validation" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-1.5 text-[11px]"></div>
+      <div id="btlab-fetch" class="text-[11px] text-gray-400 font-num"></div>
+    </section>
+
+    <div class="grid grid-cols-1 xl:grid-cols-5 gap-4">
+      <!-- 2. Karar defteri -->
+      <section id="btlab-ledger" class="xl:col-span-3 bg-dark-900 border border-gray-800 rounded p-3">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-gray-200 mb-2">Karar defteri (aday değişiklikler)</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-[11px]">
+            <thead class="text-gray-400 border-b border-gray-800">
+              <tr><th class="text-left py-1 pr-2">Kod</th><th class="text-left pr-2">Aday</th><th class="text-left pr-2">Tür</th><th class="text-left pr-2">Durum</th><th class="text-right pr-2">ΔR</th><th class="text-right pr-2">%95 GA</th><th class="text-center pr-2">Kilit</th><th class="text-right">Tarih</th></tr>
+            </thead>
+            <tbody id="btlab-ledger-body"><tr><td colspan="8" class="text-gray-500 py-3 text-center">Yükleniyor…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 3. Yeni deney -->
+      <section id="btlab-new" class="xl:col-span-2 bg-dark-900 border border-gray-800 rounded p-3 space-y-2 text-xs">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-gray-200">Yeni deney (ön kayıt + çalıştır)</h3>
+        <label class="block text-gray-400">Aday
+          <select id="btlab-code" class="mt-1 w-full bg-dark-950 border border-gray-800 rounded p-1.5"></select>
+        </label>
+        <div id="btlab-symbols" class="flex flex-wrap gap-2 text-[11px]"></div>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="text-gray-400">Başlangıç<input type="month" id="btlab-start" value="2023-01" min="2023-01" class="mt-1 w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" /></label>
+          <label class="text-gray-400">Bitiş (hariç)<input type="month" id="btlab-end" value="2026-08" min="2023-02" max="2026-08" class="mt-1 w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" /></label>
+          <label class="text-gray-400">Mod
+            <select id="btlab-cadence" class="mt-1 w-full bg-dark-950 border border-gray-800 rounded p-1.5">
+              <option value="0">Hızlı — H1 kapanışı (~15 dk)</option>
+              <option value="5" selected>Birebir — 5 dk (~2 saat/kol)</option>
+              <option value="1">Birebir — 1 dk (çok yavaş)</option>
+            </select>
+          </label>
+          <label class="text-gray-400 flex items-end gap-2 pb-1.5"><input type="checkbox" id="btlab-forming" class="accent-blue-500" /> B kolu: yalnızca kapanmış mum</label>
+        </div>
+        <label class="block text-gray-400">B kolu ayar farkı (JSON, canlı KV anahtarları)
+          <textarea id="btlab-kv" rows="2" placeholder='{"reentry_cooldown_min": "30.0"}' class="mt-1 w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num text-[11px]"></textarea>
+        </label>
+        <label class="block text-gray-400">Hipotez (ön kayıt — sonuçtan önce yazılır)
+          <input type="text" id="btlab-hypothesis" class="mt-1 w-full bg-dark-950 border border-gray-800 rounded p-1.5" placeholder="Ör. kapanmış mumla karar repaint kayıplarını azaltır" />
+        </label>
+        <div id="btlab-new-msg" class="text-[11px] text-gray-400"></div>
+        <button id="btlab-run-btn" onclick="btLabSubmit()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded transition">Ön kayıt + çalıştır</button>
+        <div id="btlab-progress" class="hidden">
+          <div class="flex justify-between text-[11px] text-gray-400 mb-1"><span id="btlab-progress-step">—</span><span id="btlab-progress-eta" class="font-num"></span></div>
+          <div class="h-2 bg-dark-950 rounded overflow-hidden"><div id="btlab-progress-bar" class="h-2 bg-blue-500 transition-all" style="width:0%"></div></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 4. Sonuç (A/B) -->
+    <section id="btlab-result" class="bg-dark-900 border border-gray-800 rounded p-3 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-gray-200">Sonuç <span id="btlab-result-title" class="text-gray-400 normal-case font-normal"></span></h3>
+        <div class="flex items-center gap-2 text-[11px]">
+          <label class="text-gray-400">Koşu <select id="btlab-run-select" onchange="btLabShowRun(this.value)" class="bg-dark-950 border border-gray-800 rounded p-1 font-num"></select></label>
+          <span id="btlab-verdict" class="px-2 py-1 rounded border border-gray-700 text-gray-400">—</span>
+        </div>
+      </div>
+      <div id="btlab-reasons" class="text-[11px] text-gray-300"></div>
+      <div id="btlab-cards" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-2 text-[11px]"></div>
+      <div id="btlab-delta-bar" class="text-[11px]"></div>
+      <div id="btlab-equity" class="h-56 w-full"></div>
+      <div id="btlab-wf" class="text-[11px]"></div>
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 text-[11px]">
+        <div id="btlab-break-symbol"></div><div id="btlab-break-year"></div><div id="btlab-blocked"></div>
+      </div>
+    </section>
+
+    <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+      <!-- 5. İşlem tekrar oynatma -->
+      <section id="btlab-replay" class="xl:col-span-2 bg-dark-900 border border-gray-800 rounded p-3 space-y-2">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-gray-200">İşlem tekrar oynatma</h3>
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-2">
+          <div class="md:col-span-2 max-h-72 overflow-y-auto border border-gray-800 rounded">
+            <table class="w-full text-[11px]"><tbody id="btlab-trades-body"><tr><td class="p-2 text-gray-500">Koşu seçin</td></tr></tbody></table>
+          </div>
+          <div class="md:col-span-3">
+            <div id="btlab-replay-info" class="text-[11px] text-gray-400 mb-1">—</div>
+            <div id="btlab-replay-chart" class="h-64 w-full"></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="space-y-4">
+        <!-- 6. Kilitli dönem -->
+        <section id="btlab-holdout" class="bg-dark-900 border border-amber-900 rounded p-3 space-y-2 text-xs">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-amber-300">Kilitli dönem (2026-08 → bugün)</h3>
+          <p class="text-[11px] text-gray-400">Deney başına <b>bir kez</b> açılır ve kayda geçer. Yalnızca araştırma döneminde "kabul önerisi" alan aday için son kontrol olarak kullanın.</p>
+          <input type="text" id="btlab-holdout-confirm" placeholder="Onay için deney kodunu yazın (ör. E01)" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
+          <button id="btlab-holdout-btn" onclick="btLabHoldout()" class="w-full bg-amber-700 hover:bg-amber-600 text-white font-bold py-1.5 rounded transition">Kilitli dönemi aç ve koş</button>
+          <div id="btlab-holdout-log" class="text-[11px] text-gray-400 font-num"></div>
+        </section>
+
+        <!-- 7. Canlı izleme -->
+        <section id="btlab-live" class="bg-dark-900 border border-gray-800 rounded p-3 space-y-2 text-xs">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-gray-200">Canlı izleme (son 21 gün ↔ backtest)</h3>
+          <div id="btlab-live-monitor" class="text-[11px]">—</div>
+          <div id="btlab-live-flags" class="text-[11px] text-gray-400"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================== -->
   <!-- SEKME 4: BİLGİ BANKASI / SMC AKADEMİSİ                          -->
   <!-- ============================================================== -->
   <div id="tab-knowledge" class="hidden space-y-4">
@@ -995,7 +1121,7 @@
     // Tab Switching
     function switchTab(tab) {
       activeTab = tab;
-      ['cockpit', 'operations', 'strategy', 'settings', 'knowledge'].forEach(t => {
+      ['cockpit', 'operations', 'strategy', 'settings', 'knowledge', 'btlab'].forEach(t => {
         const el = document.getElementById(`tab-${t}`);
         const nav = document.getElementById(`nav-${t}`);
         if (el) el.classList.add('hidden');
@@ -1019,6 +1145,8 @@
         loadSettingsForForm();
       } else if (tab === 'knowledge') {
         loadKnowledgeBase();
+      } else if (tab === 'btlab') {
+        if (window.loadBtLab) loadBtLab();
       }
     }
 
@@ -1493,6 +1621,8 @@
               renderPositionsData(msg.data.positions);
               renderOperationsPositionsData(msg.data.positions);
             }
+          } else if (msg.event === 'bt_job_progress') {
+            if (window.btLabOnProgress) btLabOnProgress(msg.data);
           } else if (msg.event === 'signals_tick') {
             const d = msg.data || {};
             if (d.signals_expired) logEvent(`${d.signals_expired} sinyal yaşam döngüsü kuralıyla düştü.`);
@@ -2997,5 +3127,6 @@
       }
     }, 4000);
   </script>
+  <script src="/static/bt.js"></script>
 </body>
 </html>
