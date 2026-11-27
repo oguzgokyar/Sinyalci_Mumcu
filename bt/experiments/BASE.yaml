@@ -1,0 +1,11 @@
+# Kontrol kolu: bugünkü canlı motor (değişiklik yok), canlı ayarlar, 5 dk karar sıklığı, oluşan mum dahil.
+name: BASE
+arm: A
+description: "Bugünkü canlı motor (a65840a + BT portları), canlı KV ayarları"
+symbols: [XAUUSD, EURUSD, GBPUSD, USDJPY, NAS100]
+start: "2023-01-01"
+end: "2026-08-01"      # kilitli dönem (2026-08 → 2026-11) hariç
+cadence_min: 5
+include_forming: true
+cost_mult: 1.0
+seed: 1

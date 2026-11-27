@@ -1,0 +1,130 @@
+"""Koşu hattı ve A/B karşılaştırma.
+
+K8 kabul kuralı (kullanıcı onaylı plan):
+- performans/doğruluk: OOS eşleştirilmiş Δ beklenti (R/işlem) %95 GA alt sınırı > 0 VE
+  walk-forward pencerelerinin ≥ %60'ında Δ > 0
+- risk: Δ GA alt sınırı > −0,03R VE en büyük düşüş (R) iyileşir
+"""
+import copy
+from datetime import datetime
+from typing import Any, Callable, Dict, List, Optional
+
+import numpy as np
+
+from src.backtest.eval import metrics, stats
+from src.backtest.eval.baselines import attach_baselines
+
+RISK_TOLERANCE_R = -0.03
+WF_MIN_POSITIVE = 0.60
+
+
+def apply_cost_mult(trades: List[Dict[str, Any]], mult: float) -> List[Dict[str, Any]]:
+    out = copy.deepcopy(trades)
+    for t in out:
+        if t.get("r_gross") is not None and t.get("r_net") is not None:
+            t["r_net"] = t["r_gross"] - (t["r_gross"] - t["r_net"]) * mult
+    return out
+
+
+def _vals(trades, key):
+    closed = [t for t in trades if t.get("status") == "CLOSED" and t.get(key) is not None]
+    return np.array([t[key] for t in closed], float), metrics.day_index(closed), closed
+
+
+def summarize_run(trades: List[Dict[str, Any]], cost_mult: float = 1.0) -> Dict[str, Any]:
+    tr = apply_cost_mult(trades, cost_mult) if cost_mult != 1.0 else trades
+    net, gross = metrics.summarize(tr, "r_net"), metrics.summarize(tr, "r_gross")
+    v, d, closed = _vals(tr, "r_net")
+    out: Dict[str, Any] = {"net": net, "gross": gross}
+    if v.size:
+        lo, hi = stats.bootstrap_mean_ci(v, d, n_boot=2000, seed=1)
+        out["net"]["ci_lo"], out["net"]["ci_hi"] = round(lo, 4), round(hi, 4)
+    paired = [(t["r_net"], t["r_random"]) for t in closed if t.get("r_random") is not None]
+    if paired:
+        rr = np.array(paired, float)
+        dd = metrics.day_index([t for t in closed if t.get("r_random") is not None])
+        res = stats.paired_day_delta(rr[:, 1], dd, rr[:, 0], dd, n_boot=2000, seed=2)
+        out["vs_random"] = {"delta": round(res["delta"], 4), "ci_lo": round(res["ci_lo"], 4),
+                            "ci_hi": round(res["ci_hi"], 4), "random_expectancy": round(float(rr[:, 1].mean()), 4)}
+    out["cost_sensitivity"] = {
+        str(m): metrics.summarize(apply_cost_mult(trades, m), "r_net")["expectancy_r"] for m in (1.0, 1.5, 2.0)}
+    return out
+
+
+def verdict(delta: Dict[str, float], wf_positive_frac: Optional[float], kind: str,
+            dd_a: Optional[float] = None, dd_b: Optional[float] = None) -> Dict[str, Any]:
+    reasons: List[str] = []
+    if kind == "risk":
+        ok_exp = delta["ci_lo"] > RISK_TOLERANCE_R
+        ok_dd = dd_a is not None and dd_b is not None and dd_b < dd_a
+        if not ok_exp:
+            reasons.append(f"beklenti anlamlı kötüleşiyor (GA alt {delta['ci_lo']:+.3f}R < {RISK_TOLERANCE_R}R)")
+        if not ok_dd:
+            reasons.append(f"en büyük düşüş iyileşmiyor ({dd_a} → {dd_b} R)")
+        if ok_exp and ok_dd:
+            return {"verdict": "kabul", "reasons": ["beklenti korunuyor, düşüş azalıyor"]}
+        return {"verdict": "red" if delta["ci_hi"] < 0 else "belirsiz", "reasons": reasons}
+    if delta["ci_hi"] < 0:
+        return {"verdict": "red", "reasons": [f"GA tamamen sıfırın altında ({delta['ci_lo']:+.3f} … {delta['ci_hi']:+.3f}R)"]}
+    if delta["ci_lo"] <= 0:
+        reasons.append(f"GA sıfırı kesiyor ({delta['ci_lo']:+.3f} … {delta['ci_hi']:+.3f}R)")
+    if wf_positive_frac is not None and wf_positive_frac < WF_MIN_POSITIVE:
+        reasons.append(f"walk-forward pencerelerinin yalnızca %{100 * wf_positive_frac:.0f}'ında Δ > 0 (eşik %60)")
+    if reasons:
+        return {"verdict": "belirsiz", "reasons": reasons}
+    return {"verdict": "kabul", "reasons": ["GA sıfırın üstünde ve dönemler arasında tutarlı"]}
+
+
+def compare_trades(a: List[Dict[str, Any]], b: List[Dict[str, Any]], start: datetime, end: datetime,
+                   kind: str = "performance", wf_months: int = 6) -> Dict[str, Any]:
+    va, da, ca = _vals(a, "r_net")
+    vb, db, cb = _vals(b, "r_net")
+    delta = stats.paired_day_delta(va, da, vb, db, n_boot=2000, seed=11)
+    wf = []
+    for w0, w1 in stats.windows(start, end, months=wf_months):
+        sel = lambda c: [t["r_net"] for t in c if w0.isoformat() <= t["entry_time"] < w1.isoformat()]
+        ra, rb = sel(ca), sel(cb)
+        d = (np.mean(rb) if rb else 0.0) - (np.mean(ra) if ra else 0.0)
+        wf.append({"from": w0.date().isoformat(), "to": w1.date().isoformat(), "n_a": len(ra), "n_b": len(rb),
+                   "delta": round(float(d), 4)})
+    filled = [w for w in wf if w["n_a"] or w["n_b"]]
+    frac = (sum(1 for w in filled if w["delta"] > 0) / len(filled)) if filled else None
+    dd_a, dd_b = metrics.max_drawdown(va), metrics.max_drawdown(vb)
+    v = verdict(delta, frac, kind, dd_a=round(dd_a, 3), dd_b=round(dd_b, 3))
+    return {"delta": {k: (round(x, 4) if isinstance(x, float) else x) for k, x in delta.items()},
+            "walkforward": wf, "wf_positive_frac": frac, "max_dd_a": round(dd_a, 3), "max_dd_b": round(dd_b, 3),
+            "verdict": v, "kind": kind}
+
+
+def run_spec(spec, market=None, registry=None, progress: Optional[Callable[[str], None]] = None,
+             kv_base: Optional[Dict[str, str]] = None, scorer=None) -> Dict[str, Any]:
+    """Tek koşu: kilit kontrolü → veri → canlı motorla geri oynatma → tabanlar → metrik → kayıt."""
+    from src.backtest.loader import load_market
+    from src.backtest.market_data.store import manifest_hash
+    from src.backtest.registry import Registry
+    from src.backtest.runner import BacktestRunner, RunConfig
+    from src.backtest.spec import git_commit, live_kv_snapshot
+
+    spec.check_holdout()
+    say = progress or (lambda m: None)
+    say("veri yükleniyor")
+    market = market or load_market(spec.symbols, spec.start_dt(), spec.end_dt())
+    kv = dict(kv_base if kv_base is not None else live_kv_snapshot())
+    kv.update(spec.kv)
+    say("geri oynatma")
+    res = BacktestRunner(market, RunConfig(symbols=spec.symbols, start=spec.start_dt(), end=spec.end_dt(),
+                                           cadence_min=spec.cadence_min, kv=kv, seed=spec.seed,
+                                           include_forming=spec.include_forming), scorer=scorer).run()
+    say("tabanlar")
+    sim = attach_baselines(market, res.trades)
+    summary = summarize_run(res.trades, cost_mult=spec.cost_mult)
+    blocked_counts: Dict[str, int] = {}
+    for b in res.blocked:
+        blocked_counts[b["reason"]] = blocked_counts.get(b["reason"], 0) + 1
+    summary.update({"cycles": res.cycles, "blocked_counts": blocked_counts, "sim_check": sim,
+                    "signals": len(res.signals), "news_filter": res.config.get("news")})
+    reg = registry or Registry()
+    rid = reg.save_run(spec, summary, res.trades, res.blocked, git_commit=git_commit(),
+                       data_hash=manifest_hash(), extra={"kv": kv})
+    say("bitti")
+    return {"run_id": rid, "summary": summary, "trades": res.trades, "blocked": res.blocked}

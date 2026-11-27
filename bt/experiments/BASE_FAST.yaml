@@ -1,0 +1,11 @@
+# Hızlı mod kontrol kolu: yalnızca H1 kapanışında karar (geniş taramalar ve kadans duyarlılığı V7 için).
+name: BASE_FAST
+arm: A
+description: "Bugünkü canlı motor, H1 kapanışında karar"
+symbols: [XAUUSD, EURUSD, GBPUSD, USDJPY, NAS100]
+start: "2023-01-01"
+end: "2026-08-01"
+cadence_min: 0
+include_forming: true
+cost_mult: 1.0
+seed: 1
