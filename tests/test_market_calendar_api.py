@@ -39,3 +39,14 @@ def test_lab_live_flag_toggles_engine_immediately(client):
     assert client.put("/api/v1/bt/live-flags/market_calendar_guard", json={"enabled": True, "confirm": "yanlış"}).status_code == 400
     ok = client.put("/api/v1/bt/live-flags/market_calendar_guard", json={"enabled": True, "confirm": "market_calendar_guard"})
     assert ok.status_code == 200 and routes.autopilot_engine.calendar_cfg.enabled is True
+
+
+def test_knowledge_has_market_calendar_section_reflecting_config(client):
+    client.put("/api/v1/operations/market-calendar", json={"enabled": True, "block_weekly_open": True})
+    data = client.get("/api/v1/knowledge").json()
+    sec = next(s for s in data["sections"] if s["id"] == "market_calendar")
+    text = str(sec)
+    terms = [i["term"] for i in sec["items"]]
+    assert {"Tatil Kalkanı", "Kapalı Seans", "Rollover (New York saati)", "Haftalık Açılış"} <= set(terms)
+    assert "AÇIK" in text and "16:50–17:15 NY" in text and "Şükran" in text
+    assert all(i.get("tunable") for i in sec["items"])

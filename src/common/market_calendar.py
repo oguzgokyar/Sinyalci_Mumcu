@@ -288,3 +288,41 @@ def upcoming(symbols: List[str], start: date, days: int = 14,
         for (kind, ccy, name), syms in hit.items():
             out.append({"date": d.isoformat(), "kind": kind, "market": ccy, "name": name, "symbols": syms})
     return out
+
+
+def build_knowledge_section(cfg) -> dict:
+    """Bilgi Bankası 'Piyasa Takvimi Kalkanı' bölümü — metinler güncel ayardan üretilir."""
+    on = lambda b: "AÇIK" if (cfg.enabled and b) else "KAPALI"
+    markets = ", ".join(cfg.markets)
+    return {
+        "id": "market_calendar",
+        "category": "Piyasa Takvimi Kalkanı",
+        "items": [
+            {"term": "Tatil Kalkanı",
+             "definition": "Sembolün ilgili piyasası (USD/XAU/NAS → ABD-CME, GBP → İngiltere, EUR → TARGET2, JPY → Japonya) "
+                           "tam tatildeyken likidite çok düşer; 4 yıllık backtestte tatil işlemleri −0,43R/işlem "
+                           "(normal gün −0,07R). Örn. 26.11.2026 Şükran Günü: 9 işlem, 9 SL.",
+             "rule": f"Durum {on(cfg.block_holidays)}. Takvimler: {markets}. UTC takvim günü esas alınır; yalnızca yeni işlem "
+                     f"engellenir (neden: HOLIDAY). ForexFactory 'Holiday' kayıtları {'de eklenir' if cfg.use_ff_holidays else 'kullanılmaz'}.",
+             "tunable": True},
+            {"term": "Kapalı Seans",
+             "definition": "Hafta sonu (Cuma 17:00 → Pazar 17:00 NY; CME'de Pazar 18:00), CME günlük arası 17:00–18:00 NY "
+                           "(XAU, NAS; endekste 16:15'ten itibaren), Kutsal Cuma, 25 Ara / 1 Oca ve ABD tatillerinde 13:00 NY "
+                           "sonrası CME duruşu. Kapalı piyasada fiyat bayattır; eski fiyattan işlem açılmamalı.",
+             "rule": f"Durum {on(cfg.block_closed_sessions)} (neden: MARKET_CLOSED).", "tunable": True},
+            {"term": "Rollover (New York saati)",
+             "definition": "Günlük takas 17:00 NY'de olur; spread genişler. Yaz saatinde 21:00 UTC, kışın 22:00 UTC'ye denk gelir. "
+                           "Eski kural 20:50–21:15 UTC'ye sabitti ve kışın gerçek rollover'ı kaçırıyordu.",
+             "rule": f"NY saatli pencere 16:50–17:15 NY: {on(cfg.rollover_ny_time)}. Kapalıysa eski sabit UTC kuralı geçerlidir.",
+             "tunable": True},
+            {"term": "Erken Kapanış ve Yıl Sonu",
+             "definition": "ABD erken kapanış günleri (3 Tem, Kara Cuma, 24 Ara) ve 24.12–02.01 penceresi. Backtestte bu günler "
+                           "pozitif ama belirsiz çıktı; engellemek için kanıt yok.",
+             "rule": f"Erken kapanış: {on(cfg.block_early_close)} (HOLIDAY_EARLY) · Yıl sonu: {on(cfg.block_year_end)} (YEAR_END).",
+             "tunable": True},
+            {"term": "Haftalık Açılış",
+             "definition": "Pazar 17:00–19:00 NY ilk saatler: spread geniş, hafta sonu boşlukları. Backtestte −0,45R (n=48) "
+                           "ama istatistiksel olarak zayıf (p≈0,07).",
+             "rule": f"Durum {on(cfg.block_weekly_open)} (neden: WEEKLY_OPEN).", "tunable": True},
+        ],
+    }

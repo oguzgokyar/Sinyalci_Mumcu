@@ -19,6 +19,7 @@ from src.execution.signal_lifecycle import (
     build_knowledge_section as build_signal_lifecycle_knowledge,
 )
 from src.common.settings_manager import SettingsManager
+from src.common.market_calendar import build_knowledge_section as build_market_calendar_knowledge
 from src.ml.news_service import NewsService
 from src.execution.backtest_engine import BacktestEngine, BacktestConfig, BacktestReport
 from src.execution.screener_engine import ScreenerEngine, ScreenerCandidate
@@ -708,7 +709,8 @@ def get_knowledge_base():
                     }
                 ]
             },
-            build_signal_lifecycle_knowledge(autopilot_engine.signal_cfg)
+            build_signal_lifecycle_knowledge(autopilot_engine.signal_cfg),
+            build_market_calendar_knowledge(autopilot_engine.calendar_cfg)
         ]
     }
 
