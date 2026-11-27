@@ -23,6 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.backtest.market_data import store  # noqa: E402
 from src.backtest.market_data import dukascopy as dk  # noqa: E402
+from src.backtest.market_data.histdata import SIDE as HD_SIDE  # noqa: E402
 from src.backtest.paths import market_dir  # noqa: E402
 from src.backtest.spec import HOLDOUT_START  # noqa: E402
 
@@ -32,7 +33,10 @@ def _ym(s: str) -> date:
     return date(int(y), int(m), 1)
 
 
-def build_jobs(symbols, start: date, today: date, recon_days: int, full_ask: bool):
+def build_jobs(symbols, start: date, today: date, recon_days: int, full_ask: bool, hd_done=None):
+    """hd_done(sym, y, m) → True ise o ayın BID verisi HistData'dan gelir; Dukascopy'den yalnızca
+    spread modeli için örnek günlerin BID'i (ASK ile aynı günler) istenir."""
+    hd_done = hd_done or (lambda s, y, m: False)
     hold = date.fromisoformat(HOLDOUT_START)
     jobs = []
     recon = [today - timedelta(days=i) for i in range(1, recon_days + 1)]
@@ -45,7 +49,8 @@ def build_jobs(symbols, start: date, today: date, recon_days: int, full_ask: boo
     for months in (research, locked):
         for y, m in months:
             for s in symbols:
-                jobs += [(s, "BID", d) for d in store.trading_days(y, m, today)]
+                bid_days = store.sample_days(y, m, today) if hd_done(s, y, m) else store.trading_days(y, m, today)
+                jobs += [(s, "BID", d) for d in bid_days]
             for s in symbols:
                 jobs += [(s, "ASK", d) for d in store.sample_days(y, m, today)]
     if full_ask:
@@ -68,6 +73,10 @@ def main() -> int:
     ap.add_argument("--base-pause", type=float, default=2.0)
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--full-ask", action="store_true")
+    ap.add_argument("--timeout", type=float, default=90.0,
+                    help="istek zaman aşımı (sn); sunucu yavaşken başarılı istekler 20-30 sn sürebiliyor")
+    ap.add_argument("--ignore-histdata", action="store_true",
+                    help="HistData ayları inmiş olsa da Dukascopy BID'in tamamını indir")
     args = ap.parse_args()
     try:
         os.nice(10)
@@ -76,7 +85,8 @@ def main() -> int:
 
     today = datetime.now(timezone.utc).date()
     symbols = args.symbols.split(",")
-    jobs = build_jobs(symbols, _ym(args.start), today, args.recon_days, args.full_ask)
+    hd_done = None if args.ignore_histdata else (lambda s, y, m: store.is_month_done(s, HD_SIDE, y, m))
+    jobs = build_jobs(symbols, _ym(args.start), today, args.recon_days, args.full_ask, hd_done=hd_done)
     pending = [j for j in jobs if not store.is_month_done(j[0], j[1], j[2].year, j[2].month)
                and not store.day_path(*j).exists()]
     q: "queue.Queue" = queue.Queue()
@@ -109,7 +119,8 @@ def main() -> int:
                 return
             while True:
                 try:
-                    n = store.download_day(sym, side, day, fetcher=lambda s, d, sd: dk.fetch_day(s, d, sd, attempts=1))
+                    n = store.download_day(sym, side, day, fetcher=lambda s, d, sd: dk.fetch_day(
+                        s, d, sd, attempts=1, timeout=args.timeout))
                     wait = pacer.on_success()
                     with lock:
                         st["ok"] += 1

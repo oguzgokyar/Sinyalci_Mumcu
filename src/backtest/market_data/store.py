@@ -65,6 +65,27 @@ def _write_atomic(df: pl.DataFrame, p: Path) -> None:
     tmp.replace(p)
 
 
+def write_month(symbol: str, side: str, year: int, month: int, df: pl.DataFrame,
+                merge: bool = False, mark_done: bool = True) -> int:
+    """Bir ayı tek seferde yazar (ör. HistData arşivinden).
+
+    merge=True: mevcut ay dosyasıyla birleştirir (aynı dakika → mevcut kalır).
+    mark_done=False: ayı tamamlanmış saymaz (ör. önceki arşivden taşan birkaç saat). Zaten .done olan
+    bir ay işaretli kalır, sayısı güncellenir.
+    """
+    p = month_path(symbol, side, year, month)
+    df = df.with_columns(pl.col("ts").cast(pl.Datetime("ms", "UTC")))
+    if merge and p.exists():
+        old = pl.read_parquet(p).with_columns(pl.col("ts").cast(pl.Datetime("ms", "UTC")))
+        df = pl.concat([old, df.select(old.columns)])
+    df = df.unique(subset="ts", keep="first").sort("ts")
+    _write_atomic(df, p)
+    done = p.with_suffix(".done")
+    if mark_done or done.exists():
+        done.write_text(str(df.height))
+    return df.height
+
+
 def download_day(symbol: str, side: str, day: date, fetcher: Callable = dk.fetch_day) -> Optional[int]:
     """Günü indirip hemen yazar. Zaten varsa None (istek atılmaz). Boş gün de (0 satır) yazılır."""
     p = day_path(symbol, side, day)
