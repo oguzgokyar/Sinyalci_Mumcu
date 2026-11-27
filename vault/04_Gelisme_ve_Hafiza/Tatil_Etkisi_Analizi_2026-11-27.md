@@ -3,7 +3,7 @@ title: Tatil Etkisi Analizi
 created: 2026-11-27
 type: analiz
 tags: [tatil, risk, backtest, haber]
-durum:: kodda (varsayılan kapalı), A/B ölçümü sürüyor
+durum:: kodda (varsayılan kapalı); E14 örneklem içi kabul, holdout belirsiz — canlı kararı kullanıcıda
 katman:: karar-filtresi
 ---
 
@@ -87,6 +87,8 @@ Yorum:
 - E14 tatil işlemlerini (156 adet) çıkarıyor, beklentiyi bozmuyor ve en büyük düşüşü ~%14 azaltıyor. Sıradaki adım: holdout'ta (2026-08 → 11) bir kez doğrulama.
 - E17 backtestte neredeyse etkisiz, çünkü P0 düzeltmesi kapalı piyasa girişlerini zaten engelliyor. Canlıdaki asıl risk (bayat WS → REST son fiyatı) backtestte simüle edilmiyor; kural bir doğruluk düzeltmesi olarak nötr ve güvenli.
 - E18 kanıtla desteklenmiyor: eski UTC penceresi kışın normal saatleri (15:50–16:15 NY) engelliyordu, yeni pencere gerçek rollover'ı engelliyor; net etki hafif olumsuz. Backtest maliyet modelinin rollover spread sıçramasını ne kadar yakaladığı doğrulanmadı.
+- **Holdout (kilitli dönem, 2026-08-01 → 11-27, bir kez açıldı, [[04_Gelisme_ve_Hafiza/BT_E14_Kilitli_2026-11-27|rapor]]):** Δ −0,007R [−0,034; +0,016], işlem 500 → 486, en büyük düşüş 111,0 → 113,1R → **belirsiz** (GA alt sınırı −0,03R toleransının hemen altında, düşüş iyileşmiyor). Kaldırılan 18 işlemin 10'u Labor Day (07.09), 4'ü Şükran (26.11, hepsi SL), 3'ü Japonya (21–22.09). Labor Day'de XAU/USDJPY kazandırdı. Örneklem küçük (83 gün, ~18 tatil işlemi). Veri eksiği: Kasım'da EURUSD tam, diğer 4 sembol yalnız 18–26.11. Holdout E14 için kullanıldı, yeniden açılamaz.
+- Sonuç: tatil kalkanı 4 yılda düşüşü azaltıyor, ama kilitli dönemde doğrulanmadı. Canlıda açmak veriyle kanıtlanmış bir iyileştirme değil, risk tercihi olur.
 - E17/E18 "correctness" türünde; `scripts/bt.py` bu türü performans kuralıyla değerlendiriyor (tasarım gereği).
 
 ## İlgili
