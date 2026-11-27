@@ -23,9 +23,12 @@ Bu projenin kodlanması, test edilmesi ve canlıya alınması sürecinde aşağ�
 
 ## 3. Piyasa Kalkanı Invariantları
 - **INVARIANT 6 (Haber Karartması):** Yüksek etkili (Red folder) ABD verilerinden önceki 30 dakika ve sonraki 15 dakika içinde yeni emir açılamaz.
-- **INVARIANT 7 (XAUUSD Seans ve Swap Kalkanı):**
-  - Hafta içi her gün 20:45 - 22:15 GMT arasında yeni işlem açılmaz.
-  - Çarşamba günleri 17:00 GMT'den sonra yeni XAUUSD Long pozisyon açılamaz (Triple Swap tuzağı).
+- **INVARIANT 7 (Zaman kuralları — tek kaynak `src/common/market_calendar.py`)** (27.11.2026, kaynak koddan doğrulandı):
+  - Rollover 20:50–21:15 UTC (`rollover_mode=utc_fixed`) her zaman engellenir.
+  - Piyasa takvimi kalkanı açıkken: tam tatil (`HOLIDAY`) ve kapalı seans (`MARKET_CLOSED`: hafta sonu, CME arası) yeni işlem açmaz.
+  - Yalnızca yeni işlem engellenir; açık pozisyon yönetimi ve radar sürer.
+  - Çarşamba XAU long yasağı **uygulanmıyor** (hiç bağlanmamıştı, 27.11'de kaldırıldı; swap modeli backlog'da).
+  - Yeni bir zaman kuralı eklenecekse bu modüle eklenir; paralel tanım (RiskManager, config.yaml, ShieldsConfig) açılmaz.
 
 ## İlgili Notlar
 - [[01_Mimari/Sistem_Mimarisi]] — Genel sistem şeması.

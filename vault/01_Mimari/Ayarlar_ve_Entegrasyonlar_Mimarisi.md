@@ -110,9 +110,7 @@ Sinyalci Mumcu botunun tüm operasyonel parametrelerinin, harici servis bağlant
 | `breakeven_offset_pips`| BE Koruma Tamponu | 0.0 — 3.0 pip | **1.0 pip** | Komisyon ve kaymayı karşılamak için giriş fiyatının önüne eklenen pip miktarı. |
 | `news_before_min` | Haber Öncesi Karartma | 15 — 90 dakika | **45 dk** | **INVARIANT 6:** Yüksek etkili haber öncesi yeni emir girişini dondurur. |
 | `news_after_min` | Haber Sonrası Karartma | 10 — 60 dakika | **15 dk** | **INVARIANT 6:** Volatilite ve spread sakinleşene kadar beklenen süre. |
-| `wed_gold_cutoff_utc` | Çarşamba Altın Long Kesme | 12:00 — 20:00 UTC | **17:00 UTC**| **INVARIANT 7:** 3 günlük negatif swap taşıma cezasını sıfırlamak için Long yasağı. |
-| `rollover_window` | Günlük Rollover Aralığı | Saat aralığı | **20:45 - 22:15 UTC** | Gece spread sıçramalarına karşı yeni işlem açmama kalkanı. |
-| `friday_close_hour_utc`| Cuma Hafta Sonu Kapatma | 18:00 — 22:00 UTC | **20:00 UTC**| Hafta sonu gap riskine karşı pozisyon kapatma / kilitleme saati. |
+| `market_calendar_guard` (KV) | Piyasa Takvimi Kalkanı | Strateji › 6 | tatil + kapalı seans açık, `rollover_mode=utc_fixed` (20:50–21:15 UTC) | **INVARIANT 7.** Zaman kurallarının tek ayarı (27.11). Eski `wed_gold_cutoff_utc`, `rollover_window`, `friday_close_hour_utc` alanları hiç bağlanmamıştı; kaldırıldı. |
 | `max_correlated_risk` | Maks. Korele Risk Tavanı| %1.5 — %5.0 | **%2.5** | Aynı yönde DXY korelasyonlu eşzamanlı maksimum portföy riski. |
 
 ### 3.1. Parite Bazlı Spread ve Kayma Tavanları (Instrument Matrix)
@@ -216,10 +214,7 @@ class RiskStrategyConfig(BaseModel):
 class ShieldsConfig(BaseModel):
     news_blackout_before_min: int = Field(default=45, ge=15, le=120, description="Haber öncesi karartma (dk)")
     news_blackout_after_min: int = Field(default=15, ge=5, le=60, description="Haber sonrası karartma (dk)")
-    rollover_start_utc: str = Field(default="20:45", description="Günlük rollover başlangıç (UTC)")
-    rollover_end_utc: str = Field(default="22:15", description="Günlük rollover bitiş (UTC)")
-    friday_close_hour_utc: int = Field(default=20, ge=16, le=23, description="Cuma kapanış saati (UTC)")
-    wednesday_gold_long_cutoff_hour_utc: int = Field(default=17, ge=12, le=21, description="Çarşamba Altın Long kesme saati")
+    # zaman kuralları burada değil → MarketCalendarGuardConfig (KV market_calendar_guard)
 
 
 class InstrumentSetting(BaseModel):
@@ -297,11 +292,7 @@ Tüm rotalar `/api/v1/settings` öneki altında toplanır:
     },
     "shields": {
       "news_blackout_before_min": 45,
-      "news_blackout_after_min": 15,
-      "rollover_start_utc": "20:45",
-      "rollover_end_utc": "22:15",
-      "friday_close_hour_utc": 20,
-      "wednesday_gold_long_cutoff_hour_utc": 17
+      "news_blackout_after_min": 15
     },
     "instruments": {
       "EURUSD": { "pip_size": 0.0001, "contract_size": 100000, "max_spread_pips": 1.5, "slippage_cap_pips": 1.5, "correlation_partner": "DXY" },
@@ -433,10 +424,7 @@ Sinyalci Mumcu'nun mevcut `#0b0f19` monospaced dark-mode tasarım diline uygun o
 - **Haber Karartması Süreleri:** 
   - `Haber Öncesi:` Number input (varsayılan 45 dk).
   - `Haber Sonrası:` Number input (varsayılan 15 dk).
-- **Zaman Kalkanları:**
-  - `XAUUSD Çarşamba Triple Swap Kesme Saati:` Time input (Varsayılan 17:00 UTC).
-  - `Günlük Rollover Karartması:` 20:45 - 22:15 UTC.
-  - `Cuma Hafta Sonu Kapatma Saati:` 20:00 UTC.
+- **Zaman Kalkanları:** bu sekmede yok. Tek yer Strateji › "6. Piyasa Takvimi Kalkanı" (KV `market_calendar_guard`). 27.11'de tekilleştirildi.
 
 #### Sekme 5: ⚙️ Strateji & Risk Motoru
 - **Risk Slider'ı (%0.5 - %2.0):**

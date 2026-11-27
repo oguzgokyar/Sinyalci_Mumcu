@@ -43,7 +43,7 @@ $$\text{Lot Miktarı} = \frac{\text{Risk Tutarı}}{\text{Stop Loss Mesafesi (Pip
 - Ayrıntı: [[04_Gelisme_ve_Hafiza/Acil_Duzeltmeler_2026-11-26]].
 
 ## 6. Piyasa Takvimi Kalkanı (27.11.2026)
-durum:: **canlıda aktif** (27.11 22:05 UTC, kullanıcı onayı): tatil + kapalı seans açık, NY rollover kapalı (eski UTC rollover tek kural), erken kapanış / yıl sonu / haftalık açılış kapalı
+durum:: **canlıda aktif** (27.11 22:05 UTC, kullanıcı onayı): tatil + kapalı seans açık, `rollover_mode=utc_fixed`; erken kapanış / yıl sonu / haftalık açılış kapalı
 - Modül: `src/common/market_calendar.py`, saf ve deterministik (ağ yok). Canlı motor ve backtest aynı kodu çalıştırır.
 - Giriş yolunda haber kontrolünden hemen sonra çalışır: `AutopilotEngine.calendar_block()` → `market_calendar.evaluate()`. Yalnızca **yeni işlem ve sinyal** engellenir; açık pozisyon yönetimi ve radar sürer.
 - Kurallar ve neden kodları:
@@ -52,15 +52,15 @@ durum:: **canlıda aktif** (27.11 22:05 UTC, kullanıcı onayı): tatil + kapal�
 |---|---|---|
 | `MARKET_CLOSED` | hafta sonu, CME günlük arası 17–18 NY (endekste 16:15–18), Kutsal Cuma, 25 Ara/1 Oca, ABD tatilinde 13:00 NY sonrası CME | açık |
 | `HOLIDAY` | ilgili piyasanın tam tatili: US/NYSE, UK, TARGET2, Japonya (tam liste) + ad-hoc + FF "Holiday" (canlı); UTC günü | açık |
-| `ROLLOVER` | 16:50–17:15 NY (yaz saati uyumlu); açıkken eski sabit 20:50–21:15 UTC kuralının yerine geçer | açık |
+| `ROLLOVER` | **her zaman** (kalkan kapalıyken de): `utc_fixed` 20:50–21:15 UTC (varsayılan) · `ny` 16:50–17:15 NY | `utc_fixed` |
 | `HOLIDAY_EARLY` | ABD erken kapanış günleri | kapalı |
 | `YEAR_END` | 24.12–02.01 | kapalı |
 | `WEEKLY_OPEN` | Pazar 17–19 NY | kapalı |
 
 - Ayar: `MarketCalendarGuardConfig`, KV `market_calendar_guard`. Uçlar: `GET/PUT /api/v1/operations/market-calendar` (birleştirerek kaydeder; yaklaşan tatiller ve sembollerin anlık durumunu da döner). Strateji sekmesinde "6. Piyasa Takvimi Kalkanı" akordiyonu; Backtest Lab'da `market_calendar_guard` canlı bayrağı (motora anında uygulanır); Bilgi Bankası bölümü.
 - Gerekçe ve ölçüm: [[04_Gelisme_ve_Hafiza/Tatil_Etkisi_Analizi_2026-11-27]] · katalog E14 / E14b–d / E17 / E18.
-- Bilinen eksik: FF haber karartması hâlâ yalnızca `HIGH` etkiyi engelliyor. Bilgi Bankası'ndaki eski "Rollover 20:45–22:15 UTC / Çarşamba XAU long bloke" metni kodla uyuşmuyor (Çarşamba kuralı uygulanmıyor).
-- **Örtüşen eski kurallar (27.11, kaynak koddan doğrulandı):** rollover için 4 tanım var. Çalışan tek tanım `live_feed.is_in_rollover_window` (20:50–21:15 UTC). `RiskManager.is_rollover_window` (20:45–22:15) ve `ShieldsConfig.rollover_*_utc` ölü. `RiskManager.is_friday_weekend_close`, `is_wednesday_gold_blocked` ve bunların `ShieldsConfig` alanları hiçbir yerden çağrılmıyor; Ayarlar sayfasında da yoklar, yalnızca şema ve `app_settings.json` içindeler. Ayarlar sayfasındaki haber dakikaları (`set-news-before/after`) `NewsGuard`'a uygulanmıyor. `config.yaml`/`load_config` yolunu çağıran yok. Tekilleştirme planı: `.hermes/plans/2026-11-27_223000-zaman-kurallari-tekillestirme.md`.
+- **Tek kaynak (27.11 tekilleştirme, plan `2026-11-27_223000-zaman-kurallari-tekillestirme.md`):** rollover'ın 4 tanımı tek `market_calendar.in_rollover` fonksiyonuna indi. Ölü `RiskManager` rollover/Çarşamba/Cuma metotları, `ShieldsConfig` ve `config.yaml` `guards` alanları silindi. `/api/v1/strategy` `guards` alanı canlı kaynaklardan üretiliyor. Kokpit kartı otopilotun `calendar_block` kararını gösteriyor. Eski ve yeni kod aynı veride (2025-10 → 2026-04) birebir aynı işlemleri açtı (A 994 / B 968, özetler eşit).
+- Bilinen eksik: FF haber karartması yalnızca `HIGH` etkide çalışıyor. `notify_swap_guard` bildirim ayarı tanımlı ama kullanılmıyor.
 
 ## İlgili Notlar
 - [[01_Mimari/Durum_Makinesi_FSM]] — Pozisyon takip adımları.

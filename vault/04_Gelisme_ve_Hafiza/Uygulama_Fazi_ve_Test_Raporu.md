@@ -8,7 +8,7 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
 # Uygulama Fazı ve Test Doğrulama Raporu
 
 - durum:: tamamlandi
-- toplam_test:: 403_passed
+- toplam_test:: 418_passed
 - son_guncelleme:: 2026-11-27_histdata_veri_kaynagi (+27 test; 340 passed, tam paket izole)
 - kod_kapsami:: tum_moduller_tdd_ile_dogrulandi
 
@@ -44,8 +44,9 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
    - TradingView Lightweight Charts grafikli, 6 sekmeli (Kokpit, İşlemler, Strateji, Ayarlar, Bilgi Bankası, Backtest Lab) Web Arayüzü (`ui/index.html`, `ui/bt.js`).
 
 ## 2. Test Sonuçları
-toplam_test:: 403_passed
+toplam_test:: 418_passed
 
+> 27.11 Zaman kuralları tekilleştirme: +15 test — tek rollover tanımı (`test_market_calendar.py` eski canlı pencereyle sınır eşitliği, göç), `test_market_calendar_guard.py` (ROLLOVER raporu), `test_risk_manager.py`/`test_config.py` (ölü alanlar yok), `test_api.py` (/strategy canlı guards), `test_news_service.py` (haber dakikaları uygulanıyor), `test_live_feed.py` (kokpit = otopilot takvim kararı), Bilgi Bankası ve kokpit HTML → 418. Bkz. [[04_Gelisme_ve_Hafiza/Zaman_Kurallari_Tekillestirme_2026-11-27]].
 > 27.11 Piyasa Takvimi Kalkanı: +55 test — `test_market_calendar.py` (NYSE/UK/TARGET2/Japonya resmi listeleri, seans kapanışları, NY rollover, evaluate), `test_news_holidays.py`, `test_market_calendar_guard.py` (otopilot kapısı, varsayılan kapalı), `test_market_calendar_api.py` (API, Lab canlı bayrağı, Bilgi Bankası), backtest P0 (kapalı piyasada fiyat yok) ve E14 replay → 403. Bkz. [[04_Gelisme_ve_Hafiza/Tatil_Etkisi_Analizi_2026-11-27]].
 > 27.11 Backtest Lab (BT0–BT7): `tests/backtest/` (dukascopy, store, recorders, bt0 hooks, resample/kalite/parite, market, runner, eval, pipeline, compare, e2e, validation V3/V7/V8, reconcile V4, journal_check V5), `tests/core/` (karakterizasyon golden, portlar, score_bars), `tests/test_bt_api.py` (10), `tests/test_ui_bt.py` (6) → 348. Bkz. [[01_Mimari/Backtest_Lab_Mimarisi]].
 > 27.11 backtest altyapısı (BT0–BT7, başka oturum) 313'e çıkardı. HistData veri kaynağı: +27 test — `tests/backtest/test_histdata.py` (form/anahtar, NY duvar saati→UTC ve DST günleri, ZIP), `test_histdata_store.py` (ay bazında kaynak seçimi, ASK'nin yalnız Dukascopy BID ile eşlenmesi, birleştirme), `test_histdata_fetch.py` (indirme planı, aya taşan saatler, parite kayması, Dukascopy iş listesi). Bkz. [[04_Gelisme_ve_Hafiza/HistData_Veri_Kaynagi_2026-11-27]].

@@ -16,6 +16,6 @@ Bu şema, **Sinyalci Mumcu** (12-72 Saatlik Forex & Emtia OB/FVG Algoritmik Trad
 - `#tetikleyici` : TTrades CISD (Change in State of Delivery) ve Candle 2 Closure giriş kuralları
 - `#risk` : Dinamik lot hesabı, 1:2.0R kâr alma (TP1), breakeven ve runner trailing
 - `#ai_ml` : Gaussian HMM piyasa rejimi, CatBoost setup skorlama ($P \ge 0.68$)
-- `#kalkan` : Makroekonomik haber karartması, XAUUSD 21:00 mola koruması, Çarşamba triple swap kalkanı
+- `#kalkan` : Makroekonomik haber karartması, rollover, piyasa takvimi (tatil / kapalı seans)
 - `#otoriteler` : ICT, Photon Trading, Phantom Trading, MentFX, TTrades metodoloji analizleri
 - `#tuzaklar` : Lookahead-bias, overfitting, lagging OB ve r/algotrading kantitatif gerçekleri

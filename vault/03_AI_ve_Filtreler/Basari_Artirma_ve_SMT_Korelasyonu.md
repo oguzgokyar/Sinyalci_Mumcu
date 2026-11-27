@@ -47,7 +47,7 @@ Yalnızca kurumsal likiditenin aktığı zaman dilimlerinde işlem aranır:
    - 12-72 saatlik swing işlemlerde Cuma gecesi açık kalan pozisyonlar Pazar gecesi boşlukla (Gap) açılabilir.
    - **Kural:** Cuma 20:00 UTC itibarıyla kârda olan pozisyonlar kapatılır veya risk %0.25'e düşürülür.
 4. **Negatif Swap Maliyeti:**
-   - XAUUSD Long pozisyonlarında Çarşamba 3 günlük swap kesintisi kârı eritmemelidir. Çarşamba 17:00 sonrası yeni XAUUSD Long açılmaz.
+   - XAUUSD Long pozisyonlarında Çarşamba 3 günlük swap kesintisi kârı eritebilir. (Öneri; kodda uygulanmıyor. Swap modeli backlog'da, bkz. [[03_AI_ve_Filtreler/Haber_Kalkani_ve_Swap_Yonetimi]] §3.)
 
 ---
 

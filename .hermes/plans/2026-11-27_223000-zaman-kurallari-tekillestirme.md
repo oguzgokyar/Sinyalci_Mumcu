@@ -1,7 +1,7 @@
 # Zaman ve Takvim Kurallarının Tekilleştirilmesi — Geliştirme Planı (rev2)
 
 > **rev2 (27.11 22:30):** Kullanıcı "diğer geliştirmelere devam et" dedi; D1–D6 önerilen varsayılanlarla uygulanıyor (hiçbiri işlem açma davranışını değiştirmiyor). C1 öncülü **yanlıştı**: `config/config.yaml` canlıda okunuyor (`routes.py:30` `load_app_config()` → DB yolları `storage.*` ve `/api/v1/strategy` `guards`). Önceki arama yanlış adla (`load_config(`) yapılmıştı. T5 revize edildi: dosya silinmez, yalnızca `GuardsConfig` içindeki ölü zaman alanları temizlenir ve `/strategy` `guards` canlı değerlerden üretilir. Haber dakikaları da iki yerde duruyor (`GuardsConfig` + `ShieldsConfig`); kaynak Ayarlar sayfasının yazdığı `ShieldsConfig` olur.
-> Durum: **uygulanıyor**.
+> Durum: **tamamlandı** (27.11 22:45): T1–T7 commit'lendi (`bb03089` → `d6e8fef` + vault), 418 test, eski/yeni kod parite koşusu eşit, canlıya alındı. Not: Kasım için HistData yok; Dukascopy yalnızca `--start 2026-11` (Kasım + son 9 gün) ile çalışıyor.
 > Esas: çalışan kaynak kod (27.11.2026 22:10 UTC, canlı uvicorn pid 2589069, HEAD `cf657e2`). Commit mesajları ve vault notları yalnızca ipucu olarak kullanıldı; her öncül aşağıda **[kod]** etiketiyle doğrulandı.
 > Önceki plan: `2026-11-27_200000-tatil-kalkani.md` (rev2). Bu plan onun T1–T5 çıktısını korur ve mükerrer kuralları temizler.
 

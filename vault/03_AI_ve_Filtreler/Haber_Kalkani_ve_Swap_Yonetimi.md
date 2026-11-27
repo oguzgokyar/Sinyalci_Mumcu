@@ -24,18 +24,19 @@ tags: [kalkan, haber_filtresi, swap, rollover, cvd, orderflow]
 - Takvim 26 saatten uzun senkronlanamazsa `NEWS_FEED_STALE` → yeni işlem açılmaz. Durum: `GET /api/v1/news/status` + Strateji pipeline rozeti (`#news-source-badge`).
 - Ayrıntı: [[04_Gelisme_ve_Hafiza/Acil_Duzeltmeler_2026-11-26]].
 
-> [!warning] Kod durumu (27.11.2026, kaynak koddan doğrulandı)
-> Bu nottaki Çarşamba XAU long yasağı **uygulanmıyor** (`RiskManager.is_wednesday_gold_blocked` çağrılmıyor). Canlıdaki rollover engeli 20:50–21:15 UTC (`live_feed.is_in_rollover_window`). Tatil ve kapalı seans kuralları: [[02_Cekirdek_Moduller/Risk_ve_Yurutme_Motoru]] §6. Düzeltme planı: `.hermes/plans/2026-11-27_223000-zaman-kurallari-tekillestirme.md`.
+- Karartma dakikaları Ayarlar › Kalkanlar'dan (`shields.news_blackout_*`) açılışta ve her kayıtta tek bekçiye uygulanır (`NewsService.apply_blackout_minutes`). 27.11 öncesinde ekranda düzenlenebiliyordu ama uygulanmıyordu.
 
-## 2. XAUUSD ve Gece Rollover Kalkanı
-- **Gece Rollover (21:00 - 23:00 GMT):** Broker spreadleri normalin 5 ila 20 katına fırlar ($0.20'den $4.00'a çıkar).
-- **21:00 - 22:00 GMT Molası:** XAUUSD piyasası 1 saatlik takas molasına girer; 20:55'te spread patlar.
-- **Kalkan Kuralı:** 20:45 - 22:15 GMT saatleri arasında sistem yeni emir kabul etmez, açık SL seviyeleri geçici tampon payıyla korunur.
+## 2. Rollover kalkanı — kodda olan (27.11.2026, kaynak koddan doğrulandı)
+- **Tek tanım:** `src/common/market_calendar.py` `in_rollover(dt, mode)`. `live_feed.is_in_rollover_window`, otopilot giriş kapısı, kokpit rozeti ve backtest bunu kullanır.
+- **Pencere:** `utc_fixed` (varsayılan) 20:50–21:15 UTC. `ny` modu 16:50–17:15 NY (yaz saati uyumlu), ama E18'de desteklenmedi.
+- Kalkan kapalıyken de **her zaman açık**; engel `blocked[]` içinde `ROLLOVER` olarak raporlanır. Ayar: KV `market_calendar_guard.rollover_mode`.
+- Kokpit "Piyasa Kalkanları" kartı: Swap rozeti + Takvim rozeti (`calendar_block`) + gerçek "Sonraki Rollover" (`next_rollover_utc`).
+- Tatil, kapalı seans ve diğer zaman kuralları: [[02_Cekirdek_Moduller/Risk_ve_Yurutme_Motoru]] §6.
 
-## 3. Çarşamba Triple Swap (Üç Günlük Faiz) Tuzağı
-- Çarşamba günleri 21:00/22:00 GMT'de T+2 takası sebebiyle pozisyonlardan **3 günlük swap** kesilir.
-- Altın (XAUUSD) Long pozisyonlarında bu kesinti brüt kârın %30-%50'sini yok edebilir.
-- **Kural:** Çarşamba günleri saat 17:00 GMT'den sonra yeni XAUUSD Long pozisyonu AÇILMAZ. Açık işlemler hedefe yakınsa erken realize edilir.
+## 3. Çarşamba Triple Swap — uygulanmıyor (kaldırıldı 27.11)
+- Fikir: Çarşamba 21:00/22:00 GMT'de 3 günlük swap kesilir; XAU long'larda maliyet yüksek.
+- Kodda hiç bağlanmamıştı (`RiskManager.is_wednesday_gold_blocked` çağrılmıyordu). 27.11 tekilleştirmede ölü kod ve ayar silindi.
+- Swap maliyeti paper PnL'de ve backtestte modellenmediği için faydası ölçülemiyor. Backlog: önce swap modeli, sonra ölçüm, sonra karar.
 
 ## 4. Volume Delta & CVD (Cumulative Volume Delta) ile Absorption Tespiti
 SMC'deki "kurumsal alım" soyut varsayımını teyit eden en güçlü araçtır:
