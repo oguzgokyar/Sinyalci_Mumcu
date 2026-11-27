@@ -25,6 +25,11 @@ class NewsService:
         if self.worker.cached_events:
             self.guard.load_from_calendar_events(self.worker.cached_events)
 
+    def apply_blackout_minutes(self, before_min: int, after_min: int) -> None:
+        """Ayarlar → Kalkanlar: haber öncesi/sonrası karartma dakikaları tek bekçiye anında uygulanır."""
+        self.guard.blackout_before = timedelta(minutes=int(before_min))
+        self.guard.blackout_after = timedelta(minutes=int(after_min))
+
     def _on_events(self, events):
         """Senkron sonrası: bekçiyi yükle, ardından haftalık arşive yaz (BT0; hata bekçiyi etkilemez)."""
         self.guard.load_from_calendar_events(events)

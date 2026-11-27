@@ -36,6 +36,8 @@ db = DatabaseManager(
 
 # Tek haber kaynağı (A5): kokpit ve otopilot aynı takvim + bekçiyi kullanır
 news_service = NewsService()
+_shields = SettingsManager.load_settings().shields   # Ayarlar → haber karartma dakikaları (tek bekçi)
+news_service.apply_blackout_minutes(_shields.news_blackout_before_min, _shields.news_blackout_after_min)
 live_engine = LiveMarketEngine(primary_symbol="EURUSD", benchmark_symbol="DXY", news_service=news_service)
 screener_engine = ScreenerEngine()
 autopilot_engine = AutopilotEngine(db=db, screener=screener_engine, news_service=news_service)
@@ -467,6 +469,7 @@ def get_settings():
 def update_settings(payload: AppSettings):
     """Saves settings and applies zero-downtime hot-reload."""
     saved = SettingsManager.save_settings(payload)
+    news_service.apply_blackout_minutes(saved.shields.news_blackout_before_min, saved.shields.news_blackout_after_min)
     return {
         "status": "ok",
         "message": "Ayarlar başarıyla kaydedildi ve canlı sisteme uygulandı.",

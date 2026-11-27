@@ -130,3 +130,29 @@ def test_strategy_page_has_news_badge():
     html = (Path(__file__).resolve().parent.parent / "ui" / "index.html").read_text(encoding="utf-8")
     assert 'id="news-source-badge"' in html
     assert "/api/v1/news/status" in html
+
+
+def test_blackout_minutes_applied_from_settings(tmp_path):
+    """Ayarlar sayfasındaki haber dakikaları tek bekçiye gerçekten uygulanır (önceden etkisizdi)."""
+    svc = _service(tmp_path, events=[_event(minutes_from_now=50)])
+    svc.worker.last_sync_time = datetime.now(UTC)
+    assert svc.blocks_new_trade("EURUSD") is None              # varsayılan 45 dk: 50 dk sonraki haber dışarıda
+    svc.apply_blackout_minutes(60, 15)
+    assert svc.blocks_new_trade("EURUSD") == "NEWS_BLACKOUT"
+    st = svc.status(["EURUSD"])
+    assert (st["blackout_before_min"], st["blackout_after_min"]) == (60, 15)
+
+
+def test_put_settings_updates_live_news_guard():
+    from src.api.main import create_app
+    from src.api import routes
+    client = TestClient(create_app())
+    s = client.get("/api/v1/settings").json()
+    s["shields"]["news_blackout_before_min"] = 60
+    try:
+        assert client.put("/api/v1/settings", json=s).status_code == 200
+        assert routes.news_service.guard.blackout_before == timedelta(minutes=60)
+    finally:
+        s["shields"]["news_blackout_before_min"] = 45
+        client.put("/api/v1/settings", json=s)
+    assert routes.news_service.guard.blackout_before == timedelta(minutes=45)
