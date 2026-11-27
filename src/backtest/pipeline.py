@@ -96,6 +96,26 @@ def compare_trades(a: List[Dict[str, Any]], b: List[Dict[str, Any]], start: date
             "verdict": v, "kind": kind}
 
 
+def trades_hash(trades: List[Dict[str, Any]]) -> str:
+    """V8: koşu kimliğinden (id, uid) bağımsız sonuç parmak izi."""
+    import hashlib
+    import json
+    keys = ("symbol", "direction", "entry_time", "entry_price", "stop_loss", "take_profit", "exit_time",
+            "exit_price", "exit_reason", "pnl", "lot_size")
+    rows = [[t.get(k) for k in keys] for t in sorted(trades, key=lambda t: (t["entry_time"], t["symbol"]))]
+    return hashlib.sha256(json.dumps(rows, default=str).encode()).hexdigest()[:16]
+
+
+def cadence_report(trades_by_cadence: Dict[Any, List[Dict[str, Any]]]) -> Dict[str, Any]:
+    """V7: aynı spec farklı karar sıklıklarında; büyük fark = oluşan muma bağımlılık (bulgu)."""
+    out = {}
+    for cad, tr in trades_by_cadence.items():
+        m = metrics.summarize(tr, "r_net")
+        out[str(cad)] = {"n": m["n"], "expectancy_r": m["expectancy_r"], "total_r": m["total_r"],
+                         "win_rate": m["win_rate"], "hash": trades_hash(tr)}
+    return out
+
+
 def month_chunks(start: datetime, end: datetime):
     """[start, end) aralığını takvim ayı sınırlarında böler (bellek: bir seferde ~1 ay M1)."""
     out, cur = [], start
@@ -165,7 +185,7 @@ def run_spec(spec, market=None, registry=None, progress: Optional[Callable[[str]
     blocked_counts: Dict[str, int] = {}
     for b in res.blocked:
         blocked_counts[b["reason"]] = blocked_counts.get(b["reason"], 0) + 1
-    summary.update({"cycles": res.cycles, "blocked_counts": blocked_counts, "sim_check": sim,
+    summary.update({"accounting": res.accounting, "trades_hash": trades_hash(res.trades), "cycles": res.cycles, "blocked_counts": blocked_counts, "sim_check": sim,
                     "signals": len(res.signals), "news_filter": res.config.get("news")})
     reg = registry or Registry()
     rid = reg.save_run(spec, summary, res.trades, res.blocked, git_commit=git_commit(),

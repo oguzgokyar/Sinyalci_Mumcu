@@ -51,6 +51,7 @@ class RunResult:
     signals: List[Dict[str, Any]]
     cycles: int
     config: Dict[str, Any]
+    accounting: Dict[str, Any] = field(default_factory=dict)
 
 
 class _NullJournal:
@@ -243,12 +244,24 @@ class BacktestRunner:
             self._capture_spreads()
         trades = self._collect_trades()
         signals = self.db.get_signals(limit=10_000_000)
-        return RunResult(trades=trades, blocked=blocked, signals=signals, cycles=cycles,
+        accounting = self._accounting(trades)
+        return RunResult(trades=trades, blocked=blocked, signals=signals, cycles=cycles, accounting=accounting,
                          config={"symbols": self.cfg.symbols, "start": self.cfg.start.isoformat(),
                                  "end": self.cfg.end.isoformat(), "cadence_min": self.cfg.cadence_min,
                                  "kv": self.cfg.kv, "include_forming": self.cfg.include_forming,
                                  "seed": self.cfg.seed, "chunks": len(chunks),
                                  "news": "none" if self.cfg.news is None else type(self.cfg.news).__name__})
+
+    def _accounting(self, trades: List[Dict[str, Any]]) -> Dict[str, Any]:
+        """V3: Σ işlem PnL = bakiye değişimi = günlük defter toplamı (canlı defter kodu, sim saatle)."""
+        self.engine.update_daily_ledger(self.clock.now())
+        closed_pnl = round(sum(t["pnl"] or 0.0 for t in trades if t["status"] == "CLOSED"), 2)
+        s = self.engine.get_operations_summary()
+        bal = round(s.current_balance - s.initial_balance, 2)
+        ledger = round(sum(r["realized_net"] or 0.0 for r in self.db.get_daily_rows()), 2)
+        ok = abs(closed_pnl - bal) < 0.05 and abs(closed_pnl - ledger) < 0.05
+        return {"sum_trade_pnl": closed_pnl, "balance_change": bal, "ledger_sum": ledger, "ok": ok,
+                "ledger_days": len(self.db.get_daily_rows())}
 
     def _read_trades(self) -> List[Dict[str, Any]]:
         import sqlite3
