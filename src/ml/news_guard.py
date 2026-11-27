@@ -1,9 +1,9 @@
 from enum import Enum
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 import json
 import logging
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Tuple
 from pydantic import BaseModel
 
 logger = logging.getLogger(__name__)
@@ -55,6 +55,8 @@ class NewsGuard:
         self.blackout_before = timedelta(minutes=blackout_before_min)
         self.blackout_after = timedelta(minutes=blackout_after_min)
         self.events: List[EconomicEvent] = []
+        # FF "Holiday" olayları: {(para birimi, yerel tarih): ad} — piyasa takvimi kapısına eklenir
+        self.holidays: Dict[Tuple[str, date], str] = {}
 
     def add_event(self, event: EconomicEvent):
         self.events.append(event)
@@ -65,6 +67,11 @@ class NewsGuard:
         for item in raw_events:
             try:
                 raw_impact = str(item.get("impact", "")).upper()
+                if raw_impact == "HOLIDAY":
+                    # tarih FF'nin yerel gününden alınır (UTC'ye çevirmek günü kaydırabilir)
+                    day = date.fromisoformat(str(item.get("date", ""))[:10])
+                    self.holidays[(str(item.get("country", "")).upper(), day)] = f"FF: {item.get('title', 'Holiday')}"
+                    continue
                 if raw_impact == "HIGH":
                     impact = ImpactLevel.HIGH
                 elif raw_impact == "MEDIUM":

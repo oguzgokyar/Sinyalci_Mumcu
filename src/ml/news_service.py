@@ -48,6 +48,10 @@ class NewsService:
         last = self.worker.last_sync_time
         return last is None or (now - last) > STALE_AFTER
 
+    def holidays(self):
+        """FF 'Holiday' olayları {(para birimi, tarih): ad} — piyasa takvimi kapısına ek kaynak."""
+        return dict(getattr(self.guard, "holidays", {}) or {})
+
     def blocks_new_trade(self, symbol: str, now: Optional[datetime] = None) -> Optional[str]:
         """Yeni işlem açılmasını engelleyen haber nedeni (yoksa None)."""
         if self.is_stale(now):
