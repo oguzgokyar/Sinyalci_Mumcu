@@ -58,6 +58,16 @@ def test_reconcile_matching_rules():
     assert r["passed"] is False
 
 
+def test_reconcile_exit_ignores_trades_closing_after_window():
+    from src.backtest.reconcile import reconcile
+    until = T0 + timedelta(hours=10)
+    live = [{"symbol": "EURUSD", "direction": "BUY", "entry_time": T0.isoformat(), "id": 1, "exit_reason": "SL_HIT",
+             "exit_time": (until + timedelta(hours=5)).isoformat()}]
+    bt = [{"symbol": "EURUSD", "direction": "BUY", "entry_time": T0.isoformat(), "exit_reason": None, "exit_time": None}]
+    r = reconcile(live, bt, tol_min=20, until=until)
+    assert r["exit_match_rate"] == 1.0 and r["pairs"][0]["exit_same"] is True
+
+
 def test_seed_from_live_reconstructs_state_at_since(tmp_path):
     from src.backtest.reconcile import live_state_at
     from src.storage.db_manager import DatabaseManager

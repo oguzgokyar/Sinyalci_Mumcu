@@ -62,7 +62,7 @@ def main():
     res = BacktestRunner(market, RunConfig(symbols=WATCHLIST, start=since, end=until, cadence_min=a.cadence, kv=kv,
                                            news=news, initial_state=state["apply"])).run()
     bt = [t for t in res.trades if not (t.get("signal_uid") or "").startswith("SEED-")]
-    rec = reconcile(live, bt, tol_min=a.tol)
+    rec = reconcile(live, bt, tol_min=a.tol, until=until)
     out = {"window": [since.isoformat(), until.isoformat()], "cadence": a.cadence, "live": len(live), "bt": len(bt),
            "entry_match_rate": rec["entry_match_rate"], "exit_match_rate": rec["exit_match_rate"],
            "passed": rec["passed"], "blocked": {}}

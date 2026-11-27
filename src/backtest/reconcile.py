@@ -10,7 +10,16 @@ def _t(x: Dict[str, Any]) -> datetime:
     return datetime.fromisoformat(x["entry_time"])
 
 
-def reconcile(live: List[Dict[str, Any]], bt: List[Dict[str, Any]], tol_min: float = 20.0) -> Dict[str, Any]:
+def _exit_in_window(x: Dict[str, Any], until) -> str:
+    """Pencere sonuna kadar kapanmadıysa 'OPEN' (pencere dışı çıkış karşılaştırılamaz)."""
+    xt = x.get("exit_time")
+    if not xt or (until is not None and datetime.fromisoformat(xt) > until):
+        return "OPEN"
+    return x.get("exit_reason") or "OPEN"
+
+
+def reconcile(live: List[Dict[str, Any]], bt: List[Dict[str, Any]], tol_min: float = 20.0,
+              until=None) -> Dict[str, Any]:
     """Her canlı işlem için aynı sembol + yönde, giriş zamanı ±tol_min içindeki en yakın eşlenmemiş BT işlemi."""
     used, pairs, live_only = set(), [], []
     for lt in sorted(live, key=_t):
@@ -26,7 +35,7 @@ def reconcile(live: List[Dict[str, Any]], bt: List[Dict[str, Any]], tol_min: flo
         else:
             used.add(best)
             pairs.append({"live": lt, "bt": bt[best], "delta_min": round(float(best_d or 0.0), 1),
-                          "exit_same": (lt.get("exit_reason") or "") == (bt[best].get("exit_reason") or "")})
+                          "exit_same": _exit_in_window(lt, until) == _exit_in_window(bt[best], until)})
     bt_only = [b for i, b in enumerate(bt) if i not in used]
     entry_rate = len(pairs) / len(live) if live else None
     exit_rate = (sum(p["exit_same"] for p in pairs) / len(pairs)) if pairs else None
