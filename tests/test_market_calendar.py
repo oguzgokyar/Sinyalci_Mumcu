@@ -107,6 +107,14 @@ def test_extra_ff_holidays_are_added():
     ("EURUSD", "2026-11-27T22:01", True),      # Cuma 17:00 NY sonrası kapalı
     ("XAUUSD", "2026-04-03T12:00", True),      # Kutsal Cuma CME kapalı
     ("EURUSD", "2026-12-25T12:00", True),      # Noel: FX fiilen kapalı
+    ("EURUSD", "2026-12-24T22:30", True),      # 24.12 17:30 NY: 25.12 seansı başladı → kapalı
+    ("EURUSD", "2026-12-24T21:30", False),     # 24.12 16:30 NY: açık (erken kapanış ayrı kural)
+    ("EURUSD", "2026-12-31T22:30", True),      # 31.12 17:30 NY: Yılbaşı seansı → kapalı
+    ("XAUUSD", "2025-12-25T23:30", False),     # 25.12.2025 Perş 18:30 NY: CME 26.12 seansı açık
+    ("NAS100", "2025-07-03T18:00", True),      # ABD erken kapanış (3 Tem) 14:00 NY: CME durdu (veride 12:58 NY'de bitiyor)
+    ("NAS100", "2025-07-03T16:30", False),     # 12:30 NY açık
+    ("EURUSD", "2025-07-03T18:00", False),     # FX erken kapanışta durmaz
+    ("XAUUSD", "2026-11-27T19:00", True),      # Kara Cuma 14:00 NY: CME durdu
     ("NAS100", "2026-11-26T19:00", True),      # Şükran: CME 13:00 NY'de durur
     ("NAS100", "2026-11-26T17:00", False),     # 12:00 NY açık
 ])

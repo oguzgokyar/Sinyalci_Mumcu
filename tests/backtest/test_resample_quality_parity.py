@@ -90,3 +90,19 @@ def test_parity_report_shape_and_units():
     assert r["ok"] is True
     bad = parity.report("EURUSD", duk.with_columns(pl.col("close") + 0.0010), duk)
     assert bad["ok"] is False
+
+
+def test_quality_closures_follow_market_calendar_winter_and_symbol():
+    """Kapanış saatleri tek kaynaktan (market_calendar.market_closed): yaz saati ve sembol farkı."""
+    # Kış: XAU/NAS CME günlük arası 22:00–23:00 UTC normaldir (eski sabit 20:55–22:05 kuralı bunu boşluk sayıyordu)
+    tue = datetime(2026, 12, 1, 21, 0, tzinfo=UTC)
+    xau = pl.concat([_m1(tue, 59), _m1(datetime(2026, 12, 1, 23, 0, tzinfo=UTC), 30)])
+    assert quality.report(xau, symbol="XAUUSD")["weekday_gaps"] == 0
+    # Aynı boşluk FX'te gerçek boşluktur (FX'te günlük ara yok)
+    assert quality.report(xau, symbol="EURUSD")["weekday_gaps"] == 1
+    # Kış hafta sonu: Cuma 21:59 → Pazar 22:00 UTC
+    wk = pl.concat([_m1(datetime(2026, 12, 4, 21, 50, tzinfo=UTC), 10), _m1(datetime(2026, 12, 6, 22, 0, tzinfo=UTC), 5)])
+    assert quality.report(wk, symbol="EURUSD")["weekday_gaps"] == 0
+    # Noel: FX kapalı → boşluk değil
+    xmas = pl.concat([_m1(datetime(2026, 12, 24, 21, 50, tzinfo=UTC), 10), _m1(datetime(2026, 12, 25, 22, 5, tzinfo=UTC), 5)])
+    assert quality.report(xmas, symbol="EURUSD")["weekday_gaps"] == 0

@@ -158,7 +158,7 @@ def early_closes(ccy: str, year: int) -> Dict[date, str]:
 # ---------------------------------------------------------------- sembol → piyasa, seanslar, kapı
 
 NY = ZoneInfo("America/New_York")
-CME_HALT_ON_US_HOLIDAY = time(13, 0)   # ABD tatillerinde CME (metal, endeks) 13:00 NY'de durur, 18:00'de yeni gün
+CME_HALT_ON_US_HOLIDAY = time(13, 0)   # ABD tatili ve erken kapanış günlerinde CME (metal, endeks) 13:00 NY'de durur, 18:00'de yeni gün
 
 
 @dataclass(frozen=True)
@@ -222,13 +222,16 @@ def market_closed(symbol: str, dt: datetime) -> Optional[str]:
     nd = t.date()
     if (nd.month, nd.day) in ((12, 25), (1, 1)) and hm < open_t:
         return "Noel" if nd.month == 12 else "Yılbaşı"
+    # 25.12 / 01.01 seansları bir önceki gün 17:00 NY'de başlar → 24.12 ve 31.12 akşamı da kapalı
+    if (nd.month, nd.day) in ((12, 24), (12, 31)) and hm >= time(17, 0):
+        return "Noel" if nd.day == 24 else "Yılbaşı"
     if not cme:
         return None
     if wd < 4 and time(17, 0) <= hm < time(18, 0):
         return "CME günlük arası"
     if _is_index(sym) and wd < 5 and time(16, 15) <= hm < time(17, 0):
         return "Endeks seans arası"
-    us = _closed("USD", nd.year).get(nd)
+    us = _closed("USD", nd.year).get(nd) or early_closes("USD", nd.year).get(nd)
     if us:
         if us == "Kutsal Cuma":
             return "CME kapalı (Kutsal Cuma)"
@@ -337,8 +340,9 @@ def build_knowledge_section(cfg) -> dict:
              "tunable": True},
             {"term": "Kapalı Seans",
              "definition": "Hafta sonu (Cuma 17:00 → Pazar 17:00 NY; CME'de Pazar 18:00), CME günlük arası 17:00–18:00 NY "
-                           "(XAU, NAS; endekste 16:15'ten itibaren), Kutsal Cuma, 25 Ara / 1 Oca ve ABD tatillerinde 13:00 NY "
-                           "sonrası CME duruşu. Kapalı piyasada fiyat bayattır; eski fiyattan işlem açılmamalı.",
+                           "(XAU, NAS; endekste 16:15'ten itibaren), Kutsal Cuma, 24 Ara 17:00 NY → 25 Ara ve 31 Ara 17:00 NY → 1 Oca, "
+                           "ABD tatili ve erken kapanış günlerinde 13:00 NY sonrası CME duruşu. Kapalı piyasada fiyat bayattır; "
+                           "eski fiyattan işlem açılmamalı.",
              "rule": f"Durum {on(cfg.block_closed_sessions)} (neden: MARKET_CLOSED).", "tunable": True},
             {"term": "Rollover",
              "definition": "Günlük takas 17:00 NY'de olur; spread genişler. Yaz saatinde 21:00 UTC, kışın 22:00 UTC'ye denk gelir. "

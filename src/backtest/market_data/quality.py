@@ -1,27 +1,24 @@
 """M1 veri kalitesi: hafta içi boşluk, yinelenen damga, uç sıçrama.
 
-Normal kapanışlar boşluk sayılmaz: hafta sonu (Cuma 20:55 → Pazar 22:05 UTC) ve günlük
-rollover/bakım arası (20:55–22:05 UTC; XAU ve endekslerde her gün).
+Normal kapanışlar boşluk sayılmaz. Kapanış saatleri TEK kaynaktan gelir: market_calendar.market_closed
+(hafta sonu, CME günlük arası XAU/NAS, Noel/Yılbaşı, CME tatil duruşu — New York saati, yaz saati uyumlu).
 """
-from datetime import datetime, time, timedelta
+from datetime import datetime, timedelta, timezone
 
 import polars as pl
+
+from src.common.market_calendar import market_closed
 
 GAP_MIN = 10
 
 
-def _in_normal_closure(t: datetime) -> bool:
-    wd, tt = t.weekday(), t.time()
-    if wd == 5:
-        return True
-    if wd == 4 and tt >= time(20, 55):
-        return True
-    if wd == 6 and tt < time(22, 5):
-        return True
-    return time(20, 55) <= tt < time(22, 5)
+def _in_normal_closure(t: datetime, symbol: str) -> bool:
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=timezone.utc)
+    return market_closed(symbol, t) is not None
 
 
-def report(df: pl.DataFrame) -> dict:
+def report(df: pl.DataFrame, symbol: str = "EURUSD") -> dict:
     if df.is_empty():
         return {"rows": 0, "weekday_gaps": 0, "max_gap_min": 0, "duplicates": 0, "spikes": 0, "gap_list": []}
     dups = df.height - df["ts"].n_unique()
@@ -32,8 +29,8 @@ def report(df: pl.DataFrame) -> dict:
         mins = (b - a).total_seconds() / 60
         if mins > GAP_MIN:
             mid = a + (b - a) / 2
-            if not (_in_normal_closure(a + timedelta(minutes=1)) and _in_normal_closure(b - timedelta(minutes=1))) \
-                    and not _in_normal_closure(mid):
+            if not (_in_normal_closure(a + timedelta(minutes=1), symbol) and _in_normal_closure(b - timedelta(minutes=1), symbol)) \
+                    and not _in_normal_closure(mid, symbol):
                 gaps.append((a.isoformat(), b.isoformat(), int(mins)))
     rets = d["close"].diff().abs().drop_nulls()
     med = float(rets.median() or 0)
