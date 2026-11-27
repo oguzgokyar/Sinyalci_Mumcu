@@ -1,0 +1,363 @@
+"""BT7 — Backtest Lab API (/api/v1/bt).
+
+Ağır hesap API sürecinde YAPILMAZ: her koşu `nice` ile ayrı bir süreçte (scripts/bt.py) çalışır ve ilerlemesini
+data/bt_jobs/<id>.json dosyasına yazar. API bu dosyayı okur; ilerleme WS `bt_job_progress` olayıyla yayınlanır.
+"""
+import json
+import os
+import subprocess
+import sys
+import uuid
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+import numpy as np
+import yaml
+from fastapi import APIRouter, Body, HTTPException
+
+from src.backtest import catalog
+from src.backtest.paths import experiments_dir, jobs_dir, journal_dir, market_dir
+from src.backtest.spec import HOLDOUT_START, WATCHLIST, RunSpec
+
+ROOT = Path(__file__).resolve().parents[2]
+bt_router = APIRouter(prefix="/api/v1/bt", tags=["backtest"])
+
+VALIDATION = [
+    ("V1", "Lookahead yok", "tests/backtest/test_market.py, tests/core/test_score_bars.py"),
+    ("V2", "Çekirdek = eski kod", "tests/core/test_characterization.py"),
+    ("V3", "Muhasebe", "tests/backtest/test_validation.py::test_v3"),
+    ("V4", "Canlı işlemlerle mutabakat", "scripts/bt_reconcile.py"),
+    ("V5", "İleriye dönük parite (gece)", "scripts/bt_journal_check.py"),
+    ("V6", "İstatistik kalibrasyonu", "tests/backtest/test_eval.py"),
+    ("V7", "Kadans duyarlılığı", "tests/backtest/test_validation.py::test_v7"),
+    ("V8", "Determinizm", "tests/backtest/test_validation.py::test_v8"),
+]
+
+
+def _registry():
+    from src.backtest.registry import Registry
+    return Registry()
+
+
+def _spawn(args: List[str], job_id: str) -> None:
+    """Koşuyu düşük öncelikli ayrı süreçte başlatır (testlerde değiştirilir)."""
+    log = jobs_dir() / f"{job_id}.log"
+    env = dict(os.environ, PYTHONPATH=str(ROOT))
+    with open(log, "ab") as f:
+        subprocess.Popen(["nice", "-n", "15", sys.executable, str(ROOT / "scripts" / "bt.py"), *args],
+                         cwd=ROOT, stdout=f, stderr=subprocess.STDOUT, env=env, start_new_session=True)
+
+
+def _job_path(job_id: str) -> Path:
+    return jobs_dir() / f"{job_id}.json"
+
+
+def _read_job(job_id: str) -> Optional[Dict[str, Any]]:
+    p = _job_path(job_id)
+    try:
+        return json.loads(p.read_text()) if p.exists() else None
+    except ValueError:
+        return None
+
+
+def _jobs() -> List[Dict[str, Any]]:
+    d = jobs_dir()
+    if not d.exists():
+        return []
+    out = []
+    for p in sorted(d.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True):
+        try:
+            out.append(json.loads(p.read_text()))
+        except ValueError:
+            continue
+    return out
+
+
+def _active_job(code: str) -> Optional[Dict[str, Any]]:
+    for j in running_jobs():
+        if j.get("code") == code:
+            return j
+    return None
+
+
+def running_jobs() -> List[Dict[str, Any]]:
+    """Kuyruktaki/çalışan işler; 12 saatten eski ya da 10 dk'dır güncellenmeyen 'running' iş ölü sayılır."""
+    now = datetime.now(timezone.utc)
+    out = []
+    for j in _jobs():
+        if j.get("status") not in ("queued", "running"):
+            continue
+        last = datetime.fromisoformat(j.get("updated_at") or j["created_at"])
+        if now - datetime.fromisoformat(j["created_at"]) < timedelta(hours=12) and now - last < timedelta(minutes=10):
+            out.append(j)
+    return out
+
+
+def _start_job(code: str, kind: str, holdout: bool = False) -> Dict[str, Any]:
+    job_id = f"{code}-{datetime.now(timezone.utc):%Y%m%d%H%M%S}-{uuid.uuid4().hex[:4]}"
+    jobs_dir().mkdir(parents=True, exist_ok=True)
+    job = {"job_id": job_id, "code": code, "status": "queued", "step": "sırada", "progress": 0.0,
+           "created_at": datetime.now(timezone.utc).isoformat(), "holdout": holdout}
+    _job_path(job_id).write_text(json.dumps(job, ensure_ascii=False))
+    a, b = experiments_dir() / f"{code}_A.yaml", experiments_dir() / f"{code}_B.yaml"
+    args = ["compare", str(a), str(b), "--code", code, "--kind", kind, "--report", "--job", job_id]
+    if holdout:
+        args.append("--holdout")
+    _spawn(args, job_id)
+    return job
+
+
+def _git_commit(paths: List[Path], msg: str) -> Optional[str]:
+    """Ön kayıt: spec dosyaları yalnızca depo içindeyse commit edilir (yalnız bu dosyalar)."""
+    try:
+        rel = [str(p.resolve().relative_to(ROOT)) for p in paths]
+    except ValueError:
+        return None
+    subprocess.run(["git", "add", *rel], cwd=ROOT, capture_output=True)
+    r = subprocess.run(["git", "commit", "-m", msg, "--", *rel], cwd=ROOT, capture_output=True, text=True)
+    if r.returncode != 0:
+        return None
+    return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+
+
+# ---------------------------------------------------------------- durum / katalog
+
+def _last_journal_check() -> Optional[Dict[str, Any]]:
+    d = journal_dir()
+    files = sorted(d.glob("check_*.json")) if d.exists() else []
+    if not files:
+        return None
+    try:
+        rep = json.loads(files[-1].read_text())
+        return {k: rep.get(k) for k in ("day", "ok", "records", "candidates", "checked_at", "error")} | \
+            {"mismatches": len(rep.get("mismatches", []))}
+    except ValueError:
+        return None
+
+
+def _last_reconcile() -> Optional[Dict[str, Any]]:
+    vd = ROOT / "vault" / "04_Gelisme_ve_Hafiza"
+    files = sorted(vd.glob("BT_Mutabakat_*.md"))
+    if not files:
+        return None
+    txt = files[-1].read_text(encoding="utf-8")
+    res = next((ln.split("::", 1)[1].strip() for ln in txt.splitlines() if ln.startswith("- sonuc::")), None)
+    return {"file": files[-1].name, "result": res}
+
+
+@bt_router.get("/status")
+def bt_status():
+    from src.backtest.market_data import store
+    st = market_dir() / "fetch_status.json"
+    fetch = None
+    if st.exists():
+        try:
+            fetch = json.loads(st.read_text())
+        except ValueError:
+            fetch = None
+    jc, rc = _last_journal_check(), _last_reconcile()
+    validation = []
+    for code, title, ref in VALIDATION:
+        state = "test paketi"
+        if code == "V4":
+            state = (rc or {}).get("result") or "bekliyor (veri)"
+        elif code == "V5":
+            state = "bekliyor" if not jc else ("geçti" if jc.get("ok") else "sapma")
+        validation.append({"code": code, "title": title, "ref": ref, "state": state})
+    reg = _registry()
+    return {"coverage": store.coverage(), "fetch": fetch, "journal_check": jc, "reconcile": rc,
+            "validation": validation, "symbols": WATCHLIST,
+            "holdout": {"start": HOLDOUT_START, "locked": True, "log": reg.holdout_log()},
+            "jobs": _jobs()[:10]}
+
+
+@bt_router.get("/catalog")
+def bt_catalog():
+    return {"candidates": catalog.CATALOG, "holdout_start": HOLDOUT_START, "symbols": WATCHLIST,
+            "params": {"cadence_min": [0, 1, 5], "include_forming": [True, False], "cost_mult": [1.0, 1.5, 2.0]}}
+
+
+# ---------------------------------------------------------------- deneyler
+
+@bt_router.get("/experiments")
+def bt_experiments():
+    return _registry().experiments()
+
+
+@bt_router.get("/experiments/{code}")
+def bt_experiment(code: str):
+    ex = next((e for e in _registry().experiments() if e["experiment"] == code), None)
+    if ex is None:
+        raise HTTPException(404, "deney yok")
+    specs = {}
+    for arm in ("A", "B"):
+        p = experiments_dir() / f"{code}_{arm}.yaml"
+        specs[arm] = yaml.safe_load(p.read_text()) if p.exists() else None
+    return {**ex, "specs": specs, "runs": _registry().list_runs(code)}
+
+
+@bt_router.post("/experiments")
+def bt_preregister(body: Dict[str, Any] = Body(...)):
+    code = str(body.get("code", "")).upper()
+    cand = catalog.get(code)
+    if cand is None:
+        raise HTTPException(404, f"katalogda yok: {code}")
+    common = {"symbols": body.get("symbols") or list(WATCHLIST), "start": body.get("start", "2023-01-01"),
+              "end": body.get("end", HOLDOUT_START), "cadence_min": int(body.get("cadence_min", 5)),
+              "include_forming": True, "cost_mult": float(body.get("cost_mult", 1.0)), "seed": 1}
+    over = dict(body.get("b_overrides") or {})
+    kv_b = {str(k): str(v) for k, v in (over.pop("kv", None) or {}).items()}
+    try:
+        a = RunSpec(name=code, arm="A", description="Kontrol: bugünkü canlı motor", **common)
+        b = RunSpec(name=code, arm="B", description=str(body.get("hypothesis", "")), kv=kv_b,
+                    **{**common, **{k: v for k, v in over.items() if k in RunSpec.model_fields}})
+        a.check_holdout()
+        b.check_holdout()
+    except Exception as e:
+        raise HTTPException(400, str(e))
+    d = experiments_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    pa, pb = d / f"{code}_A.yaml", d / f"{code}_B.yaml"
+    meta = {"kind": body.get("kind", cand["kind"]), "hypothesis": body.get("hypothesis", ""),
+            "registered_at": datetime.now(timezone.utc).isoformat()}
+    for p, s in ((pa, a), (pb, b)):
+        p.write_text(f"# Ön kayıt {code} ({cand['title']}) — {meta['registered_at']}\n"
+                     f"# tür: {meta['kind']} · hipotez: {meta['hypothesis']}\n"
+                     + yaml.safe_dump(s.model_dump(), allow_unicode=True, sort_keys=False))
+    commit = _git_commit([pa, pb], f"bt(prereg): {code} {cand['title']}")
+    _registry().upsert_experiment(code, cand["title"], "taslak", None, {"kind": meta["kind"], "prereg_commit": commit,
+                                                                       "hypothesis": meta["hypothesis"]})
+    return {"code": code, "specs": [str(pa), str(pb)], "commit": commit}
+
+
+@bt_router.post("/experiments/{code}/run")
+def bt_run(code: str):
+    code = code.upper()
+    ex = next((e for e in _registry().experiments() if e["experiment"] == code), None)
+    if ex is None or not (experiments_dir() / f"{code}_B.yaml").exists():
+        raise HTTPException(404, "önce ön kayıt yapın")
+    if _active_job(code):
+        raise HTTPException(409, "bu deney zaten çalışıyor")
+    kind = (ex.get("result") or {}).get("kind") or (catalog.get(code) or {}).get("kind", "performance")
+    return _start_job(code, kind)
+
+
+@bt_router.post("/experiments/{code}/holdout")
+def bt_holdout(code: str, body: Dict[str, Any] = Body(...)):
+    from src.backtest.registry import HoldoutAlreadyUsed
+    code = code.upper()
+    if str(body.get("confirm", "")).strip().upper() != code:
+        raise HTTPException(400, f"onay için deney kodunu ({code}) yazın")
+    ex = next((e for e in _registry().experiments() if e["experiment"] == code), None)
+    if ex is None:
+        raise HTTPException(404, "deney yok")
+    try:
+        _registry().unlock_holdout(code, note=str(body.get("note", "UI onayı")))
+    except HoldoutAlreadyUsed as e:
+        raise HTTPException(409, str(e))
+    kind = (ex.get("result") or {}).get("kind") or (catalog.get(code) or {}).get("kind", "performance")
+    return _start_job(code, kind, holdout=True)
+
+
+@bt_router.get("/jobs/{job_id}")
+def bt_job(job_id: str):
+    j = _read_job(job_id)
+    if j is None:
+        raise HTTPException(404, "iş yok")
+    return j
+
+
+# ---------------------------------------------------------------- koşular
+
+def _run_or_404(rid: int, with_trades=True):
+    r = _registry().get_run(rid, with_trades=with_trades)
+    if r is None:
+        raise HTTPException(404, "koşu yok")
+    return r
+
+
+@bt_router.get("/runs")
+def bt_runs(experiment: Optional[str] = None):
+    return _registry().list_runs(experiment)
+
+
+@bt_router.get("/runs/{rid}")
+def bt_run_get(rid: int):
+    r = _run_or_404(rid, with_trades=False)
+    return r
+
+
+@bt_router.get("/runs/{rid}/trades")
+def bt_run_trades(rid: int):
+    return _run_or_404(rid)["trades"]
+
+
+@bt_router.get("/runs/{rid}/blocked")
+def bt_run_blocked(rid: int):
+    return _run_or_404(rid)["blocked"]
+
+
+@bt_router.get("/runs/{rid}/equity")
+def bt_run_equity(rid: int):
+    tr = [t for t in _run_or_404(rid)["trades"] if t.get("status") == "CLOSED" and t.get("r_net") is not None]
+    tr.sort(key=lambda t: t.get("exit_time") or "")
+    out, cum = [], 0.0
+    for t in tr:
+        cum += float(t["r_net"])
+        out.append({"time": t["exit_time"], "r": round(cum, 4)})
+    return out
+
+
+# ---------------------------------------------------------------- canlı bayraklar ve izleme
+
+LIVE_FLAGS: Dict[str, Dict[str, Any]] = {}  # {flag: {"code": "E..", "kv": "..."}} — aday bayrak eklendikçe doldurulur
+
+
+@bt_router.get("/live-flags")
+def bt_live_flags():
+    from src.api.routes import db
+    return [{"flag": f, **meta, "enabled": db.get_kv(meta["kv"], "false") == "true"} for f, meta in LIVE_FLAGS.items()]
+
+
+@bt_router.put("/live-flags/{flag}")
+def bt_live_flag_set(flag: str, body: Dict[str, Any] = Body(...)):
+    if flag not in LIVE_FLAGS:
+        raise HTTPException(404, "bayrak yok")
+    if str(body.get("confirm", "")).strip() != flag:
+        raise HTTPException(400, f"onay için bayrak adını ({flag}) yazın")
+    from src.api.routes import db
+    db.set_kv(LIVE_FLAGS[flag]["kv"], "true" if body.get("enabled") else "false")
+    return {"flag": flag, "enabled": bool(body.get("enabled"))}
+
+
+@bt_router.get("/live-monitor")
+def bt_live_monitor(days: int = 21):
+    """Son N günün canlı paper işlemleri (R) ↔ son BASE koşusunun beklentisi."""
+    from src.api.routes import db
+    from src.backtest.eval import metrics, stats
+    since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+    rows = [t for t in db.get_closed_trades_since(since) if t.get("exit_price") is not None]
+    rs = []
+    for t in rows:
+        risk = abs(t["entry_price"] - t["stop_loss"])
+        if risk > 0:
+            sign = 1 if t["direction"] in ("BUY", "BULLISH") else -1
+            rs.append({**t, "r_net": sign * (t["exit_price"] - t["entry_price"]) / risk, "status": "CLOSED"})
+    live: Dict[str, Any] = {"n": len(rs), "days": days}
+    if rs:
+        v = np.array([t["r_net"] for t in rs])
+        lo, hi = stats.bootstrap_mean_ci(v, metrics.day_index(rs), n_boot=1000, seed=1)
+        live.update({"expectancy_r": round(float(v.mean()), 4), "ci_lo": round(lo, 4), "ci_hi": round(hi, 4),
+                     "total_r": round(float(v.sum()), 3)})
+    base = next((r for r in _registry().list_runs("BASE")), None)
+    expected = None
+    if base:
+        n = base["metrics"].get("net", {})
+        expected = {"run_id": base["id"], "expectancy_r": n.get("expectancy_r"), "ci_lo": n.get("ci_lo"),
+                    "ci_hi": n.get("ci_hi")}
+    if not rs or len(rs) < 5 or not expected or expected.get("expectancy_r") is None:
+        status = "veri yok"
+    else:
+        status = "uyarı" if live["ci_hi"] < expected["expectancy_r"] else "uyumlu"
+    return {"live": live, "expected": expected, "status": status}

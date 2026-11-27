@@ -17,3 +17,11 @@ def journal_dir() -> Path:
 
 def news_archive_dir() -> Path:
     return Path(os.environ.get("SINYALCI_NEWS_ARCHIVE_DIR", "data/cache/news_archive"))
+
+
+def experiments_dir() -> Path:
+    return Path(os.environ.get("SINYALCI_BT_EXPERIMENTS_DIR", "bt/experiments"))
+
+
+def jobs_dir() -> Path:
+    return Path(os.environ.get("SINYALCI_BT_JOBS_DIR", "data/bt_jobs"))

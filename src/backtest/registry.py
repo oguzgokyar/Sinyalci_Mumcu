@@ -32,11 +32,21 @@ class Registry:
             c.execute("""CREATE TABLE IF NOT EXISTS bt_holdout_log (experiment VARCHAR, unlocked_at VARCHAR, note VARCHAR)""")
 
     def _conn(self):
+        import time as _time
+
         class _C:
             def __enter__(s):
                 _LOCK.acquire()
-                s.c = duckdb.connect(str(self.path))
-                return s.c
+                deadline = _time.time() + 30.0
+                while True:  # başka süreç (API ↔ koşu işi) dosyayı kısa süre kilitleyebilir
+                    try:
+                        s.c = duckdb.connect(str(self.path))
+                        return s.c
+                    except duckdb.IOException as e:
+                        if "lock" not in str(e).lower() or _time.time() > deadline:
+                            _LOCK.release()
+                            raise
+                        _time.sleep(0.2)
 
             def __exit__(s, *a):
                 s.c.close()

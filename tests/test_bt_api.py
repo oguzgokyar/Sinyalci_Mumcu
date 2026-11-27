@@ -1,0 +1,97 @@
+"""BT7 — Backtest Lab API: durum, katalog, ön kayıt, iş başlatma, koşu sonuçları, kilitli dönem, canlı izleme."""
+import json
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from fastapi.testclient import TestClient
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("SINYALCI_BT_EXPERIMENTS_DIR", str(tmp_path / "exp"))
+    monkeypatch.setenv("SINYALCI_BT_JOBS_DIR", str(tmp_path / "jobs"))
+    monkeypatch.setenv("SINYALCI_BT_DUCKDB", str(tmp_path / "bt.duckdb"))
+    import src.api.bt_routes as br
+    started = []
+    monkeypatch.setattr(br, "_spawn", lambda args, job_id: started.append((args, job_id)))
+    from src.api.main import create_app
+    c = TestClient(create_app())
+    c.started = started
+    return c
+
+
+def test_status_has_coverage_lock_and_checks(client):
+    d = client.get("/api/v1/bt/status").json()
+    assert d["holdout"]["start"] == "2026-08-01" and d["holdout"]["locked"] is True
+    assert "coverage" in d and "fetch" in d and "journal_check" in d
+    assert [v["code"] for v in d["validation"]] == [f"V{i}" for i in range(1, 9)]
+
+
+def test_catalog(client):
+    d = client.get("/api/v1/bt/catalog").json()
+    assert d["candidates"][0]["code"] == "E01" and d["holdout_start"] == "2026-08-01"
+
+
+def test_preregister_writes_specs_and_rejects_locked_range(client, tmp_path):
+    body = {"code": "E01", "kind": "correctness", "symbols": ["EURUSD"], "start": "2025-01-01", "end": "2025-07-01",
+            "cadence_min": 5, "b_overrides": {"include_forming": False}, "hypothesis": "kapanmış mum repaint'i azaltır"}
+    r = client.post("/api/v1/bt/experiments", json=body)
+    assert r.status_code == 200, r.text
+    a = (tmp_path / "exp" / "E01_A.yaml").read_text()
+    b = (tmp_path / "exp" / "E01_B.yaml").read_text()
+    assert "include_forming: true" in a and "include_forming: false" in b and "kapanmış mum" in b
+    assert client.get("/api/v1/bt/experiments").json()[0]["status"] == "taslak"
+    bad = dict(body, end="2026-09-01")
+    assert client.post("/api/v1/bt/experiments", json=bad).status_code == 400
+    assert client.post("/api/v1/bt/experiments", json=dict(body, code="E99")).status_code == 404
+
+
+def test_run_starts_job_and_job_status(client, tmp_path):
+    client.post("/api/v1/bt/experiments", json={"code": "E01", "kind": "correctness", "symbols": ["EURUSD"],
+                                                "start": "2025-01-01", "end": "2025-02-01",
+                                                "b_overrides": {"include_forming": False}})
+    r = client.post("/api/v1/bt/experiments/E01/run").json()
+    assert r["job_id"] and client.started and "compare" in client.started[0][0]
+    j = client.get(f"/api/v1/bt/jobs/{r['job_id']}").json()
+    assert j["status"] in ("queued", "running")
+    assert client.post("/api/v1/bt/experiments/E01/run").status_code == 409  # aynı deney zaten çalışıyor
+
+
+def test_run_results_trades_equity(client):
+    from src.backtest.registry import Registry
+    from src.backtest.spec import RunSpec
+    tr = [{"symbol": "EURUSD", "direction": "BUY", "status": "CLOSED", "entry_time": "2025-01-02T10:00:00+00:00",
+           "exit_time": "2025-01-02T11:00:00+00:00", "r_net": 2.0, "r_gross": 2.1},
+          {"symbol": "EURUSD", "direction": "BUY", "status": "CLOSED", "entry_time": "2025-01-03T10:00:00+00:00",
+           "exit_time": "2025-01-03T11:00:00+00:00", "r_net": -1.0, "r_gross": -0.95}]
+    rid = Registry().save_run(RunSpec(name="BASE", symbols=["EURUSD"], start="2025-01-01", end="2025-02-01"),
+                              {"net": {"n": 2}}, tr, [{"reason": "ZONE_USED", "time": "2025-01-02T12:00:00+00:00"}],
+                              git_commit="x", data_hash="y")
+    assert client.get(f"/api/v1/bt/runs/{rid}").json()["metrics"]["net"]["n"] == 2
+    assert len(client.get(f"/api/v1/bt/runs/{rid}/trades").json()) == 2
+    assert client.get(f"/api/v1/bt/runs/{rid}/blocked").json()[0]["reason"] == "ZONE_USED"
+    eq = client.get(f"/api/v1/bt/runs/{rid}/equity").json()
+    assert [p["r"] for p in eq] == [2.0, 1.0]
+    assert client.get("/api/v1/bt/runs/999999").status_code == 404
+
+
+def test_holdout_requires_confirmation_and_is_single_use(client):
+    client.post("/api/v1/bt/experiments", json={"code": "E01", "kind": "correctness", "symbols": ["EURUSD"],
+                                                "start": "2025-01-01", "end": "2025-02-01",
+                                                "b_overrides": {"include_forming": False}})
+    assert client.post("/api/v1/bt/experiments/E01/holdout", json={"confirm": "yanlış"}).status_code == 400
+    ok = client.post("/api/v1/bt/experiments/E01/holdout", json={"confirm": "E01"})
+    assert ok.status_code == 200 and ok.json()["job_id"]
+    assert "--holdout" in client.started[-1][0]
+    assert client.post("/api/v1/bt/experiments/E01/holdout", json={"confirm": "E01"}).status_code == 409
+
+
+def test_live_flags_require_confirmation(client):
+    flags = client.get("/api/v1/bt/live-flags").json()
+    assert isinstance(flags, list)
+    assert client.put("/api/v1/bt/live-flags/yok", json={"enabled": True, "confirm": "yok"}).status_code == 404
+
+
+def test_live_monitor_shape(client):
+    d = client.get("/api/v1/bt/live-monitor").json()
+    assert {"live", "expected", "status"} <= set(d) and d["status"] in ("uyumlu", "uyarı", "veri yok")

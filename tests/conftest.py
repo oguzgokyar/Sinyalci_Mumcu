@@ -20,6 +20,8 @@ os.environ["SINYALCI_MARKET_DIR"] = str(_TMP / "market")
 os.environ["SINYALCI_BT_DUCKDB"] = str(_TMP / "backtest_test.duckdb")
 os.environ["SINYALCI_JOURNAL_DIR"] = str(_TMP / "journal")
 os.environ["SINYALCI_NEWS_ARCHIVE_DIR"] = str(_TMP / "news_archive")
+os.environ["SINYALCI_BT_EXPERIMENTS_DIR"] = str(_TMP / "bt_experiments")
+os.environ["SINYALCI_BT_JOBS_DIR"] = str(_TMP / "bt_jobs")
 
 _settings_src = _ROOT / "config" / "app_settings.json"
 _settings_tmp = _TMP / "app_settings.json"

@@ -78,6 +78,15 @@ async def background_market_ticker():
                 except Exception as e:
                     print(f"Biquote kaydedici hatası: {e}")
 
+            # BT7: çalışan backtest işlerinin ilerlemesini Backtest Lab'a yayınla (~6 sn'de bir, yalnızca dosya okuma)
+            if tick_count % 3 == 2:
+                try:
+                    from src.api.bt_routes import running_jobs
+                    for job in running_jobs():
+                        await ws_hub.broadcast("bt_job_progress", job)
+                except Exception as e:
+                    print(f"BT iş yayını hatası: {e}")
+
             # 3. Her 18 saniyede bir otopilot ve screener tarama döngüsünü çalıştır (9 tickte bir)
             if tick_count % 9 == 0:
                 cycle = await autopilot_engine.run_cycle()
@@ -130,6 +139,8 @@ def create_app() -> FastAPI:
     app.state.ws_hub = ws_hub
 
     app.include_router(router)
+    from src.api.bt_routes import bt_router
+    app.include_router(bt_router)
 
     ui_dir = Path("ui")
     if ui_dir.exists():

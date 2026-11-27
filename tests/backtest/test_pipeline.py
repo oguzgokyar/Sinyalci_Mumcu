@@ -61,6 +61,20 @@ def test_registry_persists_runs_and_counts_trials(tmp_path, monkeypatch):
     assert reg.trial_count("E02") == 2
 
 
+def test_registry_retries_when_file_locked_by_other_process(tmp_path, monkeypatch):
+    monkeypatch.setenv("SINYALCI_BT_DUCKDB", str(tmp_path / "bt.duckdb"))
+    import subprocess, sys, time
+    from src.backtest.registry import Registry
+    Registry()
+    holder = subprocess.Popen([sys.executable, "-c",
+                               f"import duckdb,time; c=duckdb.connect({str(tmp_path / 'bt.duckdb')!r}); time.sleep(2.5)"])
+    time.sleep(1.0)
+    t = time.time()
+    assert Registry().experiments() == []  # kilit kalkana kadar bekler, hata vermez
+    holder.wait()
+    assert time.time() - t >= 0.5
+
+
 def test_holdout_unlock_logged_once(tmp_path, monkeypatch):
     monkeypatch.setenv("SINYALCI_BT_DUCKDB", str(tmp_path / "bt.duckdb"))
     from src.backtest.registry import Registry, HoldoutAlreadyUsed
