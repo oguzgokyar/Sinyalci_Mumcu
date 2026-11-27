@@ -8,7 +8,7 @@ import json
 
 def _mcal(**kw) -> dict:
     """B kolu ön ayarı: yalnızca adı geçen takvim kuralı açık (diğerleri kapalı) — tek değişken ölçülür."""
-    base = {"enabled": True, "block_holidays": False, "block_closed_sessions": False, "rollover_ny_time": False,
+    base = {"enabled": True, "block_holidays": False, "block_closed_sessions": False, "rollover_mode": "utc_fixed",
             "block_early_close": False, "block_year_end": False, "block_weekly_open": False}
     base.update(kw)
     return {"market_calendar_guard": json.dumps(base)}
@@ -41,7 +41,7 @@ CATALOG = [
     {"code": "E17", "title": "Kapalı seansta yeni işlem yok (hafta sonu, CME arası, CME tatil kapanışı)", "kind": "correctness",
      "flag": "market_calendar_guard", "b_kv": _mcal(block_closed_sessions=True)},
     {"code": "E18", "title": "Rollover yasağı New York saatine göre (16:50–17:15 NY, yaz saati uyumlu)", "kind": "correctness",
-     "flag": "market_calendar_guard", "b_kv": _mcal(rollover_ny_time=True)},
+     "flag": "market_calendar_guard", "b_kv": _mcal(rollover_mode="ny")},
 ]
 
 

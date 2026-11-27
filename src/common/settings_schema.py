@@ -1,6 +1,6 @@
 from enum import Enum
 from typing import Dict, Optional, List, Any, Literal
-from pydantic import BaseModel, Field, SecretStr, field_validator
+from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
 
 
 class BrokerType(str, Enum):
@@ -150,13 +150,24 @@ class MarketCalendarGuardConfig(BaseModel):
     enabled: bool = Field(default=False, description="Kalkan aktif mi? (A/B ölçümü ve onaydan sonra açılır)")
     block_holidays: bool = Field(default=True, description="İlgili piyasanın tam tatilinde yeni işlem açma (HOLIDAY)")
     block_closed_sessions: bool = Field(default=True, description="Hafta sonu, CME günlük arası ve CME tatil kapanışında açma (MARKET_CLOSED)")
-    rollover_ny_time: bool = Field(default=True, description="Rollover yasağını New York saatine göre uygula: 16:50–17:15 NY (ROLLOVER)")
+    rollover_mode: Literal["utc_fixed", "ny"] = Field(default="utc_fixed",
+                                                      description="Rollover yasağı penceresi: utc_fixed 20:50–21:15 UTC | ny 16:50–17:15 NY (ROLLOVER, her zaman açık)")
     block_early_close: bool = Field(default=False, description="ABD erken kapanış günlerinde (3 Tem, Kara Cuma, 24 Ara) açma (HOLIDAY_EARLY)")
     block_year_end: bool = Field(default=False, description="24.12–02.01 yıl sonu penceresinde açma (YEAR_END)")
     block_weekly_open: bool = Field(default=False, description="Pazar 17:00–19:00 NY haftalık açılışta açma (WEEKLY_OPEN)")
     markets: List[Literal["USD", "GBP", "EUR", "JPY"]] = Field(default_factory=lambda: ["USD", "GBP", "EUR", "JPY"],
                                                                description="Tatil takvimi uygulanacak piyasalar")
     use_ff_holidays: bool = Field(default=True, description="Canlıda ForexFactory 'Holiday' olaylarını da tatil say")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _migrate_rollover_flag(cls, data):
+        # 27.11 öncesi KV/YAML: rollover_ny_time (bool) → rollover_mode
+        if isinstance(data, dict) and "rollover_ny_time" in data:
+            data = dict(data)
+            flag = data.pop("rollover_ny_time")
+            data.setdefault("rollover_mode", "ny" if flag else "utc_fixed")
+        return data
 
 
 class InstrumentSetting(BaseModel):

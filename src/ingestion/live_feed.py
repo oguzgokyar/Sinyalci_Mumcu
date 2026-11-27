@@ -29,19 +29,9 @@ def check_ict_killzone(dt: Optional[datetime] = None) -> bool:
 
 
 def is_in_rollover_window(dt: Optional[datetime] = None) -> bool:
-    """
-    Forex / Commodity Daily Rollover Window (High spread expansion blackout):
-    Typically 20:50 UTC to 21:15 UTC.
-    """
-    if dt is None:
-        dt = datetime.now(timezone.utc)
-    h = dt.hour
-    m = dt.minute
-    if h == 20 and m >= 50:
-        return True
-    if h == 21 and m <= 15:
-        return True
-    return False
+    """Günlük rollover penceresi (20:50–21:15 UTC). Tek tanım: market_calendar.in_rollover (utc_fixed)."""
+    from src.common.market_calendar import in_rollover
+    return in_rollover(dt or datetime.now(timezone.utc), "utc_fixed")
 
 
 TF_MAP = {

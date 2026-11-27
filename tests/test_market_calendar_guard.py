@@ -91,17 +91,25 @@ def test_market_closed_and_ny_rollover(tmp_path):
     assert ("XAUUSD", "MARKET_CLOSED") in [(b["symbol"], b["reason"]) for b in res["blocked"]]
     assert [t["symbol"] for t in db.get_open_trades()] == ["EURUSD"]   # FX açık, rollover bitti (17:15 NY)
     roll = datetime(2026, 12, 2, 21, 55, tzinfo=UTC)          # 16:55 NY (kış)
-    eng2, db2, _, _ = make(tmp_path / "r", roll, MarketCalendarGuardConfig(enabled=True))
+    eng2, db2, _, _ = make(tmp_path / "r", roll, MarketCalendarGuardConfig(enabled=True, rollover_mode="ny"))
     res2 = _cycle(eng2, [c("GBPUSD", 1.31, roll)])
     assert res2["blocked"][0]["reason"] == "ROLLOVER" and not db2.get_open_trades()
 
 
 def test_ny_rollover_replaces_fixed_utc_window(tmp_path):
-    summer_old_window = datetime(2026, 12, 2, 20, 55, tzinfo=UTC)   # kışın eski UTC kuralı yanlış engellerdi
-    eng, db, _, _ = make(tmp_path, summer_old_window, MarketCalendarGuardConfig(enabled=True))
+    winter_old_window = datetime(2026, 12, 2, 20, 55, tzinfo=UTC)   # kışın eski UTC kuralı normal saati engellerdi
+    eng, db, _, _ = make(tmp_path, winter_old_window, MarketCalendarGuardConfig(enabled=True, rollover_mode="ny"))
     eng.rollover_fn = lambda dt: True                                 # eski kural "rollover" diyor
-    res = _cycle(eng, [c("GBPUSD", 1.31, summer_old_window)])
+    res = _cycle(eng, [c("GBPUSD", 1.31, winter_old_window)])
     assert res["trades_opened"] == 1
+
+
+def test_rollover_block_is_reported_with_guard_disabled(tmp_path):
+    roll = datetime(2026, 12, 2, 20, 55, tzinfo=UTC)
+    eng, db, _, _ = make(tmp_path, roll)
+    eng.rollover_fn = lambda dt: True
+    res = _cycle(eng, [c("GBPUSD", 1.31, roll)])
+    assert res["trades_opened"] == 0 and res["blocked"] == [{"symbol": "GBPUSD", "reason": "ROLLOVER", "detail": "20:50–21:15 UTC"}]
 
 
 def test_ff_holiday_used_live(tmp_path):

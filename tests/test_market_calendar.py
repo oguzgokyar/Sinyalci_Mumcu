@@ -115,8 +115,34 @@ def test_market_closed_sessions(sym, ts, closed):
 
 
 def test_rollover_follows_new_york_time():
-    assert mc.in_rollover_ny(_u("2026-07-01T20:55")) and not mc.in_rollover_ny(_u("2026-07-01T21:20"))
-    assert mc.in_rollover_ny(_u("2026-12-01T21:55")) and not mc.in_rollover_ny(_u("2026-12-01T20:55"))
+    assert mc.in_rollover(_u("2026-07-01T20:55"), "ny") and not mc.in_rollover(_u("2026-07-01T21:20"), "ny")
+    assert mc.in_rollover(_u("2026-12-01T21:55"), "ny") and not mc.in_rollover(_u("2026-12-01T20:55"), "ny")
+
+
+@pytest.mark.parametrize("ts,hit", [("20:49:59", False), ("20:50:00", True), ("21:00:00", True),
+                                    ("21:15:59", True), ("21:16:00", False), ("14:30:00", False)])
+def test_rollover_utc_fixed_matches_legacy_live_window(ts, hit):
+    """Tek tanım: canlıdaki live_feed.is_in_rollover_window ile birebir aynı sınırlar."""
+    from src.ingestion.live_feed import is_in_rollover_window
+    dt = _u(f"2026-12-01T{ts}")
+    assert mc.in_rollover(dt, "utc_fixed") is hit
+    assert is_in_rollover_window(dt) is hit
+
+
+def test_rollover_applies_even_when_guard_disabled():
+    from src.common.settings_schema import MarketCalendarGuardConfig as C
+    off = C()
+    assert off.rollover_mode == "utc_fixed"
+    assert mc.evaluate("EURUSD", _u("2026-12-01T20:55"), off).code == "ROLLOVER"
+    assert mc.evaluate("XAUUSD", _u("2026-11-26T10:00"), off) is None             # tatil kalkanı kapalı
+    assert mc.evaluate("EURUSD", _u("2026-12-01T20:55"), off, rollover_fn=lambda dt: False) is None
+
+
+def test_legacy_rollover_ny_time_key_migrates():
+    from src.common.settings_schema import MarketCalendarGuardConfig as C
+    assert C.model_validate({"rollover_ny_time": True}).rollover_mode == "ny"
+    assert C.model_validate({"rollover_ny_time": False}).rollover_mode == "utc_fixed"
+    assert "rollover_ny_time" not in C().model_dump()
 
 
 def test_weekly_open_window():
@@ -130,7 +156,8 @@ def test_evaluate_respects_flags_and_order():
     on = C(enabled=True)
     assert mc.evaluate("XAUUSD", _u("2026-11-26T10:00"), on).code == "HOLIDAY"
     assert mc.evaluate("XAUUSD", _u("2026-12-01T22:30"), on).code == "MARKET_CLOSED"
-    assert mc.evaluate("EURUSD", _u("2026-12-01T21:55"), on).code == "ROLLOVER"
+    assert mc.evaluate("EURUSD", _u("2026-12-01T20:55"), on).code == "ROLLOVER"          # varsayılan utc_fixed
+    assert mc.evaluate("EURUSD", _u("2026-12-01T21:55"), C(enabled=True, rollover_mode="ny")).code == "ROLLOVER"
     assert mc.evaluate("EURUSD", _u("2026-11-29T23:30"), on) is None                 # haftalık açılış varsayılan kapalı
     assert mc.evaluate("EURUSD", _u("2026-11-29T23:30"), C(enabled=True, block_weekly_open=True)).code == "WEEKLY_OPEN"
     assert mc.evaluate("NAS100", _u("2026-11-27T15:00"), on) is None                 # erken kapanış varsayılan serbest

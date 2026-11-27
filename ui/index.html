@@ -709,8 +709,8 @@
                 <input type="checkbox" id="mcal-holidays" class="accent-blue-500 w-4 h-4" onchange="saveMarketCalendar({block_holidays: this.checked})" /></label>
               <label class="flex items-center justify-between gap-2 text-gray-300 cursor-pointer"><span>Kapalı seans <span class="text-gray-500">(MARKET_CLOSED · hafta sonu, CME arası)</span></span>
                 <input type="checkbox" id="mcal-closed" class="accent-blue-500 w-4 h-4" onchange="saveMarketCalendar({block_closed_sessions: this.checked})" /></label>
-              <label class="flex items-center justify-between gap-2 text-gray-300 cursor-pointer"><span>Rollover NY saatine göre <span class="text-gray-500">(16:50–17:15 NY)</span></span>
-                <input type="checkbox" id="mcal-rollover" class="accent-blue-500 w-4 h-4" onchange="saveMarketCalendar({rollover_ny_time: this.checked})" /></label>
+              <label class="flex items-center justify-between gap-2 text-gray-300 cursor-pointer"><span>Rollover NY saatine göre <span class="text-gray-500">(kapalı: 20:50–21:15 UTC · rollover her zaman engellenir)</span></span>
+                <input type="checkbox" id="mcal-rollover" class="accent-blue-500 w-4 h-4" onchange="saveMarketCalendar({rollover_mode: this.checked ? 'ny' : 'utc_fixed'})" /></label>
               <label class="flex items-center justify-between gap-2 text-gray-300 cursor-pointer"><span>Erken kapanış günleri <span class="text-gray-500">(veri desteklemiyor)</span></span>
                 <input type="checkbox" id="mcal-early" class="accent-blue-500 w-4 h-4" onchange="saveMarketCalendar({block_early_close: this.checked})" /></label>
               <label class="flex items-center justify-between gap-2 text-gray-300 cursor-pointer"><span>Yıl sonu 24.12–02.01 <span class="text-gray-500">(veri desteklemiyor)</span></span>
@@ -2094,9 +2094,11 @@
         const d = await r.json();
         mcalCfg = d.config;
         const map = { 'mcal-enabled': 'enabled', 'mcal-holidays': 'block_holidays', 'mcal-closed': 'block_closed_sessions',
-                      'mcal-rollover': 'rollover_ny_time', 'mcal-early': 'block_early_close', 'mcal-yearend': 'block_year_end',
+                      'mcal-early': 'block_early_close', 'mcal-yearend': 'block_year_end',
                       'mcal-weekly': 'block_weekly_open', 'mcal-ff': 'use_ff_holidays' };
         Object.entries(map).forEach(([id, k]) => { const el = document.getElementById(id); if (el) el.checked = !!mcalCfg[k]; });
+        const rollEl = document.getElementById('mcal-rollover');
+        if (rollEl) rollEl.checked = mcalCfg.rollover_mode === 'ny';
         const badge = document.getElementById('mcal-status-badge');
         if (badge) { badge.textContent = mcalCfg.enabled ? 'AKTİF' : 'KAPALI';
                      badge.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded border ' + (mcalCfg.enabled ? 'text-emerald-300 border-emerald-800 bg-emerald-950' : 'text-gray-400 border-gray-800 bg-dark-950'); }

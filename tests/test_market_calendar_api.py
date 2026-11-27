@@ -47,6 +47,6 @@ def test_knowledge_has_market_calendar_section_reflecting_config(client):
     sec = next(s for s in data["sections"] if s["id"] == "market_calendar")
     text = str(sec)
     terms = [i["term"] for i in sec["items"]]
-    assert {"Tatil Kalkanı", "Kapalı Seans", "Rollover (New York saati)", "Haftalık Açılış"} <= set(terms)
-    assert "AÇIK" in text and "16:50–17:15 NY" in text and "Şükran" in text
+    assert {"Tatil Kalkanı", "Kapalı Seans", "Rollover", "Haftalık Açılış"} <= set(terms)
+    assert "AÇIK" in text and "20:50–21:15 UTC" in text and "Şükran" in text
     assert all(i.get("tunable") for i in sec["items"])

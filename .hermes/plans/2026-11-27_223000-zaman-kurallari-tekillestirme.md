@@ -1,6 +1,7 @@
-# Zaman ve Takvim Kurallarının Tekilleştirilmesi — Geliştirme Planı (rev1)
+# Zaman ve Takvim Kurallarının Tekilleştirilmesi — Geliştirme Planı (rev2)
 
-> Durum: **plan, onay bekliyor** ("başla" denmeden kod yazılmaz).
+> **rev2 (27.11 22:30):** Kullanıcı "diğer geliştirmelere devam et" dedi; D1–D6 önerilen varsayılanlarla uygulanıyor (hiçbiri işlem açma davranışını değiştirmiyor). C1 öncülü **yanlıştı**: `config/config.yaml` canlıda okunuyor (`routes.py:30` `load_app_config()` → DB yolları `storage.*` ve `/api/v1/strategy` `guards`). Önceki arama yanlış adla (`load_config(`) yapılmıştı. T5 revize edildi: dosya silinmez, yalnızca `GuardsConfig` içindeki ölü zaman alanları temizlenir ve `/strategy` `guards` canlı değerlerden üretilir. Haber dakikaları da iki yerde duruyor (`GuardsConfig` + `ShieldsConfig`); kaynak Ayarlar sayfasının yazdığı `ShieldsConfig` olur.
+> Durum: **uygulanıyor**.
 > Esas: çalışan kaynak kod (27.11.2026 22:10 UTC, canlı uvicorn pid 2589069, HEAD `cf657e2`). Commit mesajları ve vault notları yalnızca ipucu olarak kullanıldı; her öncül aşağıda **[kod]** etiketiyle doğrulandı.
 > Önceki plan: `2026-11-27_200000-tatil-kalkani.md` (rev2). Bu plan onun T1–T5 çıktısını korur ve mükerrer kuralları temizler.
 
@@ -45,7 +46,7 @@ Sıradaki tatiller: 25.12 (tümü), 28.12 GBP, 31.12 JPY, 01.01 (tümü).
 | W1 | Çarşamba ≥17:00 UTC XAU long yok | `risk_manager.py:71`, `ShieldsConfig.wednesday_gold_long_cutoff_hour_utc` | hiçbir kod | ölü. Bilgi Bankası (`routes.py:708`) ve vault `Haber_Kalkani_ve_Swap_Yonetimi.md §3` uygulanıyor diyor → **yanlış bilgi** |
 | N1 | Haber karartması 45/15 dk | `NewsGuard.__init__` varsayılanları (`news_guard.py:50`), `NewsService` içinde `NewsGuard()` | canlı | çalışıyor, ama **ayardan okumuyor** |
 | N2 | Haber karartması dakika ayarı | `ShieldsConfig.news_blackout_*`, Ayarlar sayfası `set-news-before/after` (`index.html:1875,1909`) | hiçbir kod | ölü ayar, **ekranda düzenlenebilir görünüyor** |
-| C1 | `AppConfig` / `config/config.yaml` | `src/common/config.py:49,75` `load_config` | çağıran yok | ölü yapılandırma yolu |
+| C1 | `AppConfig` / `config/config.yaml` `guards` | `src/common/config.py:25-31` `GuardsConfig` | `routes.py:30,63` `/api/v1/strategy` (yalnızca gösterim) | dosya **canlı** (DB yolları); `guards` zaman alanları yanlış değer yayınlıyor, haber dakikaları `ShieldsConfig` ile mükerrer |
 | K1 | Killzone | `live_feed.check_ict_killzone` | yalnızca olasılık bonusu (`setup_scorer.py:51`) | giriş kapısı değil, kapsam dışı |
 
 Swap maliyeti `calculate_trade_metrics` ve backtestte modellenmiyor [kod: `grep swap src/execution` yalnızca `risk_manager` docstring'ini buluyor]. Bu yüzden W1'in faydası bugün ölçülemez.
@@ -110,9 +111,10 @@ Kalkanın engelleri `run_cycle` sonucundaki `blocked[]` alanında dönüyor ve k
   - `PUT /settings` sonrası `news_service.guard.blackout_before/after` güncellenir.
   - Backtest `HistoricalNews` RunSpec'teki değeri kullanır (varsayılan 45/15, bugünkü davranış).
 
-### T5: Ölü yapılandırma yolu (C1)
-- `src/common/config.py` içindeki `load_config` / `AppConfig` ve `config/config.yaml` için çağıran olmadığı `git grep` ile bir kez daha doğrulanır, sonra silinir.
-- Bunlardan herhangi biri bir betikte kullanılıyorsa (`scripts/`, `run_server.sh`) görev durur ve sorulur.
+### T5: `config.yaml` guards mükerrerliği (C1, rev2)
+- `GuardsConfig` ve `config.yaml` `guards:` bölümü kaldırılır. `storage`, `risk` ve `instruments` kalır.
+- `/api/v1/strategy` `guards` alanı canlı kaynaklardan üretilir: haber dakikaları (`ShieldsConfig`) + `market_calendar_guard`.
+- `tests/test_config.py` haber dakikası beklentileri `/strategy` testine taşınır.
 
 ### T6: Kokpit ve Bilgi Bankası tek kaynaktan
 - **Test** (`tests/test_market_calendar_api.py`, `tests/test_ui_*`):
@@ -148,7 +150,7 @@ Kalkanın engelleri `run_cycle` sonucundaki `blocked[]` alanında dönüyor ve k
 | D2 | Cuma 20:00 UTC kesimi | **kaldır** | `MARKET_CLOSED` karşılıyor; Cuma geç saat penceresi nötr |
 | D3 | Çarşamba XAU long yasağı | **kaldır + Bilgi Bankası/vault düzelt**; swap modeli backlog'a | Swap modellenmeden ölçülemez; şu an yanlış bilgi veriyor |
 | D4 | Haber dakika ayarları | **bağla** (T4) | Ekranda düzenlenebilir ama etkisiz; değerler varsayılanla aynı olduğu için davranış değişmez |
-| D5 | `config.yaml` / `AppConfig` | **sil** (T5, çağıran yoksa) | Kimse okumuyor; mükerrer ayar kaynağı |
+| D5 | `config.yaml` `guards` | **guards bölümünü kaldır**, dosya kalır (rev2) | Dosya DB yolu için canlı; guards bölümü yanlış/mükerrer |
 | D6 | Kokpit | **mevcut karta rozet ekle** | Yeni kart = yeni mükerrer görünüm |
 
 **Süre:** ≈ 3–4 saat (T1–T7). Canlı davranış değişikliği yalnızca T4'te (ayar uygulanması) ve T2'deki engel raporlamasında; işlem açma kuralları değişmez.

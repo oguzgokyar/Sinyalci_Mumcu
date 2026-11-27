@@ -7,7 +7,7 @@
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
 from functools import lru_cache
-from typing import Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
 from src.ml.news_guard import USD_INDICES, symbol_currencies
@@ -237,10 +237,17 @@ def market_closed(symbol: str, dt: datetime) -> Optional[str]:
     return None
 
 
-def in_rollover_ny(dt: datetime) -> bool:
-    """Günlük rollover 17:00 NY: 16:50–17:15 NY (yaz 20:50–21:15 UTC, kış 21:50–22:15 UTC)."""
-    hm = dt.astimezone(NY).time()
-    return time(16, 50) <= hm < time(17, 15)
+ROLLOVER_LABEL = {"utc_fixed": "20:50–21:15 UTC", "ny": "16:50–17:15 NY"}
+
+
+def in_rollover(dt: datetime, mode: str = "utc_fixed") -> bool:
+    """Günlük rollover yasağının TEK tanımı (canlı giriş kapısı, kokpit rozeti ve backtest bunu kullanır).
+    utc_fixed: 20:50–21:15:59 UTC (tarihsel canlı pencere); ny: 16:50–17:15 NY (yaz saatine uyar)."""
+    if mode == "ny":
+        hm = dt.astimezone(NY).time()
+        return time(16, 50) <= hm < time(17, 15)
+    u = dt.astimezone(timezone.utc)
+    return (u.hour == 20 and u.minute >= 50) or (u.hour == 21 and u.minute <= 15)
 
 
 def in_weekly_open(dt: datetime) -> bool:
@@ -248,10 +255,13 @@ def in_weekly_open(dt: datetime) -> bool:
     return t.weekday() == 6 and time(17, 0) <= t.time() < time(19, 0)
 
 
-def evaluate(symbol: str, dt: datetime, cfg, extra: Optional[Dict[Tuple[str, date], str]] = None) -> Optional[Block]:
-    """Yeni işlem açılışını engelleyen takvim nedeni (yoksa None). cfg: MarketCalendarGuardConfig."""
+def evaluate(symbol: str, dt: datetime, cfg, extra: Optional[Dict[Tuple[str, date], str]] = None,
+             rollover_fn: Optional[Callable[[datetime], bool]] = None) -> Optional[Block]:
+    """Yeni işlem açılışını engelleyen zaman/takvim nedeni (yoksa None). cfg: MarketCalendarGuardConfig.
+    Rollover her zaman uygulanır (kalkan kapalıyken de; tarihsel davranış). Diğer kurallar cfg.enabled ister.
+    rollover_fn: utc_fixed modunda testlerin/backtestin enjekte ettiği rollover kontrolü."""
     if not cfg.enabled:
-        return None
+        return _rollover_block(dt, cfg, rollover_fn)
     if cfg.block_closed_sessions:
         why = market_closed(symbol, dt)
         if why:
@@ -264,11 +274,31 @@ def evaluate(symbol: str, dt: datetime, cfg, extra: Optional[Dict[Tuple[str, dat
             return Block("HOLIDAY_EARLY", f"{info.ccy} {info.name}")
         if info.kind == "year_end" and cfg.block_year_end:
             return Block("YEAR_END", info.name)
-    if cfg.rollover_ny_time and in_rollover_ny(dt):
-        return Block("ROLLOVER", "16:50–17:15 NY")
+    roll = _rollover_block(dt, cfg, rollover_fn)
+    if roll:
+        return roll
     if cfg.block_weekly_open and in_weekly_open(dt):
         return Block("WEEKLY_OPEN", "Pazar 17:00–19:00 NY")
     return None
+
+
+def _rollover_block(dt: datetime, cfg, rollover_fn) -> Optional[Block]:
+    mode = cfg.rollover_mode
+    hit = rollover_fn(dt) if (rollover_fn is not None and mode == "utc_fixed") else in_rollover(dt, mode)
+    return Block("ROLLOVER", ROLLOVER_LABEL[mode]) if hit else None
+
+
+def next_rollover(dt: datetime, mode: str = "utc_fixed") -> datetime:
+    """dt'den sonraki ilk rollover başlangıcı (UTC) — kokpit 'Sonraki Rollover' bilgisi."""
+    if mode == "ny":
+        t = dt.astimezone(NY)
+        cand = t.replace(hour=16, minute=50, second=0, microsecond=0)
+        if cand <= t:
+            cand = (t + timedelta(days=1)).replace(hour=16, minute=50, second=0, microsecond=0)
+        return cand.astimezone(timezone.utc)
+    u = dt.astimezone(timezone.utc)
+    cand = u.replace(hour=20, minute=50, second=0, microsecond=0)
+    return cand if cand > u else cand + timedelta(days=1)
 
 
 def upcoming(symbols: List[str], start: date, days: int = 14,
@@ -310,10 +340,12 @@ def build_knowledge_section(cfg) -> dict:
                            "(XAU, NAS; endekste 16:15'ten itibaren), Kutsal Cuma, 25 Ara / 1 Oca ve ABD tatillerinde 13:00 NY "
                            "sonrası CME duruşu. Kapalı piyasada fiyat bayattır; eski fiyattan işlem açılmamalı.",
              "rule": f"Durum {on(cfg.block_closed_sessions)} (neden: MARKET_CLOSED).", "tunable": True},
-            {"term": "Rollover (New York saati)",
+            {"term": "Rollover",
              "definition": "Günlük takas 17:00 NY'de olur; spread genişler. Yaz saatinde 21:00 UTC, kışın 22:00 UTC'ye denk gelir. "
-                           "Eski kural 20:50–21:15 UTC'ye sabitti ve kışın gerçek rollover'ı kaçırıyordu.",
-             "rule": f"NY saatli pencere 16:50–17:15 NY: {on(cfg.rollover_ny_time)}. Kapalıysa eski sabit UTC kuralı geçerlidir.",
+                           "Varsayılan pencere 20:50–21:15 UTC'ye sabittir; NY modu yaz saatini izler ama backtestte "
+                           "desteklenmedi (E18: Δ −0,003R, düşüş kötüleşti).",
+             "rule": f"Her zaman açık (kalkan kapalıyken de). Geçerli pencere: {ROLLOVER_LABEL[cfg.rollover_mode]} (neden: ROLLOVER). "
+                     "Swap maliyeti modellenmez; Çarşamba üçlü swap için ayrı kural yoktur.",
              "tunable": True},
             {"term": "Erken Kapanış ve Yıl Sonu",
              "definition": "ABD erken kapanış günleri (3 Tem, Kara Cuma, 24 Ara) ve 24.12–02.01 penceresi. Backtestte bu günler "

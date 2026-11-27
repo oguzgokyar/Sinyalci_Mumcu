@@ -362,15 +362,13 @@ class AutopilotEngine:
     def calendar_block(self, symbol: str, now: datetime):
         """Yeni işlemi engelleyen takvim nedeni (tatil, kapalı seans, NY rollover...) ya da None."""
         cfg = self.calendar_cfg
-        if not cfg.enabled:
-            return None
         extra = None
-        if cfg.use_ff_holidays and hasattr(self.news_service, "holidays"):
+        if cfg.enabled and cfg.use_ff_holidays and hasattr(self.news_service, "holidays"):
             try:
                 extra = self.news_service.holidays()
             except Exception:
                 extra = None
-        return market_calendar.evaluate(symbol, now, cfg, extra=extra)
+        return market_calendar.evaluate(symbol, now, cfg, extra=extra, rollover_fn=self.rollover_fn)
 
     def save_circuit_breaker_config(self, cfg: CircuitBreakerConfig) -> CircuitBreakerConfig:
         """Devre kesici ayarlarını kalıcı yazar ve çalışan motora anında uygular."""
@@ -803,9 +801,6 @@ class AutopilotEngine:
                 if qualifies:
                     trades_blocked.append({"signal_uid": None, "symbol": cand.ticker, "reason": cal.code,
                                            "detail": cal.detail})
-                continue
-            # Eski sabit UTC rollover penceresi; takvim kalkanı NY saatli rollover uyguluyorsa onun yerine geçer
-            if not (self.calendar_cfg.enabled and self.calendar_cfg.rollover_ny_time) and self.rollover_fn(now_dt):
                 continue
 
             # Signal Trigger: Setup Score >= 75 and clear direction

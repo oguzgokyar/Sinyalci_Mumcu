@@ -187,3 +187,5 @@ def test_catalog_calendar_candidates_carry_b_presets():
         assert cfg["enabled"] is True
     assert json.loads(get("E14")["b_kv"]["market_calendar_guard"])["block_closed_sessions"] is False
     assert json.loads(get("E17")["b_kv"]["market_calendar_guard"])["block_holidays"] is False
+    assert json.loads(get("E18")["b_kv"]["market_calendar_guard"])["rollover_mode"] == "ny"
+    assert json.loads(get("E14")["b_kv"]["market_calendar_guard"])["rollover_mode"] == "utc_fixed"
