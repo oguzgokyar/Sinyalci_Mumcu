@@ -144,6 +144,21 @@ class CircuitBreakerConfig(BaseModel):
     override_day: Optional[str] = Field(default=None, description="Bu gün (YYYY-MM-DD) için kilit elle açıldı; ertesi gün kendiliğinden biter")
 
 
+class MarketCalendarGuardConfig(BaseModel):
+    """Piyasa takvimi kalkanı — DB KV 'market_calendar_guard'. Yalnızca YENİ işlem açılışını engeller;
+    açık pozisyon yönetimi ve radar sürer. Kapalıyken davranış eskisiyle birebir aynıdır."""
+    enabled: bool = Field(default=False, description="Kalkan aktif mi? (A/B ölçümü ve onaydan sonra açılır)")
+    block_holidays: bool = Field(default=True, description="İlgili piyasanın tam tatilinde yeni işlem açma (HOLIDAY)")
+    block_closed_sessions: bool = Field(default=True, description="Hafta sonu, CME günlük arası ve CME tatil kapanışında açma (MARKET_CLOSED)")
+    rollover_ny_time: bool = Field(default=True, description="Rollover yasağını New York saatine göre uygula: 16:50–17:15 NY (ROLLOVER)")
+    block_early_close: bool = Field(default=False, description="ABD erken kapanış günlerinde (3 Tem, Kara Cuma, 24 Ara) açma (HOLIDAY_EARLY)")
+    block_year_end: bool = Field(default=False, description="24.12–02.01 yıl sonu penceresinde açma (YEAR_END)")
+    block_weekly_open: bool = Field(default=False, description="Pazar 17:00–19:00 NY haftalık açılışta açma (WEEKLY_OPEN)")
+    markets: List[Literal["USD", "GBP", "EUR", "JPY"]] = Field(default_factory=lambda: ["USD", "GBP", "EUR", "JPY"],
+                                                               description="Tatil takvimi uygulanacak piyasalar")
+    use_ff_holidays: bool = Field(default=True, description="Canlıda ForexFactory 'Holiday' olaylarını da tatil say")
+
+
 class InstrumentSetting(BaseModel):
     pip_size: float = Field(..., description="1 Pip Değeri")
     contract_size: float = Field(..., description="Standart Lot Büyüklüğü")
