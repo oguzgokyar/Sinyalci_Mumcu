@@ -42,6 +42,25 @@ $$\text{Lot Miktarı} = \frac{\text{Risk Tutarı}}{\text{Stop Loss Mesafesi (Pip
 - **Günlük arşiv:** `daily_pnl` tablosu, `/api/v1/daily-stats`.
 - Ayrıntı: [[04_Gelisme_ve_Hafiza/Acil_Duzeltmeler_2026-11-26]].
 
+## 6. Piyasa Takvimi Kalkanı (27.11.2026)
+durum:: kodda, varsayılan kapalı (A/B + onay sonrası açılır)
+- Modül: `src/common/market_calendar.py`, saf ve deterministik (ağ yok). Canlı motor ve backtest aynı kodu çalıştırır.
+- Giriş yolunda haber kontrolünden hemen sonra çalışır: `AutopilotEngine.calendar_block()` → `market_calendar.evaluate()`. Yalnızca **yeni işlem ve sinyal** engellenir; açık pozisyon yönetimi ve radar sürer.
+- Kurallar ve neden kodları:
+
+| Kod | Kural | Varsayılan alt bayrak |
+|---|---|---|
+| `MARKET_CLOSED` | hafta sonu, CME günlük arası 17–18 NY (endekste 16:15–18), Kutsal Cuma, 25 Ara/1 Oca, ABD tatilinde 13:00 NY sonrası CME | açık |
+| `HOLIDAY` | ilgili piyasanın tam tatili: US/NYSE, UK, TARGET2, Japonya (tam liste) + ad-hoc + FF "Holiday" (canlı); UTC günü | açık |
+| `ROLLOVER` | 16:50–17:15 NY (yaz saati uyumlu); açıkken eski sabit 20:50–21:15 UTC kuralının yerine geçer | açık |
+| `HOLIDAY_EARLY` | ABD erken kapanış günleri | kapalı |
+| `YEAR_END` | 24.12–02.01 | kapalı |
+| `WEEKLY_OPEN` | Pazar 17–19 NY | kapalı |
+
+- Ayar: `MarketCalendarGuardConfig`, KV `market_calendar_guard`. Uçlar: `GET/PUT /api/v1/operations/market-calendar` (birleştirerek kaydeder; yaklaşan tatiller ve sembollerin anlık durumunu da döner). Strateji sekmesinde "6. Piyasa Takvimi Kalkanı" akordiyonu; Backtest Lab'da `market_calendar_guard` canlı bayrağı (motora anında uygulanır); Bilgi Bankası bölümü.
+- Gerekçe ve ölçüm: [[04_Gelisme_ve_Hafiza/Tatil_Etkisi_Analizi_2026-11-27]] · katalog E14 / E14b–d / E17 / E18.
+- Bilinen eksik: FF haber karartması hâlâ yalnızca `HIGH` etkiyi engelliyor. Bilgi Bankası'ndaki eski "Rollover 20:45–22:15 UTC / Çarşamba XAU long bloke" metni kodla uyuşmuyor (Çarşamba kuralı uygulanmıyor).
+
 ## İlgili Notlar
 - [[01_Mimari/Durum_Makinesi_FSM]] — Pozisyon takip adımları.
 - [[03_AI_ve_Filtreler/Haber_Kalkani_ve_Swap_Yonetimi]] — Swap ve seans korumaları.
