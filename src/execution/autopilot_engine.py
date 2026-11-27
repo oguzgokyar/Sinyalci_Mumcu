@@ -52,9 +52,9 @@ def day_label(day_start: datetime, boundary: str = "utc") -> str:
     return (day_start.astimezone(timezone.utc) + shift).date().isoformat()
 
 
-def generate_signal_uid(symbol: str) -> str:
+def generate_signal_uid(symbol: str, now: Optional[datetime] = None) -> str:
     """Generates unique tracking UID: e.g. #SIG-XAU-2611-9F2B"""
-    now = datetime.now(timezone.utc)
+    now = now or _utcnow()
     sym_short = symbol[:3].upper()
     date_part = now.strftime("%y%m")
     hex_part = uuid.uuid4().hex[:4].upper()
@@ -209,6 +209,13 @@ class AutopilotState(BaseModel):
     generate_signals_when_locked: bool = True
 
 
+class _ModuleClock:
+    """Varsayılan saat: modül düzeyindeki _utcnow (testler onu sabitleyebilir)."""
+
+    def now(self) -> datetime:
+        return _utcnow()
+
+
 class AutopilotEngine:
     """
     Autonomous Trading & Paper Trading Manager for Sinyalci Mumcu.
@@ -220,7 +227,15 @@ class AutopilotEngine:
     - Daily Drawdown Circuit Breaker & News/Rollover guards
     """
 
-    def __init__(self, db: DatabaseManager, screener: ScreenerEngine, news_service: Optional[NewsService] = None):
+    def __init__(self, db: DatabaseManager, screener: ScreenerEngine, news_service: Optional[NewsService] = None,
+                 clock: Optional[Any] = None, price_source: Optional[Any] = None,
+                 uid_fn: Optional[Any] = None, rollover_fn: Optional[Any] = None):
+        # Portlar (BT2): canlıda varsayılanlar bugünkü davranışın aynısı; backtest SimClock, geçmiş fiyat,
+        # deterministik UID ve kendi rollover fonksiyonunu verir. Karar kodu iki ortamda da aynıdır.
+        self.clock = clock or _ModuleClock()
+        self.price_source = price_source
+        self.uid_fn = uid_fn or (lambda sym: generate_signal_uid(sym, self.clock.now()))
+        self.rollover_fn = rollover_fn or (lambda dt: is_in_rollover_window(dt))
         self.db = db
         self.screener = screener
         # Tek haber kaynağı (A5): routes.py kokpitle aynı örneği verir
@@ -238,7 +253,7 @@ class AutopilotEngine:
     def set_symbol_cooldown(self, symbol: str, minutes: Optional[float] = None):
         """Sets re-entry cooldown on a symbol to prevent immediate duplicate trades (defaults to configured minutes, e.g. 1.0 min)."""
         dur = self.reentry_cooldown_min if minutes is None else minutes
-        now = datetime.now(timezone.utc)
+        now = self.clock.now()
         self.symbol_cooldowns[symbol.upper()] = now + timedelta(minutes=dur)
         self._persist_cooldowns()
 
@@ -256,7 +271,7 @@ class AutopilotEngine:
         self.db.set_kv(COOLDOWNS_KV_KEY, json.dumps(data))
 
     def _load_cooldowns(self):
-        now = datetime.now(timezone.utc)
+        now = self.clock.now()
         try:
             raw = json.loads(self.db.get_kv(COOLDOWNS_KV_KEY, "") or "{}")
             self.symbol_cooldowns = {
@@ -268,7 +283,7 @@ class AutopilotEngine:
     def is_in_cooldown(self, symbol: str, current_time: Optional[datetime] = None) -> bool:
         """Returns True if symbol is within the re-entry cooldown window."""
         if current_time is None:
-            current_time = datetime.now(timezone.utc)
+            current_time = self.clock.now()
         expiry = self.symbol_cooldowns.get(symbol.upper())
         if expiry and current_time < expiry:
             return True
@@ -320,7 +335,7 @@ class AutopilotEngine:
         return f"{cand.ticker.upper()}|{cand.setup}|{cand.ob_created_at}|{round(cand.ob_top, 5)}|{round(cand.ob_bottom, 5)}"
 
     def _load_traded_zones(self):
-        cutoff = datetime.now(timezone.utc) - TRADED_ZONE_TTL
+        cutoff = self.clock.now() - TRADED_ZONE_TTL
         try:
             raw = json.loads(self.db.get_kv(TRADED_ZONES_KV_KEY, "") or "{}")
             self.traded_zones = {k: v for k, v in raw.items() if datetime.fromisoformat(v) > cutoff}
@@ -328,7 +343,7 @@ class AutopilotEngine:
             self.traded_zones = {}
 
     def _mark_zone_traded(self, key: str):
-        self.traded_zones[key] = datetime.now(timezone.utc).isoformat()
+        self.traded_zones[key] = self.clock.now().isoformat()
         self.db.set_kv(TRADED_ZONES_KV_KEY, json.dumps(self.traded_zones))
 
     def save_circuit_breaker_config(self, cfg: CircuitBreakerConfig) -> CircuitBreakerConfig:
@@ -340,7 +355,7 @@ class AutopilotEngine:
     def override_circuit_breaker_today(self, active: bool = True) -> CircuitBreakerConfig:
         """Bugünkü kilidi elle açar (ertesi gün kendiliğinden biter) veya geri alır."""
         boundary = self.circuit_cfg.day_boundary
-        day_key = day_label(compute_day_start(datetime.now(timezone.utc), boundary), boundary)
+        day_key = day_label(compute_day_start(self.clock.now(), boundary), boundary)
         cfg = self.circuit_cfg.model_copy(update={"override_day": day_key if active else None})
         return self.save_circuit_breaker_config(cfg)
 
@@ -440,6 +455,10 @@ class AutopilotEngine:
         from src.ingestion.live_feed import SYMBOL_ALIAS_MAP, fetch_biquote_quote
 
         sym = symbol.strip().upper()
+        # Backtest/enjekte fiyat kaynağı: canlı akış katmanları atlanır
+        if self.price_source is not None:
+            p = self.price_source(sym)
+            return float(p) if p and p > 0 else float(fallback_price or 0.0)
         api_sym = SYMBOL_ALIAS_MAP.get(sym, sym)
 
         # 1. WebSocket Tick (sub-second)
@@ -475,7 +494,7 @@ class AutopilotEngine:
         """Calculates live floating PnL, target USD, pip distance and elapsed holding time."""
         open_trades = self.db.get_open_trades()
         positions = []
-        now_dt = datetime.now(timezone.utc)
+        now_dt = self.clock.now()
 
         for t in open_trades:
             sym = t["symbol"]
@@ -566,7 +585,7 @@ class AutopilotEngine:
         target_amount = round(risk_amount * 2.0, 2)
 
         # Günlük Devre Kesici Kontrolü (yalnızca bugünün kapanışları + yüzen PnL)
-        now_dt = datetime.now(timezone.utc)
+        now_dt = self.clock.now()
         daily = self._daily_totals(now_dt)
         daily_net = daily["loss"] + daily["profit"] + unrealized_pnl
         daily_loss_limit = -(self.initial_balance * (self.daily_drawdown_limit_pct / 100.0))
@@ -640,7 +659,7 @@ class AutopilotEngine:
         self._cycle_ctx.setdefault("prices", {})[cand.ticker] = live
         if not live or live <= 0:
             return False, 0.0, "NO_LIVE_PRICE"
-        now = _utcnow()
+        now = self.clock.now()
         if cand.bar_time:
             try:
                 bar_dt = datetime.fromisoformat(cand.bar_time)
@@ -665,7 +684,7 @@ class AutopilotEngine:
         if not hasattr(self, "_cycle_lock"):
             self._cycle_lock = asyncio.Lock()
         if self._cycle_lock.locked():
-            return {"status": "busy", "timestamp": datetime.now(timezone.utc).isoformat()}
+            return {"status": "busy", "timestamp": self.clock.now().isoformat()}
         async with self._cycle_lock:
             result = await self._run_cycle_impl()
             self._write_journal(result)
@@ -684,7 +703,7 @@ class AutopilotEngine:
                     bars[sym] = self.journal.bars_entry(sym, rows[:-1], rows[-1])
             open_trades = self.db.get_open_trades()
             record = {
-                "ts": ctx.get("now", datetime.now(timezone.utc)).isoformat(),
+                "ts": ctx.get("now", self.clock.now()).isoformat(),
                 "candidates": [c.model_dump() for c in ctx.get("candidates", [])],
                 "prices": ctx.get("prices", {}),
                 "bars": bars,
@@ -714,7 +733,7 @@ class AutopilotEngine:
 
         self.screener.watchlist = self.get_watchlist()
         candidates = await self.screener.scan_all()
-        now_dt = datetime.now(timezone.utc)
+        now_dt = self.clock.now()
         self._cycle_ctx = {"now": now_dt, "candidates": list(candidates), "prices": {}}
 
         # 1. Manage Open Trades (FSM transitions & SL/TP exits) ALWAYS runs!
@@ -748,12 +767,12 @@ class AutopilotEngine:
                 continue
 
             qualifies = cand.score >= 75 and cand.setup in ["BUY", "SELL"] and cand.price > 0
-            news_reason = self.news_service.blocks_new_trade(cand.ticker)
+            news_reason = self.news_service.blocks_new_trade(cand.ticker, now=now_dt)
             if news_reason:
                 if qualifies:
                     trades_blocked.append({"signal_uid": None, "symbol": cand.ticker, "reason": news_reason})
                 continue
-            if is_in_rollover_window(now_dt):
+            if self.rollover_fn(now_dt):
                 continue
 
             # Signal Trigger: Setup Score >= 75 and clear direction
@@ -783,7 +802,7 @@ class AutopilotEngine:
                 tp1 = round(price + (sl_dist * 2.0) if direction == "BUY" else price - (sl_dist * 2.0), 5)
                 tp2 = round(price + (sl_dist * 4.0) if direction == "BUY" else price - (sl_dist * 4.0), 5)
 
-                signal_uid = generate_signal_uid(cand.ticker)
+                signal_uid = self.uid_fn(cand.ticker)
                 expires_at = (
                     compute_expires_at(now_dt, cand.ticker, self.signal_cfg).isoformat()
                     if self.signal_cfg.enabled else None
@@ -846,7 +865,7 @@ class AutopilotEngine:
     def evaluate_signal_now(self, sig: Dict[str, Any], now_dt: Optional[datetime] = None,
                             live_price: Optional[float] = None, setup_lost: bool = False):
         """Bir sinyal kaydını canlı fiyatla değerlendirir. live_price verilmezse canlı tick çekilir (önbelleksiz)."""
-        now_dt = now_dt or datetime.now(timezone.utc)
+        now_dt = now_dt or self.clock.now()
         if live_price is None:
             p = self.get_realtime_price(sig["symbol"], fallback_price=None, allow_cache=False)
             live_price = p if p and p > 0 else None

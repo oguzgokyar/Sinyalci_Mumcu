@@ -21,7 +21,11 @@ class DatabaseManager:
     - DuckDB: cold time-series bar archive, backtest data, feature store.
     """
 
-    def __init__(self, sqlite_path: str = "data/sinyalci.db", duckdb_path: str = "data/analytics.duckdb"):
+    def __init__(self, sqlite_path: str = "data/sinyalci.db", duckdb_path: str = "data/analytics.duckdb",
+                 clock: Optional[Any] = None):
+        # Saat portu: canlıda gerçek saat; backtest'te SimClock (kayıt zaman damgaları simülasyon saatinden)
+        from src.common.clock import SystemClock
+        self.clock = clock or SystemClock()
         self.sqlite_path = Path(sqlite_path)
         self.duckdb_path = Path(duckdb_path)
         self._duckdb_lock = threading.Lock()
@@ -173,7 +177,7 @@ class DatabaseManager:
         fsm_state: str = "IN_POSITION",
         signal_uid: Optional[str] = None
     ) -> int:
-        now_str = datetime.now(timezone.utc).isoformat()
+        now_str = self.clock.now().isoformat()
         with sqlite3.connect(self.sqlite_path) as conn:
             cursor = conn.cursor()
             cursor.execute("""
@@ -213,7 +217,7 @@ class DatabaseManager:
         exit_reason: str
     ) -> bool:
         """İşlemi kapatır. Zaten kapalıysa dokunmaz ve False döner (çift kapanış koruması)."""
-        now_str = datetime.now(timezone.utc).isoformat()
+        now_str = self.clock.now().isoformat()
         with sqlite3.connect(self.sqlite_path) as conn:
             cur = conn.execute("""
                 UPDATE trades
@@ -282,7 +286,7 @@ class DatabaseManager:
         for f in self._DAILY_JSON_FIELDS:
             if f in data and not isinstance(data[f], str) and data[f] is not None:
                 data[f] = json.dumps(data[f], ensure_ascii=False)
-        data["updated_at"] = datetime.now(timezone.utc).isoformat()
+        data["updated_at"] = self.clock.now().isoformat()
         cols = list(data.keys())
         placeholders = ", ".join("?" for _ in cols)
         updates = ", ".join(f"{c} = excluded.{c}" for c in cols if c != "day")
@@ -360,7 +364,7 @@ class DatabaseManager:
         signal_uid: Optional[str] = None,
         expires_at: Optional[str] = None
     ) -> int:
-        now_dt = datetime.now(timezone.utc)
+        now_dt = self.clock.now()
         now_str = now_dt.isoformat()
         with sqlite3.connect(self.sqlite_path) as conn:
             cursor = conn.cursor()
@@ -405,7 +409,7 @@ class DatabaseManager:
             return [dict(row) for row in cursor.fetchall()]
 
     def update_signal_status(self, signal_id: int, status: str):
-        now_str = datetime.now(timezone.utc).isoformat()
+        now_str = self.clock.now().isoformat()
         with sqlite3.connect(self.sqlite_path) as conn:
             conn.execute("""
                 UPDATE signals SET status = ?, closed_at = ? WHERE id = ?
@@ -423,7 +427,7 @@ class DatabaseManager:
             return dict(row) if row else None
 
     def expire_signal(self, signal_id: int, reason: str):
-        now_str = datetime.now(timezone.utc).isoformat()
+        now_str = self.clock.now().isoformat()
         with sqlite3.connect(self.sqlite_path) as conn:
             conn.execute("""
                 UPDATE signals SET status = 'EXPIRED', invalidation_reason = ?, closed_at = ?
@@ -456,7 +460,7 @@ class DatabaseManager:
             return len(rows)
 
     def get_signal_lifecycle_stats(self, days: int = 7) -> Dict[str, Any]:
-        since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+        since = (self.clock.now() - timedelta(days=days)).isoformat()
         with sqlite3.connect(self.sqlite_path) as conn:
             rows = conn.execute("""
                 SELECT status, invalidation_reason, created_at, closed_at FROM signals
