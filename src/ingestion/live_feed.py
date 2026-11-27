@@ -142,6 +142,8 @@ class LiveMarketEngine:
         self.last_hmm_fit_bar_time: Optional[datetime] = None
         self.is_hmm_fitted: bool = False
         self.fast_current_price: Optional[float] = None
+        # Takvim kararı (tatil/kapalı seans/rollover) otopilottan gelir: calendar_block(sym, now), calendar_cfg
+        self.calendar_source = None
 
         # Real-time WebSocket Client for tick push
         self.symbol_spreads: Dict[str, float] = {}
@@ -324,7 +326,19 @@ class LiveMarketEngine:
         tick_price = latest_tick.get("mid") or latest_tick.get("bid")
         current_price = tick_price or self.fast_current_price or (bars[-1].close if bars else 0.0)
         in_news_blackout = self.news_guard.is_in_blackout(self.primary_symbol)
-        in_rollover = is_in_rollover_window()
+        from src.common import market_calendar
+        now_utc = datetime.now(timezone.utc)
+        src_cal = self.calendar_source
+        roll_mode = src_cal.calendar_cfg.rollover_mode if src_cal is not None else "utc_fixed"
+        in_rollover = market_calendar.in_rollover(now_utc, roll_mode)
+        cal_block = None
+        if src_cal is not None:
+            try:
+                b = src_cal.calendar_block(self.primary_symbol, now_utc)
+                if b is not None and b.code != "ROLLOVER":
+                    cal_block = {"code": b.code, "detail": b.detail}
+            except Exception:
+                cal_block = None
         spread_pips = self.symbol_spreads.get(self.primary_symbol) or latest_tick.get("spread_pips", 0.0)
 
         upcoming_news = self.news_guard.get_upcoming_events(self.primary_symbol, hours_ahead=12)
@@ -369,7 +383,9 @@ class LiveMarketEngine:
             "guards": {
                 "news_blackout": in_news_blackout,
                 "swap_rollover": in_rollover,
-                "trading_allowed": not (in_news_blackout or in_rollover),
+                "calendar_block": cal_block,
+                "next_rollover_utc": market_calendar.next_rollover(now_utc, roll_mode).isoformat(),
+                "trading_allowed": not (in_news_blackout or in_rollover or cal_block),
                 "upcoming_news": upcoming_news[:3]
             },
             "updated_at": self.last_update_time.isoformat() if self.last_update_time else None

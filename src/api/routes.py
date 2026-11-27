@@ -41,6 +41,7 @@ news_service.apply_blackout_minutes(_shields.news_blackout_before_min, _shields.
 live_engine = LiveMarketEngine(primary_symbol="EURUSD", benchmark_symbol="DXY", news_service=news_service)
 screener_engine = ScreenerEngine()
 autopilot_engine = AutopilotEngine(db=db, screener=screener_engine, news_service=news_service)
+live_engine.calendar_source = autopilot_engine   # kokpit kalkan kartı = otopilotun takvim kararı (tek kaynak)
 autopilot_engine.live_engine = live_engine
 is_bot_paused = False
 
@@ -709,11 +710,6 @@ def get_knowledge_base():
                         "term": "1:2.0R TP1 ve Breakeven Disiplini",
                         "definition": "İlk hedef risk edilen tutarın 2 katıdır. Bu noktada pozisyonun %50'si nakde çevrilir (+1.0R kâr) ve Stop Loss giriş fiyatına çekilir.",
                         "rule": "Bu kural uygulandığında, işlem daha sonra tersine dönüp stop olsa dahi portföy o işlemden asla zarar edemez (Pozitif Matematiksel Beklenti)."
-                    },
-                    {
-                        "term": "Gece Rollover & Çarşamba 3x Swap Kalkanı",
-                        "definition": "Her gece 20:45-22:15 UTC arası broker spreadleri 5-10 katına çıkar. Çarşamba geceleri ise hafta sonu swapı peşin kesilir.",
-                        "rule": "Swap kalkanı bu saatlerde emir vermez ve Çarşamba 17:00'den sonra Altın Long işlemlerini bloke ederek gizli maliyetleri sıfırlar."
                     }
                 ]
             },

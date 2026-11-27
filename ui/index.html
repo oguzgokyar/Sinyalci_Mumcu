@@ -144,9 +144,10 @@
         <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
           <span id="news-guard" class="text-[11px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-1.5 py-0.5 rounded font-bold">Haber: Açık</span>
           <span id="swap-guard" class="text-[11px] bg-gray-800 text-gray-300 border border-gray-700 px-1.5 py-0.5 rounded font-bold">Swap: Güvenli</span>
+          <span id="calendar-guard" class="text-[11px] bg-gray-800 text-gray-300 border border-gray-700 px-1.5 py-0.5 rounded font-bold" title="Piyasa takvimi kalkanı (Strateji › 6)">Takvim: -</span>
         </div>
         <div class="text-[11px] text-gray-400 mt-2">
-          Sonraki Rollover: <span class="font-bold text-amber-400 font-num">20:45 UTC</span>
+          Sonraki Rollover: <span id="next-rollover" class="font-bold text-amber-400 font-num">-</span>
         </div>
       </div>
     </div>
@@ -1327,6 +1328,20 @@
           } else {
             swapEl.innerText = "Swap: Güvenli";
             swapEl.className = "text-[11px] bg-gray-800 text-gray-300 border border-gray-700 px-1.5 py-0.5 rounded font-bold";
+          }
+
+          const calEl = document.getElementById('calendar-guard');
+          if (calEl) {
+            const cb = data.guards.calendar_block;
+            const lbl = { HOLIDAY: 'Tatil', MARKET_CLOSED: 'Kapalı seans', HOLIDAY_EARLY: 'Erken kapanış', YEAR_END: 'Yıl sonu', WEEKLY_OPEN: 'Haftalık açılış' };
+            calEl.innerText = cb ? `Takvim: ${lbl[cb.code] || cb.code}` : 'Takvim: Açık';
+            calEl.title = cb ? `${cb.detail} — yeni işlem açılmaz` : 'Piyasa takvimi kalkanı (Strateji › 6)';
+            calEl.className = 'text-[11px] px-1.5 py-0.5 rounded font-bold border ' + (cb ? 'bg-rose-950 text-rose-300 border-rose-800' : 'bg-gray-800 text-gray-300 border-gray-700');
+          }
+          const nrEl = document.getElementById('next-rollover');
+          if (nrEl && data.guards.next_rollover_utc) {
+            const d = new Date(data.guards.next_rollover_utc);
+            nrEl.innerText = `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} UTC`;
           }
 
           // News Alert Banner update

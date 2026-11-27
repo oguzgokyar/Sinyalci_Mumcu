@@ -50,3 +50,16 @@ def test_knowledge_has_market_calendar_section_reflecting_config(client):
     assert {"Tatil Kalkanı", "Kapalı Seans", "Rollover", "Haftalık Açılış"} <= set(terms)
     assert "AÇIK" in text and "20:50–21:15 UTC" in text and "Şükran" in text
     assert all(i.get("tunable") for i in sec["items"])
+
+
+def test_knowledge_has_no_stale_handwritten_time_rules(client):
+    """Elle yazılmış 'Rollover 20:45–22:15 / Çarşamba XAU long' maddesi koddan üretilen bölümle çelişiyordu."""
+    text = str(client.get("/api/v1/knowledge").json())
+    assert "20:45" not in text and "Çarşamba 17:00" not in text and "3x Swap Kalkanı" not in text
+
+
+def test_cockpit_html_has_live_rollover_and_calendar_badge():
+    from pathlib import Path
+    html = Path("ui/index.html").read_text(encoding="utf-8")
+    assert 'id="next-rollover"' in html and 'id="calendar-guard"' in html
+    assert "20:45 UTC</span>" not in html

@@ -73,3 +73,21 @@ def test_rollover_window_detection():
     dt_normal = datetime(2026, 11, 24, 14, 30, tzinfo=timezone.utc)
     assert is_in_rollover_window(dt_normal) is False
 
+
+
+def test_cockpit_guards_use_same_calendar_source_as_autopilot():
+    """Kokpit 'Piyasa Kalkanları' kartı otopilotla aynı takvim kararını gösterir (tek kaynak)."""
+    from datetime import datetime, timezone, timedelta
+    from types import SimpleNamespace
+    from src.common.market_calendar import Block
+    from src.common.settings_schema import MarketCalendarGuardConfig
+    engine = LiveMarketEngine(primary_symbol="EURUSD")
+    t0 = datetime.now(timezone.utc) - timedelta(hours=30)
+    engine.cached_bars[TimeFrame.H1] = [OHLCVBar(symbol="EURUSD", timeframe=TimeFrame.H1, timestamp=t0 + timedelta(hours=i),
+                                                 open=1.1, high=1.101, low=1.099, close=1.1, volume=1.0) for i in range(25)]
+    engine.calendar_source = SimpleNamespace(calendar_cfg=MarketCalendarGuardConfig(enabled=True),
+                                             calendar_block=lambda s, now: Block("HOLIDAY", "USD Noel"))
+    g = engine.get_market_state(TimeFrame.H1)["guards"]
+    assert g["calendar_block"] == {"code": "HOLIDAY", "detail": "USD Noel"}
+    assert g["trading_allowed"] is False
+    assert g["next_rollover_utc"].endswith("20:50:00+00:00")
