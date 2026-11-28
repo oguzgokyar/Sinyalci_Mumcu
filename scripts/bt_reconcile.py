@@ -109,7 +109,7 @@ def main():
         lines += [f"- {t['symbol']} {t['direction']} {_tsi(t['entry_time'])} → {t.get('exit_reason')}"
                   for t in rec["bt_only"]] or ["—"]
         lines += ["", "## Açıklamalar", "", "_Her uyumsuzluk tek tek açıklanır (veri farkı / kadans / durum)._", ""]
-        p = ROOT / "vault" / "04_Gelisme_ve_Hafiza" / f"BT_Mutabakat_{until.date()}.md"
+        p = ROOT / "vault" / "04_Gelisme_ve_Hafiza" / f"BT_Mutabakat_{until:%Y-%m-%d_%H%M}.md"   # saatli: aynı günün önceki raporunu ezmez
         p.write_text("\n".join(lines), encoding="utf-8")
         print(f"Rapor: {p}")
 
