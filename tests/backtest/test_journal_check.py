@@ -45,3 +45,13 @@ def test_journal_replay_detects_divergence(tmp_path, monkeypatch):
     from src.backtest.journal_check import check_file
     rep = check_file(_write(tmp_path, monkeypatch, tamper=True))
     assert not rep["ok"] and rep["mismatches"][0]["symbol"] == "EURUSD" and "score" in rep["mismatches"][0]["fields"]
+
+
+def test_entry_gate_runtime_fields_are_not_scoring_mismatches():
+    """drift_atr / feed_stale giriş kapısında canlı fiyatla, puanlamadan SONRA yazılır; yeniden puanlama bunları üretmez.
+    27.11: 391 'sapmanın' tamamı drift_atr idi (puan/yön/setup birebir aynıydı)."""
+    from src.backtest.journal_check import _diff
+    live = {"score": 80, "setup": "BUY", "drift_atr": 0.008, "feed_stale": True, "updated_at": "x"}
+    replay = {"score": 80, "setup": "BUY", "drift_atr": None, "feed_stale": False, "updated_at": "y"}
+    assert _diff(live, replay) == []
+    assert _diff(dict(live, score=75), replay) == ["score"]

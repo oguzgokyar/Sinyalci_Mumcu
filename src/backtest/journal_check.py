@@ -1,7 +1,7 @@
 """V5: canlı karar günlüğünü (data/journal/*.jsonl.gz) aynı çekirdekle yeniden puanlar.
 
 Canlı ve backtest aynı `score_bars` fonksiyonunu kullandığı için her aday birebir aynı çıkmalıdır;
-fark bir bağlantı (wiring) hatasıdır. `updated_at` karşılaştırılmaz (tarama zamanı).
+fark bir bağlantı (wiring) hatasıdır. `updated_at` ve giriş kapısı alanları (`drift_atr`, `feed_stale`) karşılaştırılmaz.
 """
 import gzip
 import json
@@ -12,7 +12,9 @@ from typing import Any, Dict, List
 from src.common.types import OHLCVBar, TimeFrame
 from src.execution.screener_engine import score_bars
 
-SKIP_FIELDS = {"updated_at"}
+# updated_at: tarama zamanı. drift_atr / feed_stale: giriş kapısı (_entry_gate) bunları canlı fiyatla, puanlamadan
+# SONRA aday nesnesine yazar; yeniden puanlama (score_bars) üretmez → karar çekirdeğinin çıktısı değildir.
+SKIP_FIELDS = {"updated_at", "drift_atr", "feed_stale"}
 
 
 def _bars(sym: str, rows: List[Dict[str, Any]]) -> List[OHLCVBar]:

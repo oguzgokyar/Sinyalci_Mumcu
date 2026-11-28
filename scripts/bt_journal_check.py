@@ -1,7 +1,8 @@
-"""V5 gece kontrolü: dünün karar günlüğünü aynı çekirdekle yeniden puanlar; sapma varsa Telegram uyarısı.
+"""V5 parite kontrolü: bir günün karar günlüğünü aynı çekirdekle yeniden puanlar.
+Telegram uyarısı yalnızca --telegram ile gönderilir (gece cron'u kurulu değil; elle çalıştırma sessizdir).
 
-  PYTHONPATH=. .venv/bin/python scripts/bt_journal_check.py            # dün (UTC)
-  PYTHONPATH=. .venv/bin/python scripts/bt_journal_check.py --day 2026-11-27 --no-telegram
+  PYTHONPATH=. .venv/bin/python scripts/bt_journal_check.py                       # dün (UTC), mesaj yok
+  PYTHONPATH=. .venv/bin/python scripts/bt_journal_check.py --day 2026-11-27 --telegram
 Sonuç data/journal/check_<gün>.json dosyasına yazılır (Backtest Lab durum şeridi okur).
 """
 import argparse
@@ -44,7 +45,8 @@ def _telegram(text: str) -> None:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--day", default=(datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%d"))
-    ap.add_argument("--no-telegram", action="store_true")
+    ap.add_argument("--telegram", action="store_true", help="sapma varsa Telegram uyarısı gönder (varsayılan: gönderme)")
+    ap.add_argument("--no-telegram", action="store_true", help="eski bayrak; artık varsayılan davranış")
     a = ap.parse_args()
     f = journal_dir() / f"{a.day}.jsonl.gz"
     if not f.exists():
@@ -57,7 +59,7 @@ def main():
     out.write_text(json.dumps(rep, ensure_ascii=False, indent=1, default=str))
     print(json.dumps({k: rep[k] for k in ("day", "ok", "records", "candidates")} | {"mismatch": len(rep["mismatches"])},
                      ensure_ascii=False))
-    if not rep["ok"] and not a.no_telegram:
+    if not rep["ok"] and a.telegram and not a.no_telegram:
         first = rep["mismatches"][0] if rep["mismatches"] else {}
         _telegram(f"⚠️ Sinyalci V5 parite kontrolü {a.day}: {len(rep['mismatches'])} sapma / {rep['candidates']} aday"
                   f"{' · ilk: ' + first['symbol'] + ' ' + ','.join(first['fields']) if first else ' · ' + rep.get('error', '')}")
