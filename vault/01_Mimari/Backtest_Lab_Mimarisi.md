@@ -63,14 +63,14 @@ Amaç: strateji/risk değişikliklerini **canlı motorun kendi koduyla**, gelece
 - Haber arşivi: her FF senkronunda haftalık dosya.
 
 ## API — `src/api/bt_routes.py` (`/api/v1/bt`)
-`GET /status` · `GET /catalog` · `GET/POST /experiments` · `GET /experiments/{code}` · `POST /experiments/{code}/run` (409: zaten çalışıyor) · `POST /experiments/{code}/holdout` (400 onay, 409 ikinci açılış) · `GET /jobs/{id}` · `GET /runs`, `/runs/{id}`, `/trades`, `/blocked`, `/equity` · `GET /bars` (≤ 14 gün, tekrar oynatma) · `GET/PUT /live-flags` (onaylı) · `GET /live-monitor`.
-- Ağır iş API sürecinde değil: `nice -n 15 scripts/bt.py compare … --job <id>` ayrı süreç; ilerleme `data/bt_jobs/<id>.json`; WS olayı **`bt_job_progress`** (~6 sn, `main.py` döngüsü), yedek 5 sn yoklama.
+`GET /status` (+ `external_runs`: terminalden başlatılmış, `--job`'suz `bt.py run|compare` süreçleri, `/proc` taraması) · `POST /base-run` `{mode: fast|5m}` (temel koşu BASE_FAST/BASE.yaml; 409: başka bir iş ya da terminal koşusu çalışıyor) · `GET /catalog` · `GET/POST /experiments` · `GET /experiments/{code}` · `POST /experiments/{code}/run` (409: zaten çalışıyor) · `POST /experiments/{code}/holdout` (400 onay, 409 ikinci açılış) · `GET /jobs/{id}` · `GET /runs`, `/runs/{id}`, `/trades`, `/blocked`, `/equity` · `GET /bars` (≤ 14 gün, tekrar oynatma) · `GET/PUT /live-flags` (onaylı) · `GET /live-monitor`.
+- Ağır iş API sürecinde değil: `nice -n 15 scripts/bt.py compare|run … --job <id>` ayrı süreç; ilerleme `data/bt_jobs/<id>.json`; WS olayı **`bt_job_progress`** (~6 sn, `main.py` döngüsü), yedek 5 sn yoklama.
 - Aynı A/B kolları (ör. hızlı modda E01) ön kayıtta reddedilir: H1 kapanışında oluşan mum yoktur.
 
 ## Arayüz — "Backtest Lab" sekmesi (`ui/index.html` `#tab-btlab`, `ui/bt.js`)
 1. Durum şeridi: sembol × ay kapsama haritası (HistData/Dukascopy/kısmi, kilitli çerçeve), V1–V8, gece paritesi, indirici.
 2. Karar defteri: 16 aday (E01–E16), durum, ΔR, GA, kilit kullanımı.
-3. Yeni deney: aday, semboller, dönem (≤ 2026-08), mod, B farkı (kapanmış mum / KV JSON), hipotez → ön kayıt + çalıştır, ilerleme + kalan süre.
+3. **Temel koşu** (27.11): mod seçimi (hızlı ~15 dk / 5 dk 6+ saat) + "Temel koşuyu başlat". Aynı anda tek koşu; terminal koşusu varsa düğme pasif ve neden yazılı. Bitince sonuç kartı o koşuyu açar. Yeni deney: aday, semboller, dönem (≤ 2026-08), mod, B farkı (kapanmış mum / KV JSON), hipotez → ön kayıt + çalıştır, ilerleme + kalan süre.
 4. Sonuç: kartlar (n, beklenti+GA, toplam R, düşüş, rastgele tabana fark, maliyetsiz, maliyet ×1/×1,5/×2, V3), Δ GA çubuğu, A/B sermaye eğrisi, walk-forward çubukları, sembol/yıl/engelleme kırılımları.
 5. İşlem tekrar oynatma: mum grafiği + giriş/SL/TP, "B'de yok · neden".
 6. Kilitli dönem paneli (kod yazarak + onay). 7. Canlı izleme + canlı bayraklar.
