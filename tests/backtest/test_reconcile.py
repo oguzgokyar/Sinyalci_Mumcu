@@ -93,3 +93,15 @@ def test_seed_from_live_reconstructs_state_at_since(tmp_path):
     o = sim.get_open_trades()
     assert len(o) == 1 and o[0]["entry_time"] == T0.isoformat() and o[0]["symbol"] == "USDJPY"
     assert json.loads(sim.get_kv("symbol_cooldowns"))["EURUSD"].startswith("2026-03-02T10:05")
+
+
+def test_reconcile_cli_kv_overrides_restore_window_config():
+    """V4: canlı KV bugünkünü verir; pencerede geçerli ayar --kv KEY=JSON ile geri yüklenir."""
+    from scripts.bt_reconcile import apply_kv_overrides
+    kv = {"market_calendar_guard": '{"enabled": true}', "reentry_cooldown_min": "15"}
+    out = apply_kv_overrides(kv, ['market_calendar_guard={"enabled": false}'])
+    assert out["market_calendar_guard"] == '{"enabled": false}' and out["reentry_cooldown_min"] == "15"
+    assert kv["market_calendar_guard"] == '{"enabled": true}'            # girdi değişmez
+    import pytest
+    with pytest.raises(SystemExit):
+        apply_kv_overrides(kv, ["bozuk"])

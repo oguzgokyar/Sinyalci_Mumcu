@@ -36,6 +36,17 @@ def _tsi(iso: str) -> str:
     return (datetime.fromisoformat(iso) + timedelta(hours=3)).strftime("%d.%m %H:%M")
 
 
+def apply_kv_overrides(kv: dict, items) -> dict:
+    """Canlı KV bugünün ayarıdır; pencerede geçerli olan değer KEY=JSON ile geri yüklenir (girdi değişmez)."""
+    out = dict(kv)
+    for it in items or []:
+        if "=" not in it:
+            raise SystemExit(f"--kv KEY=DEĞER bekleniyor: {it}")
+        k, v = it.split("=", 1)
+        out[k.strip()] = v
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--since", default="2026-11-26T00:17")
@@ -43,11 +54,15 @@ def main():
     ap.add_argument("--cadence", type=int, default=1)
     ap.add_argument("--tol", type=float, default=20.0)
     ap.add_argument("--report", action="store_true")
+    ap.add_argument("--kv", action="append", default=[],
+                    help='pencerede geçerli ayar, ör. --kv \'market_calendar_guard={"enabled": false}\'')
     a = ap.parse_args()
     since = _utc(a.since)
     until = _utc(a.until) if a.until else datetime.now(timezone.utc).replace(second=0, microsecond=0)
 
-    kv = live_kv_snapshot(LIVE_DB)
+    kv = apply_kv_overrides(live_kv_snapshot(LIVE_DB), a.kv)
+    if a.kv:
+        print(f"KV geçersiz kılma (pencere ayarı): {a.kv}", flush=True)
     cooldown = float(kv.get("reentry_cooldown_min", "1.0"))
     state = live_state_at(LIVE_DB, since, cooldown)
     conn = sqlite3.connect(f"file:{LIVE_DB}?mode=ro", uri=True)
@@ -77,6 +92,7 @@ def main():
                  f"- giris_uyumu:: {rec['entry_match_rate']} (eşik 0,80; ±{a.tol:.0f} dk, aynı sembol + yön)",
                  f"- cikis_uyumu:: {rec['exit_match_rate']} (eşik 0,80)",
                  f"- kadans:: {a.cadence} dk · canlı işlem {len(live)} · BT işlem {len(bt)}",
+                 f"- kv_gecersiz_kilma:: {a.kv or 'yok'}",
                  f"- baslangic_durumu:: açık {[t['id'] for t in state['open_trades']]}, cooldown {state['cooldowns']}, "
                  f"bölge {len(state['traded_zones'])}",
                  f"- engellemeler:: {out['blocked']}", "", "## Eşleşen işlemler", "",
