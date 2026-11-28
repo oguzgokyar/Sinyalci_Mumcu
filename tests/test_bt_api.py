@@ -173,6 +173,8 @@ def test_external_process_scan_finds_bt_cli(tmp_path, monkeypatch):
     (proc / "101" / "cmdline").write_bytes(b"python\x00-u\x00scripts/bt.py\x00run\x00bt/experiments/BASE.yaml\x00")
     (proc / "102").mkdir()
     (proc / "102" / "cmdline").write_bytes(b"python\x00scripts/bt_fetch.py\x00--start\x002026-11\x00")
+    (proc / "103").mkdir()   # Lab'dan başlatılmış iş: iş dosyası var (--job) → dış süreç sayılmaz
+    (proc / "103" / "cmdline").write_bytes(b"python\x00scripts/bt.py\x00compare\x00a.yaml\x00b.yaml\x00--job\x00E03-1\x00")
     (proc / "self").mkdir()
     monkeypatch.setattr(br, "PROC_DIR", proc)
     assert br._external_bt_processes() == ["python -u scripts/bt.py run bt/experiments/BASE.yaml"]

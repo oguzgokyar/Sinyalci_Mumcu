@@ -113,7 +113,7 @@ BASE_SPECS = {"fast": "BASE_FAST.yaml", "5m": "BASE.yaml"}   # hızlı: H1 kapan
 
 
 def _external_bt_processes() -> List[str]:
-    """İş dosyası olmayan (terminalden başlatılmış) backtest süreçleri: scripts/bt.py run|compare."""
+    """İş dosyası olmayan (terminalden başlatılmış) backtest süreçleri: scripts/bt.py run|compare (--job'suz)."""
     out = []
     me = str(os.getpid())
     for d in PROC_DIR.iterdir() if PROC_DIR.exists() else []:
@@ -124,7 +124,8 @@ def _external_bt_processes() -> List[str]:
         except OSError:
             continue
         args = [a.decode(errors="replace") for a in args if a]
-        if any(a.endswith("scripts/bt.py") for a in args) and any(a in ("run", "compare") for a in args):
+        if any(a.endswith("scripts/bt.py") for a in args) and any(a in ("run", "compare") for a in args) \
+                and "--job" not in args:   # --job: Lab işi, iş dosyasıyla zaten izleniyor
             out.append(" ".join(args))
     return out
 
