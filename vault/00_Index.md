@@ -51,6 +51,7 @@ tags: [index, mimari, smc, forex, emtia]
 - [[04_Gelisme_ve_Hafiza/Backtest_Mimarisi_Arastirma_2026-11-27]] — Backtest mimarisi araştırması: aynı kodla canlı/backtest (karar çekirdeği), M1'den oluşan mum, Dukascopy paritesi (−0,3 pip), PBO/DSR, doğrulama paketi V1–V8; plan onay bekliyor.
 - [[04_Gelisme_ve_Hafiza/HistData_Veri_Kaynagi_2026-11-27]] — Dukascopy yavaşlatmasına çözüm: HistData yıllık/aylık M1 (5 sembol × 46 ay, 5 dk), ay bazında kaynak seçimi, NY duvar saati (DST) tuzağı, Dukascopy paritesi 0 dk / ~0 fark.
 - [[04_Gelisme_ve_Hafiza/BT_Mutabakat_2026-11-27]] — V4 canlı mutabakatı 26.11: giriş 5/8 (eşleşmeyenlerin hepsi 75 puan eşiğinde), çıkış 5/5; NAS100 USTEC↔USATECH fiyat farkı.
+- [[04_Gelisme_ve_Hafiza/BT_Mutabakat_2026-11-27_2200]] — V4 27.11 (karar günlüklü pencere): **GEÇTİ**, giriş 5/5, çıkış 5/5; BT'de 2 fazla işlem (veri kaynağı farkı). V5: 9619 aday, 0 sapma.
 - [[04_Gelisme_ve_Hafiza/BT_Kosu_BASE_FAST_A_2026-11-27]] — İlk 4 yıllık temel koşu (hızlı mod): 6350 işlem, −0,072R/işlem, rastgele yönden anlamlı biçimde kötü.
 - [[04_Gelisme_ve_Hafiza/BT_Kosu_BASE_A_2026-11-28]] — Temel koşu 5 dk (canlıya yakın, takvim kalkanı açık): 8346 işlem, −0,065R [−0,096; −0,034], rastgele yönden −0,074R kötü; brüt −0,023R. USDJPY ≈0, XAU/GBP en kötü.
 - [[04_Gelisme_ve_Hafiza/Tatil_Etkisi_Analizi_2026-11-27]] — Tatil kuralı yok; FF "Holiday" LOW sayılıyor. 26.11 Şükran: 9/9 SL (−1.994 $). 4 yılda tam tatil E[R] −0,43 [−0,65; −0,20] vs normal −0,07. Tatil Kalkanı planı (E14).
