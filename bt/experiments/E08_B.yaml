@@ -1,0 +1,15 @@
+# Ön kayıt E08 (TP yöntemi (2R tam / 1R / kısmi + BE / runner)) — 2026-11-28T10:26:07.535450+00:00
+# tür: performance · hipotez: 
+name: E08
+arm: B
+description: ''
+symbols:
+- XAUUSD
+start: '2025-01-01'
+end: '2026-08-01'
+cadence_min: 5
+include_forming: false
+kv: {}
+cost_mult: 1.0
+seed: 1
+unlock_holdout: false
