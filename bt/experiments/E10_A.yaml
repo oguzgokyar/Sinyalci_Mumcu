@@ -1,0 +1,15 @@
+# Ön kayıt E10 (Bölge yakınlığı eşiği) — 2026-11-28T09:03:52.403236+00:00
+# tür: performance · hipotez: 
+name: E10
+arm: A
+description: 'Kontrol: bugünkü canlı motor'
+symbols:
+- XAUUSD
+start: '2025-01-01'
+end: '2026-08-01'
+cadence_min: 5
+include_forming: true
+kv: {}
+cost_mult: 1.0
+seed: 1
+unlock_holdout: false
