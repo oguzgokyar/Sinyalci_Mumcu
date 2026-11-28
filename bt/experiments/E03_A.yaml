@@ -1,0 +1,15 @@
+# Ön kayıt E03 (Displacement'a yön şartı) — 2026-11-28T00:17:54.334242+00:00
+# tür: correctness · hipotez: 
+name: E03
+arm: A
+description: 'Kontrol: bugünkü canlı motor'
+symbols:
+- XAUUSD
+start: '2025-01-01'
+end: '2026-08-01'
+cadence_min: 5
+include_forming: true
+kv: {}
+cost_mult: 1.0
+seed: 1
+unlock_holdout: false
