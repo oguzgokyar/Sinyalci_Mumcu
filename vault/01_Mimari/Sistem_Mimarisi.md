@@ -36,6 +36,7 @@ Sistem kararlarını hiyerarşik 4 zaman dilimi filtresinden geçirir:
 2. **SMC Feature Engine:** Polars tabanlı vektörel motor ile fraktal swingler, FVG'ler, OB'ler hesaplanır.
 3. **AI / ML Filtreleme:** HMM piyasa rejim sınıflandırması + CatBoost başarı olasılık skoru ($P \ge 0.68$).
 4. **Execution & Risk:** Dinamik lot hesabı, broker tarafında zorunlu Hard Stop-Loss ve 1:2.0R kâr realizasyonu.
+5. **UI & Web Kokpiti:** Sol kenar çubuğu (sidebar - canlı bakiye/PnL ve etkin parite kartları), TradingView Lightweight Charts, canlı FSM/rejim paneli ve grafik altı 3'lü analiz/SMC grid'i (`ui/index.html`). Bkz. [[04_Gelisme_ve_Hafiza/Etkin_Pariteler_Kenar_Cubugu_ve_Kokpit_Grid_2026-11-27]].
 
 ## İlgili Notlar
 - [[01_Mimari/Veri_ve_Depolama_Plani]] — Bar sentezi ve veri tabanı mimarisi.

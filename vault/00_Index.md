@@ -37,6 +37,7 @@ tags: [index, mimari, smc, forex, emtia]
 ## 04. Geliştirme Hafızası & Metodoloji Sentezi
 - [[04_Gelisme_ve_Hafiza/Canli_Piyasa_Verisi_ve_PnL_Hata_Cozumleri]] — Canlı Biquote WebSocket akışı, SignalR ping kalp atışı, dinamik PnL metrikleri ve devre kesici iyileştirmeleri.
 - [[04_Gelisme_ve_Hafiza/Canli_Kokpit_Islem_Karti_UI_Modernizasyonu]] — İki panelli canlı işlem kartı tasarımı, sol yön vurgu şeridi ve dinamik Risk/Ödül slider çubuğu entegrasyonu.
+- [[04_Gelisme_ve_Hafiza/Etkin_Pariteler_Kenar_Cubugu_ve_Kokpit_Grid_2026-11-27]] — Sol kenar çubuğu (sidebar), en üstte kasa/kâr/zarar kartı, parite mini kartları ile tek tıkla kokpite odaklanma; operasyon masasından fırsat radarının kaldırılması ve canlı kokpitte zaman dilimi grafiği altında 3'lü grid (Teknik Analiz & Radar, POI/FVG Seviye Havuzu, Canlı Olay Logları).
 - [[04_Gelisme_ve_Hafiza/Sinyal_Yasam_Dongusu_Hata_Cozumleri]] — Bayat ACTIVE sinyal, bayat fiyatla dolum hataları ve kasa/kod uyumsuzlukları (hot-reload, pause, FSM).
 - [[04_Gelisme_ve_Hafiza/TP1_Tam_Kapanis_ve_2sn_Yonetim]] — TP hedefinde kapanmama: TP1 yalnızca RISK_FREE yapıyordu; TP1 tam kapanış + 2 sn yönetim döngüsü.
 - [[04_Gelisme_ve_Hafiza/Ayarlar_Sayfasi_Akordiyon_Modernizasyonu]] — Ayarlar (#tab-settings) sayfasının bağımsız açılıp kapanan Tailwind akordiyon yapısına dönüştürülmesi, varsayılan kapalı state ve test kalkanı.

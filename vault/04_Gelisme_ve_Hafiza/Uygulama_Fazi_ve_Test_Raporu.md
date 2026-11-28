@@ -8,8 +8,8 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
 # Uygulama Fazı ve Test Doğrulama Raporu
 
 - durum:: tamamlandi
-- toplam_test:: 427_passed
-- son_guncelleme:: 2026-11-27_histdata_veri_kaynagi (+27 test; 340 passed, tam paket izole)
+- toplam_test:: 441_passed
+- son_guncelleme:: 2026-11-27_etkin_pariteler_sidebar_ve_kokpit_grid (+10 test; 437 passed, tam paket izole)
 - kod_kapsami:: tum_moduller_tdd_ile_dogrulandi
 
 ## 1. Tamamlanan Modüller ve Mimari İlerleyişi
@@ -44,8 +44,10 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
    - TradingView Lightweight Charts grafikli, 6 sekmeli (Kokpit, İşlemler, Strateji, Ayarlar, Bilgi Bankası, Backtest Lab) Web Arayüzü (`ui/index.html`, `ui/bt.js`).
 
 ## 2. Test Sonuçları
-toplam_test:: 427_passed
+toplam_test:: 441_passed
 
+> 28.11 Backtest Lab temel koşu düğmesi: +4 test — `test_bt_api.py` (`POST /bt/base-run` tek koşu işi, kilit: kuyruktaki iş ve terminal süreci, `/proc` taraması `--job`'lu Lab işlerini saymaz), `test_ui_bt.py` (kart ve JS) → 441.
+> 27.11 Etkin Pariteler Kenar Çubuğu (Sidebar) & Kokpit 3'lü Analiz Grid'i: +10 test — `tests/test_ui_sidebar.py` (sağ kenar çubuğu `md:order-last`, en üst kasa kartı, büyük sembol adı + sağda fiyat + altta rozet/skor kart tasarımı, işlem kartlarında UID ve M15 rozetinin temizlenmesi, logodan 12-72h Swing Algo rozetinin kaldırılması, operasyon masasından radarın kalkması, kokpit 3'lü grid, JS senkronizasyonu ve ID koruma) → 437. Bkz. [[04_Gelisme_ve_Hafiza/Etkin_Pariteler_Kenar_Cubugu_ve_Kokpit_Grid_2026-11-27]].
 > 27.11 Kalite raporu takvime bağlandı: +9 test — `test_resample_quality_parity.py` (kış CME arası boşluk değil, FX/CME farkı, kış hafta sonu, Noel), `test_market_calendar.py` (24.12/31.12 akşamı kapalı, ABD erken kapanışta CME 13:00 NY durur) → 427.
 > 27.11 Zaman kuralları tekilleştirme: +15 test — tek rollover tanımı (`test_market_calendar.py` eski canlı pencereyle sınır eşitliği, göç), `test_market_calendar_guard.py` (ROLLOVER raporu), `test_risk_manager.py`/`test_config.py` (ölü alanlar yok), `test_api.py` (/strategy canlı guards), `test_news_service.py` (haber dakikaları uygulanıyor), `test_live_feed.py` (kokpit = otopilot takvim kararı), Bilgi Bankası ve kokpit HTML → 418. Bkz. [[04_Gelisme_ve_Hafiza/Zaman_Kurallari_Tekillestirme_2026-11-27]].
 > 27.11 Piyasa Takvimi Kalkanı: +55 test — `test_market_calendar.py` (NYSE/UK/TARGET2/Japonya resmi listeleri, seans kapanışları, NY rollover, evaluate), `test_news_holidays.py`, `test_market_calendar_guard.py` (otopilot kapısı, varsayılan kapalı), `test_market_calendar_api.py` (API, Lab canlı bayrağı, Bilgi Bankası), backtest P0 (kapalı piyasada fiyat yok) ve E14 replay → 403. Bkz. [[04_Gelisme_ve_Hafiza/Tatil_Etkisi_Analizi_2026-11-27]].
