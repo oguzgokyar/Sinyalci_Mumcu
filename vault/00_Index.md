@@ -52,6 +52,7 @@ tags: [index, mimari, smc, forex, emtia]
 - [[04_Gelisme_ve_Hafiza/HistData_Veri_Kaynagi_2026-11-27]] — Dukascopy yavaşlatmasına çözüm: HistData yıllık/aylık M1 (5 sembol × 46 ay, 5 dk), ay bazında kaynak seçimi, NY duvar saati (DST) tuzağı, Dukascopy paritesi 0 dk / ~0 fark.
 - [[04_Gelisme_ve_Hafiza/BT_Mutabakat_2026-11-27]] — V4 canlı mutabakatı 26.11: giriş 5/8 (eşleşmeyenlerin hepsi 75 puan eşiğinde), çıkış 5/5; NAS100 USTEC↔USATECH fiyat farkı.
 - [[04_Gelisme_ve_Hafiza/BT_Kosu_BASE_FAST_A_2026-11-27]] — İlk 4 yıllık temel koşu (hızlı mod): 6350 işlem, −0,072R/işlem, rastgele yönden anlamlı biçimde kötü.
+- [[04_Gelisme_ve_Hafiza/BT_Kosu_BASE_A_2026-11-28]] — Temel koşu 5 dk (canlıya yakın, takvim kalkanı açık): 8346 işlem, −0,065R [−0,096; −0,034], rastgele yönden −0,074R kötü; brüt −0,023R. USDJPY ≈0, XAU/GBP en kötü.
 - [[04_Gelisme_ve_Hafiza/Tatil_Etkisi_Analizi_2026-11-27]] — Tatil kuralı yok; FF "Holiday" LOW sayılıyor. 26.11 Şükran: 9/9 SL (−1.994 $). 4 yılda tam tatil E[R] −0,43 [−0,65; −0,20] vs normal −0,07. Tatil Kalkanı planı (E14).
 - [[04_Gelisme_ve_Hafiza/BT_E14_2026-11-27]] — E14 tatil kalkanı A/B: **kabul** (risk). Δ +0,009R [+0,001; +0,018], en büyük düşüş 464 → 398R.
 - [[04_Gelisme_ve_Hafiza/Zaman_Kurallari_Tekillestirme_2026-11-27]] — Rollover/Cuma/Çarşamba/haber dakikası: 6 dağınık tanım tek modüle indi; ölü ayarlar silindi; eski/yeni kod aynı işlemleri açtı.
