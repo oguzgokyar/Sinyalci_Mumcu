@@ -100,3 +100,16 @@ def test_load_market_with_spread_model(tmp_path, monkeypatch):
     mk = load_market(["EURUSD"], d, d + timedelta(hours=1), warmup_days=0)
     assert mk.price("EURUSD", d + timedelta(minutes=10)) == pytest.approx(1.1001)
     assert mk.spread("EURUSD", d + timedelta(minutes=10)) == pytest.approx(0.0002)
+
+
+def test_global_trial_counter(tmp_path, monkeypatch):
+    """P0.5: tamamlanmış A/B karşılaştırmalarının toplamı (geçersizler hariç) — çoklu karşılaştırma uyarısı için."""
+    monkeypatch.setenv("SINYALCI_BT_DUCKDB", str(tmp_path / "bt.duckdb"))
+    from src.backtest.registry import Registry
+    reg = Registry()
+    reg.upsert_experiment("E01", "a", "red önerisi", "red", {"oos_result": {"delta": {}}})
+    reg.upsert_experiment("E02", "b", "taslak", None, {})
+    reg.upsert_experiment("E03", "c", "belirsiz önerisi", "belirsiz", {"oos_result": {}, "holdout_result": {}})
+    reg.upsert_experiment("E04", "d", "red önerisi", "red", {"oos_result": {}})
+    reg.invalidate_experiment("E04", "test")
+    assert reg.trial_count_total() == 3          # E01 (1) + E03 (OOS + kilitli dönem = 2); taslak ve geçersiz sayılmaz

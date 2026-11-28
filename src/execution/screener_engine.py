@@ -12,6 +12,11 @@ from src.smc.structure_engine import detect_swings, detect_structure_and_obs
 from src.ml.setup_scorer import SetupFeatures
 
 
+# Zincirin kurulum puanı ağırlıkları (Strateji sayfası buradan okur; tek kaynak)
+SCORE_WEIGHTS = {"trend": 20, "pullback": 15, "rsi": 15, "order_block": 25, "fvg": 15, "displacement": 10}
+DIRECTION_MIN_SCORE = 60  # bu puanın altında yön (BUY/SELL) verilmez
+
+
 class ScreenerCandidate(BaseModel):
     ticker: str
     price: float
@@ -116,25 +121,25 @@ def score_bars(ticker: str, bars: List[OHLCVBar], timeframe: TimeFrame = TimeFra
     is_bearish = price < sma50
 
     if is_bullish:
-        score += 20
+        score += SCORE_WEIGHTS["trend"]
         reasons.append("Fiyat 50 SMA üstünde (Boğa Trendi)")
         if dist_ema10 <= 0.8:
-            score += 15
+            score += SCORE_WEIGHTS["pullback"]
             reasons.append("10 EMA ortalamasına geri çekildi (Pullback Destek)")
         if 35.0 <= rsi <= 60.0:
-            score += 15
+            score += SCORE_WEIGHTS["rsi"]
             reasons.append(f"RSI toparlanma bölgesinde ({rsi})")
         elif rsi > 70.0:
             reasons.append(f"RSI aşırı alımda ({rsi}) - Giriş temkinli")
             score = min(score, 45)
     elif is_bearish:
-        score += 20
+        score += SCORE_WEIGHTS["trend"]
         reasons.append("Fiyat 50 SMA altında (Ayı Trendi)")
         if dist_ema10 <= 0.8:
-            score += 15
+            score += SCORE_WEIGHTS["pullback"]
             reasons.append("10 EMA direncine tepki verdi (Pullback Direnç)")
         if 40.0 <= rsi <= 65.0:
-            score += 15
+            score += SCORE_WEIGHTS["rsi"]
             reasons.append(f"RSI tepki/satış bölgesinde ({rsi})")
         elif rsi < 30.0:
             reasons.append(f"RSI aşırı satımda ({rsi}) - Düşüş tükenişi")
@@ -154,33 +159,33 @@ def score_bars(ticker: str, bars: List[OHLCVBar], timeframe: TimeFrame = TimeFra
             if bars[-1].low <= recent_ob.top and bars[-1].close >= recent_ob.bottom:
                 ob_tapped = True
                 tapped_ob = recent_ob
-                score += 25
+                score += SCORE_WEIGHTS["order_block"]
                 reasons.append(f"H1 Boğa Order Block ({recent_ob.bottom:.4f}-{recent_ob.top:.4f}) test edildi")
         elif recent_ob.direction == Direction.BEARISH and is_bearish:
             if bars[-1].high >= recent_ob.bottom and bars[-1].close <= recent_ob.top:
                 ob_tapped = True
                 tapped_ob = recent_ob
-                score += 25
+                score += SCORE_WEIGHTS["order_block"]
                 reasons.append(f"H1 Ayı Order Block ({recent_ob.bottom:.4f}-{recent_ob.top:.4f}) test edildi")
 
     # FVG Imbalance kontrolü
     if active_fvgs:
         recent_fvg = active_fvgs[-1]
         if recent_fvg.direction == Direction.BULLISH and is_bullish:
-            score += 15
+            score += SCORE_WEIGHTS["fvg"]
             reasons.append("Boğa FVG Dengesizliği desteği mevcut")
         elif recent_fvg.direction == Direction.BEARISH and is_bearish:
-            score += 15
+            score += SCORE_WEIGHTS["fvg"]
             reasons.append("Ayı FVG Dengesizliği direnci mevcut")
 
     # Displacement (Kopuş) kontrolü
     if has_disp:
-        score += 10
+        score += SCORE_WEIGHTS["displacement"]
         reasons.append("Güçlü Kurumsal Mum Kopuşu (Displacement) onaylandı")
 
     # Final Karar & Normalizasyon
     score = min(score, 100)
-    if score >= 60:
+    if score >= DIRECTION_MIN_SCORE:
         setup = "BUY" if is_bullish else "SELL"
     else:
         setup = "NONE"

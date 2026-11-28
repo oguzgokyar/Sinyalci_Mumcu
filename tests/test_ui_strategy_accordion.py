@@ -5,12 +5,6 @@ from pathlib import Path
 UI_INDEX_PATH = Path("ui/index.html")
 
 REQUIRED_STRATEGY_IDS = [
-    # 1. SMC & Score Parameters
-    "strat-risk-pct",
-    "strat-tp1-rr",
-    "strat-tp1-part",
-    "strat-min-score",
-    "strat-fvg-atr",
     # 2. Virtual Wallet & Circuit Breaker
     "wallet-balance-input",
     "wallet-risk-pct",
@@ -57,7 +51,6 @@ REQUIRED_STRATEGY_IDS = [
 ]
 
 STRATEGY_ACCORDION_SECTIONS = [
-    "strat-acc-algo",
     "strat-acc-wallet",
     "strat-acc-lifecycle",
     "strat-acc-watchlist",

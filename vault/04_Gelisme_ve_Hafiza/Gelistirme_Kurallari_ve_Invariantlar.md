@@ -30,6 +30,9 @@ Bu projenin kodlanması, test edilmesi ve canlıya alınması sürecinde aşağ�
   - Çarşamba XAU long yasağı **uygulanmıyor** (hiç bağlanmamıştı, 27.11'de kaldırıldı; swap modeli backlog'da).
   - Yeni bir zaman kuralı eklenecekse bu modüle eklenir; paralel tanım (RiskManager, config.yaml, ShieldsConfig) açılmaz.
 
+## 4. Karar Mimarisi Invariantı
+- **INVARIANT 8 (Tek karar zinciri — kullanıcı kararı 28.11.2026):** Emir kararı tek bir zincirden çıkar. Otopilot, canlı elle uygulama ve backtest/simülasyon aynı fonksiyonu aynı kapılarla çağırır. İkinci bir karar yolu, karar "modu" ya da motor seçici (`legacy | smc` gibi) açılmaz. Karar mimarisi SMC'dir: Order Block + FVG + yapı (BOS/CHoCH). Simülasyonda yalnızca veri ve saat portu değişir. Deney varyantları aynı zincirin parametreleridir; karar verilince kaybeden parametre silinir.
+
 ## İlgili Notlar
 - [[01_Mimari/Sistem_Mimarisi]] — Genel sistem şeması.
 - [[02_Cekirdek_Moduller/Risk_ve_Yurutme_Motoru]] — Risk parametreleri.

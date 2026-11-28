@@ -178,3 +178,31 @@ def test_external_process_scan_finds_bt_cli(tmp_path, monkeypatch):
     (proc / "self").mkdir()
     monkeypatch.setattr(br, "PROC_DIR", proc)
     assert br._external_bt_processes() == ["python -u scripts/bt.py run bt/experiments/BASE.yaml"]
+
+
+# ---------- P0.1: ön kayıt bütünlüğü (28.11: E02/E03/E08/E10 aslında E01-XAU ölçmüştü) ----------
+
+def test_prereg_rejects_unimplemented_flag(client):
+    body = {"code": "E02", "symbols": ["XAUUSD"], "start": "2025-01-01", "end": "2025-07-01", "cadence_min": 5,
+            "b_overrides": {"include_forming": False}}
+    r = client.post("/api/v1/bt/experiments", json=body)
+    assert r.status_code == 400 and "kodda yok" in r.json()["detail"]
+
+
+def test_prereg_b_must_touch_candidate_flag(client):
+    body = {"code": "E14", "symbols": ["EURUSD"], "start": "2025-01-01", "end": "2025-07-01", "cadence_min": 5,
+            "b_overrides": {"include_forming": False}}
+    r = client.post("/api/v1/bt/experiments", json=body)
+    assert r.status_code == 400 and "market_calendar_guard" in r.json()["detail"]
+    ok = dict(body, b_overrides={})                      # adayın hazır B ayarı (b_kv) kullanılır
+    assert client.post("/api/v1/bt/experiments", json=ok).status_code == 200
+
+
+def test_invalid_experiment_cannot_run(client):
+    from src.api.bt_routes import _registry
+    client.post("/api/v1/bt/experiments", json={"code": "E01", "symbols": ["EURUSD"], "start": "2025-01-01",
+                                                "end": "2025-02-01", "b_overrides": {"include_forming": False}})
+    _registry().invalidate_experiment("E01", "test: B kolu yanlış")
+    ex = next(e for e in client.get("/api/v1/bt/experiments").json() if e["experiment"] == "E01")
+    assert ex["status"] == "geçersiz" and ex["verdict"] is None and ex["result"]["invalid_reason"] == "test: B kolu yanlış"
+    assert client.post("/api/v1/bt/experiments/E01/run").status_code == 409

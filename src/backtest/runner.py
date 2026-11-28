@@ -270,7 +270,9 @@ class BacktestRunner:
         import sqlite3
         conn = sqlite3.connect(self.workdir / "bt.db")
         conn.row_factory = sqlite3.Row
-        rows = [dict(r) for r in conn.execute("SELECT * FROM trades ORDER BY id")]
+        rows = [dict(r) for r in conn.execute(
+            "SELECT t.*, s.score AS signal_score, s.reason AS signal_reason FROM trades t "
+            "LEFT JOIN signals s ON s.signal_uid = t.signal_uid ORDER BY t.id")]  # P0.3: sinyal üst verisi
         conn.close()
         return rows
 

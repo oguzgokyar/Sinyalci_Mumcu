@@ -95,12 +95,12 @@ def test_zone_once_sim():
 
 
 def test_max_open_counts_like_live():
-    """Canlı davranışın aynısı: 5 pozisyon sınırı döngü BAŞINDAKİ açık işlemlerle kontrol ediliyor;
-    aynı döngüde açılanlar sayılmıyor (bilinen hata, aday E16). Backtest bunu birebir taklit etmeli."""
+    """Canlı davranışın aynısı: 5 pozisyon sınırı aynı döngüde açılanları da sayar (28.11'de düzeltildi,
+    önceden yalnızca döngü başındaki açık işlemler sayılıyordu). Backtest bunu birebir taklit etmeli."""
     syms = ["EURUSD", "GBPUSD", "USDJPY", "XAUUSD", "NAS100", "AUDUSD"]
     plan = {(s, 60, 70): ("BUY", 80, {}) for s in syms}
     res = run({s: const_path(90) for s in syms}, plan)
-    assert len(res.trades) == 6
+    assert len(res.trades) == 5
     plan2 = {**{(s, 60, 61): ("BUY", 80, {}) for s in syms[:5]}, ("AUDUSD", 65, 70): ("BUY", 80, {})}
     assert len(run({s: const_path(90) for s in syms}, plan2).trades) == 5
 
@@ -189,3 +189,11 @@ def test_catalog_calendar_candidates_carry_b_presets():
     assert json.loads(get("E17")["b_kv"]["market_calendar_guard"])["block_holidays"] is False
     assert json.loads(get("E18")["b_kv"]["market_calendar_guard"])["rollover_mode"] == "ny"
     assert json.loads(get("E14")["b_kv"]["market_calendar_guard"])["rollover_mode"] == "utc_fixed"
+
+
+def test_trades_include_signal_meta():
+    """P0.3: işlem kaydı sinyalin skorunu ve gerekçesini taşır (bileşen/puan bandı analizi için)."""
+    path = const_path(120) + [(1.1000, 1.1001, 1.0975, 1.0978)] + const_path(60, 1.0978)
+    res = run({"EURUSD": path}, {("EURUSD", 60, 70): ("BUY", 82, {"reason": "A; B"})})
+    t = res.trades[0]
+    assert t["signal_score"] == 82 and t["signal_reason"] == "A; B"

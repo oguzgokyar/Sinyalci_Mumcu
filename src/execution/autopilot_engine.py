@@ -15,6 +15,7 @@ from src.common.settings_schema import SignalLifecycleConfig, CircuitBreakerConf
 from src.common import market_calendar
 from src.execution.signal_lifecycle import compute_expires_at, evaluate_signal
 from src.backtest.recorder import JournalWriter
+from src.execution import decision_chain as chain
 
 SIGNAL_LIFECYCLE_KV_KEY = "signal_lifecycle_config"
 CIRCUIT_BREAKER_KV_KEY = "circuit_breaker_config"
@@ -249,6 +250,7 @@ class AutopilotEngine:
         # BT0.3: karar günlüğü (her döngünün girdileri + kararı); canlı davranışı değiştirmez
         self.journal = JournalWriter()
         self._cycle_ctx: Dict[str, Any] = {}
+        self.pipeline_stats = chain.PipelineStats()
 
         self._load_config()
 
@@ -703,6 +705,41 @@ class AutopilotEngine:
         """Devre kesici durumunu o anki günlük kapanışlar + yüzen PnL ile yeniden hesaplar."""
         return self.get_operations_summary().daily_circuit_breaker_active
 
+    # ---------- Tek karar zinciri (INVARIANT 8): otopilot ve elle uygulama aynı kapıları kullanır ----------
+    def entry_shield_block(self, symbol: str, now: datetime) -> Optional[Tuple[str, Optional[str]]]:
+        """Yeni işlem kalkanları: bekleme süresi, haber, piyasa takvimi. (kod, ayrıntı) ya da None."""
+        if self.is_in_cooldown(symbol, now):
+            return "COOLDOWN", None
+        news = self.news_service.blocks_new_trade(symbol, now=now)
+        if news:
+            return news, None
+        cal = self.calendar_block(symbol, now)
+        if cal:
+            return cal.code, (cal.detail or None)
+        return None
+
+    def risk_lock_block(self, symbol: str, open_symbols: set, open_count: int, locked: bool,
+                        manual: bool = False) -> Optional[str]:
+        """Risk kilitleri (sıra sabittir). manual=True: otopilot anahtarı aranmaz, kalan kilitler aynıdır."""
+        if not manual and not self.enabled:
+            return "AUTOPILOT_OFF"
+        if symbol.upper() in {s.upper() for s in open_symbols}:
+            return "SYMBOL_OPEN"
+        if locked:
+            return "CIRCUIT"
+        if open_count >= chain.MAX_OPEN_POSITIONS:
+            return "MAX_POSITIONS"
+        return None
+
+    def open_paper_trade(self, symbol: str, direction: str, price: float, sl: float, tp: float,
+                         signal_uid: str, signal_id: int) -> int:
+        """Zincirin tek emir noktası: otopilot ve elle uygulama paper işlemi buradan açar."""
+        trade_id = self.db.record_trade(symbol=symbol, direction=direction, entry_price=price, stop_loss=sl,
+                                        take_profit=tp, lot_size=chain.lot_size(symbol), fsm_state="IN_POSITION",
+                                        signal_uid=signal_uid)
+        self.db.update_signal_status(signal_id, "EXECUTED")
+        return trade_id
+
     async def run_cycle(self) -> Dict[str, Any]:
         """Tek seferde yalnızca bir döngü çalışır; çakışan çağrı beklemeden 'busy' döner."""
         if not hasattr(self, "_cycle_lock"):
@@ -712,6 +749,7 @@ class AutopilotEngine:
         async with self._cycle_lock:
             result = await self._run_cycle_impl()
             self._write_journal(result)
+            self._record_pipeline(result)
             return result
 
     def _write_journal(self, result: Dict[str, Any]) -> None:
@@ -746,6 +784,47 @@ class AutopilotEngine:
         except Exception as e:
             print(f"Karar günlüğü yazılamadı: {e}")
 
+    def _pipeline_day(self) -> Tuple[datetime, str]:
+        boundary = self.circuit_cfg.day_boundary
+        start = compute_day_start(self.clock.now(), boundary)
+        return start, day_label(start, boundary)
+
+    def _record_pipeline(self, result: Dict[str, Any]) -> None:
+        """Günlük huni sayacı; hata döngüyü asla durdurmaz."""
+        try:
+            _, key = self._pipeline_day()
+            self.pipeline_stats.add(result.get("trace") or [], self.clock.now(), key)
+        except Exception as e:
+            print(f"Zincir sayacı güncellenemedi: {e}")
+
+    def pipeline_snapshot(self) -> Dict[str, Any]:
+        """Strateji sayfası için bugünün hunisi ve sembol başına son karar (ilk çağrıda günlükten yüklenir)."""
+        from src.backtest.paths import journal_dir
+        start, key = self._pipeline_day()
+        st = self.pipeline_stats
+        if not st.loaded or st.day_key != key:
+            st.load_from_journal(start, key, journal_dir())
+        return {"day": key, "boundary": self.circuit_cfg.day_boundary, "funnel": st.funnel(), "symbols": st.symbols()}
+
+    def chain_params(self) -> Dict[str, Any]:
+        """Zincirin şu an geçerli sayısal kuralları (sayfa yalnızca bunu gösterir; kendi sayısı yoktur)."""
+        from src.execution.screener_engine import SCORE_WEIGHTS, DIRECTION_MIN_SCORE
+        return {
+            "timeframe": "H1",
+            "score_weights": SCORE_WEIGHTS,
+            "direction_min_score": DIRECTION_MIN_SCORE,
+            "min_signal_score": chain.MIN_SIGNAL_SCORE,
+            "fixed_sl": {"FX": chain.fixed_sl_distance("EURUSD"), "JPY": chain.fixed_sl_distance("USDJPY"),
+                         "XAU": chain.fixed_sl_distance("XAUUSD"), "NAS": chain.fixed_sl_distance("NAS100")},
+            "tp_r": chain.TP_R_MULTIPLE,
+            "max_open_positions": chain.MAX_OPEN_POSITIONS,
+            "cooldown_min": self.reentry_cooldown_min,
+            "risk_pct": self.risk_pct,
+            "daily_dd_limit_pct": self.daily_drawdown_limit_pct,
+            "signal_ttl_min": self.signal_cfg.default_ttl_min,
+            "autopilot_enabled": self.enabled,
+        }
+
     async def _run_cycle_impl(self) -> Dict[str, Any]:
         """
         Executes one full autopilot cycle:
@@ -775,108 +854,86 @@ class AutopilotEngine:
                 "candidates_scanned": len(candidates),
                 "trades_closed": len(closed_trades),
                 "signals_expired": len(expired_signals),
+                "trace": [chain.trace_row(c, "CIRCUIT_LOCKED" if chain.qualifies(c) else chain.base_code(c))
+                          for c in candidates],
                 "timestamp": now_dt.isoformat()
             }
 
         signals_created = []
         trades_opened = []
         trades_blocked = []
+        trace: List[Dict[str, Any]] = []
 
         open_trades = self.db.get_open_trades()
         open_symbols = {t["symbol"] for t in open_trades}
+        open_count = len(open_trades)
 
         for cand in candidates:
-            # 1. Cooldown Guard: Do not re-open a recently closed symbol
-            if self.is_in_cooldown(cand.ticker, now_dt):
+            ok = chain.qualifies(cand)
+            # 1. Kalkanlar (bekleme, haber, takvim) — eski sıra korunur: puandan önce bakılır
+            shield = self.entry_shield_block(cand.ticker, now_dt)
+            if shield:
+                code, detail = shield
+                if ok and code != "COOLDOWN":
+                    trades_blocked.append({"signal_uid": None, "symbol": cand.ticker, "reason": code,
+                                           **({"detail": detail} if detail else {})})
+                trace.append(chain.trace_row(cand, code if ok else chain.base_code(cand), detail if ok else None))
                 continue
-
-            qualifies = cand.score >= 75 and cand.setup in ["BUY", "SELL"] and cand.price > 0
-            news_reason = self.news_service.blocks_new_trade(cand.ticker, now=now_dt)
-            if news_reason:
-                if qualifies:
-                    trades_blocked.append({"signal_uid": None, "symbol": cand.ticker, "reason": news_reason})
+            # 2. Kurulum puanı ve yön
+            if not ok:
+                trace.append(chain.trace_row(cand, chain.base_code(cand)))
                 continue
-            cal = self.calendar_block(cand.ticker, now_dt)
-            if cal:
-                if qualifies:
-                    trades_blocked.append({"signal_uid": None, "symbol": cand.ticker, "reason": cal.code,
-                                           "detail": cal.detail})
+            direction = cand.setup
+            # 3. Bölge başına tek işlem (A7)
+            zkey = self.zone_key(cand)
+            if zkey and zkey in self.traded_zones:
+                trades_blocked.append({"signal_uid": None, "symbol": cand.ticker, "reason": "ZONE_USED"})
+                trace.append(chain.trace_row(cand, "ZONE_USED"))
                 continue
-
-            # Signal Trigger: Setup Score >= 75 and clear direction
-            if cand.score >= 75 and cand.setup in ["BUY", "SELL"] and cand.price > 0:
-                direction = cand.setup
-                zkey = self.zone_key(cand)
-                if zkey and zkey in self.traded_zones:
-                    trades_blocked.append({"signal_uid": None, "symbol": cand.ticker, "reason": "ZONE_USED"})
-                    continue
-                # A2: giriş ve SL/TP canlı mid fiyattan; bayat/kaymış OHLC ile sinyal de üretilmez
-                gate_ok, live_price, gate_reason = self._entry_gate(cand)
-                if not gate_ok:
-                    trades_blocked.append({"signal_uid": None, "symbol": cand.ticker, "reason": gate_reason})
-                    continue
-                price = live_price
-
-                if "XAU" in cand.ticker:
-                    sl_dist = 6.0
-                elif "NAS" in cand.ticker or "TEC" in cand.ticker:
-                    sl_dist = 50.0
-                elif "JPY" in cand.ticker:
-                    sl_dist = 0.35
-                else:
-                    sl_dist = 0.0020
-
-                sl = round(price - sl_dist if direction == "BUY" else price + sl_dist, 5)
-                tp1 = round(price + (sl_dist * 2.0) if direction == "BUY" else price - (sl_dist * 2.0), 5)
-                tp2 = round(price + (sl_dist * 4.0) if direction == "BUY" else price - (sl_dist * 4.0), 5)
-
-                signal_uid = self.uid_fn(cand.ticker)
-                expires_at = (
-                    compute_expires_at(now_dt, cand.ticker, self.signal_cfg).isoformat()
-                    if self.signal_cfg.enabled else None
-                )
-
-                # 1. Record Signal to DB
-                sig_id = self.db.record_signal(
-                    symbol=cand.ticker,
-                    direction=direction,
-                    entry_price=price,
-                    stop_loss=sl,
-                    take_profit_1=tp1,
-                    take_profit_2=tp2,
-                    score=cand.score,
-                    reason=cand.reason,
-                    timeframe=cand.timeframe,
-                    ml_prob=round(cand.score / 100.0, 2),
-                    signal_uid=signal_uid,
-                    expires_at=expires_at
-                )
-                signals_created.append({"signal_uid": signal_uid, "symbol": cand.ticker, "direction": direction})
-
-                # 2. Autopilot Execution
-                if self.enabled and not locked and cand.ticker not in open_symbols and len(open_trades) < 5:
-                    # Tarama ~20 sn sürer: kilidi işlem açmadan hemen önce taze veriyle yeniden kontrol et
-                    if self._is_locked_now():
-                        locked = True
-                if self.enabled and locked and cand.ticker not in open_symbols:
-                    trades_blocked.append({"signal_uid": signal_uid, "symbol": cand.ticker, "reason": "CIRCUIT"})
-                elif self.enabled and cand.ticker not in open_symbols and len(open_trades) < 5:
-                    lot = 0.50 if "XAU" in cand.ticker else (1.0 if not ("NAS" in cand.ticker or "TEC" in cand.ticker) else 1.0)
-                    trade_id = self.db.record_trade(
-                        symbol=cand.ticker,
-                        direction=direction,
-                        entry_price=price,
-                        stop_loss=sl,
-                        take_profit=tp1,
-                        lot_size=lot,
-                        fsm_state="IN_POSITION",
-                        signal_uid=signal_uid
-                    )
-                    self.db.update_signal_status(sig_id, "EXECUTED")
-                    trades_opened.append({"trade_id": trade_id, "signal_uid": signal_uid, "symbol": cand.ticker})
-                    open_symbols.add(cand.ticker)
-                    if zkey:
-                        self._mark_zone_traded(zkey)
+            # 4. Giriş kapısı (A2): giriş ve SL/TP canlı mid fiyattan; bayat/kaymış OHLC ile sinyal üretilmez
+            gate_ok, live_price, gate_reason = self._entry_gate(cand)
+            if not gate_ok:
+                trades_blocked.append({"signal_uid": None, "symbol": cand.ticker, "reason": gate_reason})
+                trace.append(chain.trace_row(cand, gate_reason))
+                continue
+            price = live_price
+            # 5. Sinyal
+            sl_dist = chain.fixed_sl_distance(cand.ticker)
+            sign = 1 if direction == "BUY" else -1
+            sl = round(price - sign * sl_dist, 5)
+            tp1 = round(price + sign * sl_dist * chain.TP_R_MULTIPLE, 5)
+            tp2 = round(price + sign * sl_dist * chain.TP2_R_MULTIPLE, 5)
+            signal_uid = self.uid_fn(cand.ticker)
+            expires_at = (
+                compute_expires_at(now_dt, cand.ticker, self.signal_cfg).isoformat()
+                if self.signal_cfg.enabled else None
+            )
+            sig_id = self.db.record_signal(
+                symbol=cand.ticker, direction=direction, entry_price=price, stop_loss=sl,
+                take_profit_1=tp1, take_profit_2=tp2, score=cand.score, reason=cand.reason,
+                timeframe=cand.timeframe, ml_prob=round(cand.score / 100.0, 2),
+                signal_uid=signal_uid, expires_at=expires_at
+            )
+            # record_signal geçerli ACTIVE sinyali yeniden döndürebilir: işlem o sinyalin uid'ine bağlanır
+            signal_uid = (self.db.get_signal(sig_id) or {}).get("signal_uid") or signal_uid
+            signals_created.append({"signal_uid": signal_uid, "symbol": cand.ticker, "direction": direction})
+            # 6. Risk kilitleri — tarama ~20 sn sürer: işlem açmadan hemen önce kilidi taze veriyle yeniden kontrol et
+            code = self.risk_lock_block(cand.ticker, open_symbols, open_count, locked)
+            if code is None and self._is_locked_now():
+                locked = True
+                code = "CIRCUIT"
+            if code == "CIRCUIT":
+                trades_blocked.append({"signal_uid": signal_uid, "symbol": cand.ticker, "reason": "CIRCUIT"})
+            elif code is None:
+                # 7. Emir
+                trade_id = self.open_paper_trade(cand.ticker, direction, price, sl, tp1, signal_uid, sig_id)
+                trades_opened.append({"trade_id": trade_id, "signal_uid": signal_uid, "symbol": cand.ticker})
+                open_symbols.add(cand.ticker)
+                open_count += 1
+                if zkey:
+                    self._mark_zone_traded(zkey)
+                code = "OPENED"
+            trace.append(chain.trace_row(cand, code))
 
         return {
             "status": "circuit_breaker_active" if locked else "success",
@@ -888,6 +945,7 @@ class AutopilotEngine:
                         for b in trades_blocked],
             "trades_closed": len(closed_trades),
             "signals_expired": len(expired_signals),
+            "trace": trace,
             "timestamp": now_dt.isoformat()
         }
 

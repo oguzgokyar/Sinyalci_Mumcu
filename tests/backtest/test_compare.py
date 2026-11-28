@@ -75,3 +75,18 @@ def test_catalog_lists_candidates_without_decisions():
     assert codes[:3] == ["E01", "E02", "E03"] and "E16" in codes
     assert all(c["kind"] in ("performance", "risk", "correctness") for c in CATALOG)
     assert all("decision" not in c for c in CATALOG)
+
+
+def test_vs_random_uses_same_cost_basis():
+    """P0.2: rastgele taban da aynı maliyeti öder; net strateji net tabanla, brüt brütle karşılaştırılır."""
+    from src.backtest.pipeline import summarize_run
+    tr = _trades([1.0, -1.0, 2.0, -1.0])
+    for t in tr:
+        t["r_net"] = t["r_gross"] - 0.1          # işlem başı maliyet 0,1R
+    s = summarize_run(tr, cost_mult=1.0)
+    assert s["vs_random"]["delta"] == pytest.approx(0.25)            # (0,25−0,1) − (0−0,1)
+    assert s["vs_random"]["random_expectancy"] == pytest.approx(-0.1)
+    assert s["vs_random"]["basis"] == "net"
+    assert s["vs_random_gross"]["delta"] == pytest.approx(0.25)
+    s2 = summarize_run(tr, cost_mult=2.0)                             # maliyet çarpanı tabana da uygulanır
+    assert s2["vs_random"]["random_expectancy"] == pytest.approx(-0.2)

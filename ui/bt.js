@@ -112,7 +112,7 @@
     const rows = st.catalog.map((c) => {
       const e = byCode[c.code]; const r = e && e.result && e.result.oos_result; const d = r && r.delta;
       const status = e ? e.status : '—';
-      const color = /kabul/.test(status) ? 'text-emerald-300' : /red/.test(status) ? 'text-rose-300' : /çalışıyor/.test(status) ? 'text-blue-300' : /belirsiz/.test(status) ? 'text-amber-300' : 'text-gray-500';
+      const color = /geçersiz/.test(status) ? 'text-gray-500 line-through' : /kabul/.test(status) ? 'text-emerald-300' : /red/.test(status) ? 'text-rose-300' : /çalışıyor/.test(status) ? 'text-blue-300' : /belirsiz/.test(status) ? 'text-amber-300' : 'text-gray-500';
       const hold = e && e.result && e.result.holdout_used ? '🔓' : '';
       return `<tr class="border-b border-gray-900 hover:bg-dark-800 ${e ? 'cursor-pointer' : ''}" ${e ? `onclick="btLabShowExperiment('${c.code}')"` : ''}>
         <td class="py-1 pr-2 font-num text-gray-300">${c.code}</td><td class="pr-2">${esc(c.title)}</td>
@@ -239,7 +239,7 @@
     ];
     let html = one(a, 'A').join('') + (b ? one(b, 'B').join('') : '');
     const vr = (sb || sa).vs_random;
-    if (vr) html += card(`Rastgele yöne göre ${b ? '(B)' : ''}`, fmt(vr.delta), `[${fmt(vr.ci_lo, 2)}; ${fmt(vr.ci_hi, 2)}] · taban ${fmt(vr.random_expectancy, 2)}`, tone(vr.ci_lo > 0 ? 1 : vr.ci_hi < 0 ? -1 : 0));
+    if (vr) html += card(`Rastgele yöne göre ${b ? '(B)' : ''}`, fmt(vr.delta), `[${fmt(vr.ci_lo, 2)}; ${fmt(vr.ci_hi, 2)}] · taban ${fmt(vr.random_expectancy, 2)} (${vr.basis === 'net' ? 'net, aynı maliyet' : 'eski kayıt: net↔brüt'})`, tone(vr.ci_lo > 0 ? 1 : vr.ci_hi < 0 ? -1 : 0));
     const g = (sb || sa).gross;
     if (g) html += card('Maliyetsiz (mid)', fmt(g.expectancy_r), 'net ile fark = spread etkisi');
     const cs = (sb || sa).cost_sensitivity;

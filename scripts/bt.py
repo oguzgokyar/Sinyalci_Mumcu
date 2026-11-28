@@ -149,7 +149,8 @@ def cmd_compare(a):
     verdict = cmp["verdict"]["verdict"]
     result = {**prev_res, "kind": a.kind}
     key = "holdout_result" if a.holdout else "oos_result"
-    result[key] = {**cmp, "run_a": ra["run_id"], "run_b": rb["run_id"], "trials": trials,
+    trials_total = reg.trial_count_total() + 1   # bu karşılaştırma dahil (P0.5)
+    result[key] = {**cmp, "run_a": ra["run_id"], "run_b": rb["run_id"], "trials": trials, "trials_total": trials_total,
                    "summary_a": ra["summary"], "summary_b": rb["summary"]}
     result["holdout_used"] = bool(a.holdout or prev_res.get("holdout_used"))
     status = f"{verdict} önerisi" + (" (kilitli dönem)" if a.holdout else "")
@@ -159,7 +160,7 @@ def cmd_compare(a):
                      ensure_ascii=False, indent=1))
     if a.report:
         _write_vault(f"BT_{a.code}{'_Kilitli' if a.holdout else ''}_{datetime.now(timezone.utc).date()}.md",
-                     compare_report(a.code, title, cmp, ra["run_id"], rb["run_id"], trials))
+                     compare_report(a.code, title, cmp, ra["run_id"], rb["run_id"], trials, trials_total))
 
 
 def cmd_holdout(a):

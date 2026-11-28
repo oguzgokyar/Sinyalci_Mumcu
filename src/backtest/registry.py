@@ -111,6 +111,24 @@ class Registry:
                 c.execute("INSERT INTO bt_experiments VALUES (?,?,?,?,?,?,?)",
                           [experiment, title, status, verdict, json.dumps(result or {}, default=str), now, now])
 
+    def trial_count_total(self) -> int:
+        """Tamamlanmış A/B karşılaştırma sayısı (OOS + kilitli dönem; taslak ve geçersiz hariç)."""
+        n = 0
+        for e in self.experiments():
+            if e["status"] == "geçersiz":
+                continue
+            n += sum(1 for k in ("oos_result", "holdout_result") if k in (e["result"] or {}))
+        return n
+
+    def invalidate_experiment(self, experiment: str, reason: str) -> None:
+        """Ön kaydı hatalı deneyi 'geçersiz' yapar: karar (verdict) silinir, ölçüm sonucu kanıt olarak kalır."""
+        ex = next((e for e in self.experiments() if e["experiment"] == experiment), None)
+        if ex is None:
+            raise KeyError(experiment)
+        result = {**(ex["result"] or {}), "invalid_reason": reason, "previous_verdict": ex["verdict"],
+                  "invalidated_at": self._now()}
+        self.upsert_experiment(experiment, ex["title"], "geçersiz", None, result)
+
     def experiments(self) -> List[Dict[str, Any]]:
         with self._conn() as c:
             rows = c.execute("SELECT experiment, title, status, verdict, result, created_at, updated_at "

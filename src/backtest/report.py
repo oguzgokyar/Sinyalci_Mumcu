@@ -28,8 +28,10 @@ def run_report(title: str, spec: Dict[str, Any], summary: Dict[str, Any], run_id
         f"| En büyük düşüş (R) | {n['max_dd_r']} | {g['max_dd_r']} |",
         f"| PnL ($, sabit lot) | {n['pnl_usd']} | — |", "",
         "## Rastgele yön tabanı", "",
-        f"Rastgele yön beklentisi {_fmt(vr.get('random_expectancy'))}R; fark {_fmt(vr.get('delta'))}R "
-        f"[{_fmt(vr.get('ci_lo'))}; {_fmt(vr.get('ci_hi'))}] (takvim günü bloklu bootstrap).", "",
+        f"Net (taban da aynı maliyeti öder): rastgele yön beklentisi {_fmt(vr.get('random_expectancy'))}R; "
+        f"fark {_fmt(vr.get('delta'))}R [{_fmt(vr.get('ci_lo'))}; {_fmt(vr.get('ci_hi'))}] (takvim günü bloklu bootstrap).",
+        f"Brüt (maliyetsiz): fark {_fmt(summary.get('vs_random_gross', {}).get('delta'))}R "
+        f"[{_fmt(summary.get('vs_random_gross', {}).get('ci_lo'))}; {_fmt(summary.get('vs_random_gross', {}).get('ci_hi'))}].", "",
         "## Maliyet duyarlılığı (net beklenti, R)", "",
         " · ".join(f"×{k}: {_fmt(v)}" for k, v in summary.get("cost_sensitivity", {}).items()), "",
         "## Sembol kırılımı (net)", "", "| Sembol | n | Kazanma | Beklenti | Toplam R |", "|---|---|---|---|---|",
@@ -47,12 +49,14 @@ def run_report(title: str, spec: Dict[str, Any], summary: Dict[str, Any], run_id
 
 
 def compare_report(code: str, title: str, cmp: Dict[str, Any], run_a: int, run_b: int,
-                   trials: Optional[int] = None) -> str:
+                   trials: Optional[int] = None, trials_total: Optional[int] = None) -> str:
     d, v = cmp["delta"], cmp["verdict"]
     lines = ["---", f"title: {code} — {title}", f"created: {datetime.now(timezone.utc).date().isoformat()}",
              "type: backtest_ab", "tags: [backtest, ab]", "---", "", f"# {code} — {title}", "",
              f"- oneri:: **{v['verdict']}**", f"- tur:: {cmp['kind']}", f"- kosular:: A={run_a} · B={run_b}",
-             f"- deneme_sayisi:: {trials}", "", "## Sonuç", "",
+             f"- deneme_sayisi:: {trials}",
+             f"- toplam_karsilastirma:: {trials_total if trials_total is not None else '—'} (bu deney dahil; çok sayıda "
+             f"karşılaştırmada tek bir %95 GA tesadüfen sıfırı geçebilir — tek başına kanıt sayılmaz)", "", "## Sonuç", "",
              f"Δ beklenti (B − A): {_fmt(d['delta'])}R, %95 GA [{_fmt(d['ci_lo'])}; {_fmt(d['ci_hi'])}] "
              f"· işlem A {d['n_a']}, B {d['n_b']} · gün {d['days']} · günlük toplam R farkı {d['daily_total_delta_r']:+.4f}",
              f"En büyük düşüş: A {cmp['max_dd_a']}R → B {cmp['max_dd_b']}R", "",

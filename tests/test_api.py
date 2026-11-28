@@ -34,10 +34,14 @@ def test_control_pause_and_panic_close(client):
     res_pause = client.post("/api/v1/control/pause")
     assert res_pause.status_code == 200
     assert res_pause.json()["is_paused"] is True
+    import src.api.routes as routes
+    assert routes.autopilot_engine.enabled is False
+    assert client.get("/api/v1/health").json()["is_paused"] is True
 
     res_resume = client.post("/api/v1/control/resume")
     assert res_resume.status_code == 200
     assert res_resume.json()["is_paused"] is False
+    assert routes.autopilot_engine.enabled is True
 
     res_panic = client.post("/api/v1/control/panic_close")
     assert res_panic.status_code == 200
@@ -49,7 +53,7 @@ def test_serve_index_html(client):
     assert res.status_code == 200
     assert "SİNYALCİ MUMCU" in res.text
     assert "Canlı Kokpit" in res.text
-    assert "Strateji & Backtest" in res.text
+    assert ">Strateji</button>" in res.text
     assert "Uygulama & API Ayarları" in res.text
     assert "SMC Bilgi Bankası" in res.text
 

@@ -27,6 +27,7 @@ tags: [index, mimari, smc, forex, emtia]
 - [[02_Cekirdek_Moduller/Tuzak_ve_Inducement_Filtresi]] — Photon & Phantom İnducement (IDM) kuralı; likidite süpürmeyen tuzak OB'lerin elenmesi.
 - [[02_Cekirdek_Moduller/CISD_Giris_Tetikleyicisi]] — TTrades CISD (Change in State of Delivery) ve Candle 2 Closure objektif tetikleme modelleri.
 - [[02_Cekirdek_Moduller/Sinyal_Yasam_Dongusu_TTL]] — Sinyal yaşam süresi: sembol bazlı TTL, H1 tavanı, R cinsinden fiyat kayması, SL/TP teması, kurulum bozulması; Strateji sekmesinden ayarlanabilir.
+- [[02_Cekirdek_Moduller/Karar_Zinciri_ve_Strateji_Sayfasi]] — Tek karar zinciri (INVARIANT 8): 6 adım, eleme kodları, döngü izi ve günlük huni, `/strategy/pipeline`, Strateji sayfası ve değişiklik günlüğü.
 - [[02_Cekirdek_Moduller/Risk_ve_Yurutme_Motoru]] — Sabit %0.75-1.0 risk, dinamik ATR stop-loss, 1:2.0R'da %50 kâr realizasyonu ve runner izleme.
 
 ## 03. AI / ML & Piyasa Kalkanları
@@ -65,6 +66,7 @@ tags: [index, mimari, smc, forex, emtia]
 - [[04_Gelisme_ve_Hafiza/Kaynak_Dogrulama_SMC_2026-11-26]] — Önceki araştırma iddialarının doğrulanması (kaynaksız %58–68 kazanma iddiası vb.) ve doğrulanmış ampirik SMC/OB/FVG çalışmaları.
 - [[04_Gelisme_ve_Hafiza/Tam_Sistem_Analizi_ve_Puanlama_2026-11-26]] — Katman bazında eksikler (veri, karar, filtre, yürütme, risk, backtest lookahead) ve mevcut/gelişmiş sistem puanlaması.
 - [[04_Gelisme_ve_Hafiza/Lab_Beklenti_ve_Karar_Dogrulama_2026-11-26]] — Lab rev2 kritik eksikleri (G1–G9), gerçekçi doğruluk beklentisi ve kararların A/B backtest protokolü.
+- [[04_Gelisme_ve_Hafiza/Durum_Analizi_BT_Lab_ve_SMC_Plani_2026-11-28]] — Backtest Lab sonrası durum: BASE −0,065R (8346 işlem), E02/E03/E08/E10 geçersiz ön kayıt, taban net/brüt tutarsızlığı, SMC planı rev3 ve güncel puan.
 - [[04_Gelisme_ve_Hafiza/Uygulama_Fazi_ve_Test_Raporu]] — Güncel test sayısı, TDD doğrulama ve modüler bileşen raporu.
 - [[04_Gelisme_ve_Hafiza/5_Buyuk_Otorite_Metodoloji_Matrisi]] — ICT, Photon, Phantom, MentFX ve TTrades metodolojilerinin karşılaştırmalı analizi.
 - [[04_Gelisme_ve_Hafiza/Quant_ve_Topluluk_Tuzaklari]] — r/algotrading verileri (%48-52 placebo oranı), lookahead bias, geciken OB'ler ve spread patlamaları.

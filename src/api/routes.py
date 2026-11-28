@@ -21,7 +21,6 @@ from src.execution.signal_lifecycle import (
 from src.common.settings_manager import SettingsManager
 from src.common.market_calendar import build_knowledge_section as build_market_calendar_knowledge
 from src.ml.news_service import NewsService
-from src.execution.backtest_engine import BacktestEngine, BacktestConfig, BacktestReport
 from src.execution.screener_engine import ScreenerEngine, ScreenerCandidate
 from src.execution.autopilot_engine import AutopilotEngine, AutopilotState, PaperPosition
 
@@ -43,7 +42,6 @@ screener_engine = ScreenerEngine()
 autopilot_engine = AutopilotEngine(db=db, screener=screener_engine, news_service=news_service)
 live_engine.calendar_source = autopilot_engine   # kokpit kalkan kartı = otopilotun takvim kararı (tek kaynak)
 autopilot_engine.live_engine = live_engine
-is_bot_paused = False
 
 
 @router.get("/health")
@@ -52,7 +50,7 @@ def get_health():
         "status": "ok",
         "app": "Sinyalci_Mumcu",
         "env": config.env,
-        "is_paused": is_bot_paused,
+        "is_paused": not autopilot_engine.enabled,
         "current_symbol": live_engine.primary_symbol,
         "last_market_update": live_engine.last_update_time.isoformat() if live_engine.last_update_time else None
     }
@@ -324,6 +322,19 @@ def execute_signal(signal_id: int, force: bool = Query(False)):
         return {"status": "error", "code": "SIGNAL_NOT_ACTIVE",
                 "message": f"Sinyal {target['status']} durumunda, işleme dönüştürülemez."}
 
+    # Tek karar zinciri (INVARIANT 8): otopilotla aynı kalkanlar ve risk kilitleri (otopilot anahtarı hariç)
+    from src.execution import decision_chain as chain
+    sym = target["symbol"].upper()
+    shield = autopilot_engine.entry_shield_block(sym, autopilot_engine.clock.now())
+    open_trades = autopilot_engine.db.get_open_trades()
+    code, detail = shield if shield else (
+        autopilot_engine.risk_lock_block(sym, {t["symbol"] for t in open_trades}, len(open_trades),
+                                         autopilot_engine._is_locked_now(), manual=True), None)
+    if code:
+        lbl = chain.label(code)
+        return {"status": "error", "code": code, "label": lbl, "detail": detail,
+                "message": f"{lbl}{' (' + detail + ')' if detail else ''}"}
+
     live = autopilot_engine.get_realtime_price(target["symbol"], fallback_price=None, allow_cache=False)
     if not live or live <= 0:
         return {"status": "error", "code": "NO_LIVE_PRICE",
@@ -342,19 +353,9 @@ def execute_signal(signal_id: int, force: bool = Query(False)):
                 return {"status": "error", "code": "SIGNAL_INVALID", "reason": verdict.reason,
                         "label": label, "drift_r": verdict.drift_r, "live_price": live}
 
-    lot = 0.50 if "XAU" in target["symbol"] else 1.0
     sig_uid = target.get("signal_uid") or f"#SIG-{target['symbol'][:3]}-EXEC"
-    trade_id = db.record_trade(
-        symbol=target["symbol"],
-        direction=target["direction"],
-        entry_price=live,
-        stop_loss=target["stop_loss"],
-        take_profit=target["take_profit_1"],
-        lot_size=lot,
-        fsm_state="IN_POSITION",
-        signal_uid=sig_uid
-    )
-    db.update_signal_status(signal_id, "EXECUTED")
+    trade_id = autopilot_engine.open_paper_trade(target["symbol"], target["direction"], live,
+                                                 target["stop_loss"], target["take_profit_1"], sig_uid, signal_id)
     return {"status": "ok", "trade_id": trade_id, "signal_id": signal_id, "signal_uid": sig_uid,
             "entry_price": live}
 
@@ -431,16 +432,15 @@ async def change_symbol(symbol: str = Query("EURUSD")):
 
 @router.post("/control/pause")
 def pause_bot():
-    global is_bot_paused
-    is_bot_paused = True
-    return {"status": "ok", "is_paused": True, "message": "Bot execution paused"}
+    autopilot_engine.toggle_autopilot(False)
+    return {"status": "ok", "is_paused": True,
+            "message": "Otopilot durduruldu: yeni işlem açılmaz; açık işlemlerin SL/TP yönetimi ve tarama sürer."}
 
 
 @router.post("/control/resume")
 def resume_bot():
-    global is_bot_paused
-    is_bot_paused = False
-    return {"status": "ok", "is_paused": False, "message": "Bot execution resumed"}
+    autopilot_engine.toggle_autopilot(True)
+    return {"status": "ok", "is_paused": False, "message": "Otopilot yeniden açıldı."}
 
 
 @router.post("/control/panic_close")
@@ -488,156 +488,22 @@ def test_setting_connection(req: TestConnectionRequest):
 # 2. STRATEJİ & ADIM ADIM İŞ AKIŞI
 # ==========================================
 
-@router.get("/strategy/steps")
-def get_strategy_steps():
-    """Returns the 11-step AI Swing Trading FSM lifecycle pipeline with explanations."""
+@router.get("/strategy/pipeline")
+def get_strategy_pipeline():
+    """Strateji sayfası: tek karar zincirinin adımları, canlı sembol durumu, günlük huni, son kararlar, değişiklikler."""
+    from src.execution import decision_chain as chain
+    params = autopilot_engine.chain_params()
+    snap = autopilot_engine.pipeline_snapshot()
+    trades = autopilot_engine.db.get_open_trades() + autopilot_engine.db.get_closed_trades(limit=200)
     return {
-        "strategy_name": "Sinyalci Mumcu 12-72h Swing Algo",
-        "total_steps": 11,
-        "steps": [
-            {
-                "step": 1,
-                "state": "SCAN_BIAS",
-                "title": "HTF Trend & Likidite Taraması",
-                "timeframe": "H4 / D1",
-                "trigger": "Haftalık / Günlük açılış ve seans başlangıcı",
-                "logic": "H4 fraktal swing high/low yapısı, 20-SMA ve kurumsal Order Flow yönü belirlenir.",
-                "action": "Bullish veya Bearish piyasa eğilimi (Bias) mühürlenir."
-            },
-            {
-                "step": 2,
-                "state": "POI_MAPPING",
-                "title": "Kurumsal Seviye Haritalama",
-                "timeframe": "H1",
-                "trigger": "Trend yönünde taze kurumsal ayak izi",
-                "logic": "Unmitigated Extreme Order Block (OB) ve Fair Value Gap (FVG %50 CE) havuzu taranır.",
-                "action": "İşlem arayışına girilecek hedef fiyat kutuları hafızaya alınır."
-            },
-            {
-                "step": 3,
-                "state": "WAIT_POI_TAP",
-                "title": "Fiyatın Alana Girişini Bekleme",
-                "timeframe": "H1 / M15",
-                "trigger": "Anlık fiyatın POI sınırlarına girmesi",
-                "logic": "Fiyatın haritalanan OB veya FVG kutusuna ilk temasında fitil veya gövde derinliği izlenir.",
-                "action": "Alarm çalar, alt zaman dilimi mikro yapı tetikleyicisi dinlemeye alınır."
-            },
-            {
-                "step": 4,
-                "state": "LTF_CONFIRMATION",
-                "title": "Delivery Durum Değişimi (CISD)",
-                "timeframe": "M15 / M5",
-                "trigger": "POI içinde karşıt mum kırılımı",
-                "logic": "Change in State of Delivery (CISD) teyidi. Gövdeli hacimli kırılma ve fitil tepkisi aranır.",
-                "action": "Giriş fiyatı ve koruyucu Stop Loss seviyesi matematiksel olarak sabitlenir."
-            },
-            {
-                "step": 5,
-                "state": "AI_VALIDATION",
-                "title": "Yapay Zeka & Rejim Süzgeci",
-                "timeframe": "Sistem Katmanı",
-                "trigger": "CISD oluştuktan hemen sonra",
-                "logic": "Gaussian HMM ile rejim != SHOCK teyidi. CatBoost ile 12 Confluence skoru hesaplanır (>=8/12).",
-                "action": "Pazar şartları güvenliyse emir iletim aşamasına geçilir, aksi halde kurulum iptal edilir."
-            },
-            {
-                "step": 6,
-                "state": "ORDER_DISPATCH",
-                "title": "Dinamik Risk & Lot Hesaplama",
-                "timeframe": "İnfaz Katmanı",
-                "trigger": "AI onayının verilmesi",
-                "logic": "Kasa * Risk (%1.0) / Stop Mesafesi formülüyle dinamik lot belirlenir. DXY korelasyon tavanı kontrol edilir.",
-                "action": "Broker terminaline (MT5 / cTrader) limit veya piyasa emri iletilir."
-            },
-            {
-                "step": 7,
-                "state": "PENDING_ACTIVE",
-                "title": "Emir İnfaz & Kayma Kalkanı",
-                "timeframe": "İnfaz Katmanı",
-                "trigger": "Emrin broker havuzuna düşmesi",
-                "logic": "Spread tavanı ve kabul edilebilir kayma (maks. 1.5 pip) kontrol edilir.",
-                "action": "Emir gerçekleşir veya süre aşımında iptal edilir."
-            },
-            {
-                "step": 8,
-                "state": "IN_POSITION",
-                "title": "Canlı Pozisyon Yönetimi",
-                "timeframe": "12-72 Saat",
-                "trigger": "Pozisyonun açılması",
-                "logic": "Haber Karartması (News Guard) ve Gece Rollover saatleri anlık izlenir.",
-                "action": "Fiyatın TP1 (1:2.0R) seviyesine doğru hareketi takip edilir."
-            },
-            {
-                "step": 9,
-                "state": "RISK_FREE_SCALE",
-                "title": "1:2R Kısmi Kâr & Riski Sıfırlama",
-                "timeframe": "Canlı Fiyat",
-                "trigger": "Fiyatın 1:2.0R seviyesine dokunması",
-                "logic": "Pozisyonun %50'si nakde çevrilir (+1.0R net kâr kasaya eklenir). Stop Loss seviyesi Breakeven+1 pip'e taşınır.",
-                "action": "İşlem artık matematiksel olarak 'Kaybetmesi İmkansız' (Risk-Free) hale getirilir."
-            },
-            {
-                "step": 10,
-                "state": "RUNNER_TRAIL",
-                "title": "Kalan Pozisyonla Trend Sürüşü",
-                "timeframe": "H4 / H1",
-                "trigger": "TP1 sonrası trend devamı",
-                "logic": "Kalan %50 lot ile Extreme Likidite havuzuna (TP2: 1:4.0R) kadar iz süren stop (Trailing SL) işletilir.",
-                "action": "Maksimum R getirisi hedeflenir."
-            },
-            {
-                "step": 11,
-                "state": "POST_TRADE",
-                "title": "İşlem Kaydı & Telemetri Analizi",
-                "timeframe": "Veritabanı",
-                "trigger": "Pozisyonun tamamen kapanması",
-                "logic": "İşlem çıkış fiyatı, gerçekleşen R, tutulma süresi ve PnL SQLite veritabanına ve DuckDB'ye işlenir.",
-                "action": "FSM hafızası sıfırlanır ve SCAN_BIAS durumuna dönülerek yeni fırsat taranır."
-            }
-        ]
+        "stages": chain.stages_with_rules(params),
+        "params": params,
+        "symbols": snap["symbols"],
+        "funnel": {**snap["funnel"], "boundary": snap["boundary"]},
+        "recent": chain.recent_decisions(autopilot_engine.db.get_signals(limit=20), trades, REASON_LABELS_TR),
+        "changes": chain.load_changelog(),
+        "autopilot_enabled": autopilot_engine.enabled,
     }
-
-
-# ==========================================
-# 3. İNTERAKTİF BACKTEST MOTORU
-# ==========================================
-
-@router.post("/backtest/run", response_model=BacktestReport)
-def run_backtest(req: BacktestConfig = Body(...)):
-    """Runs high-speed walk-forward SMC backtest on historical/cached bars."""
-    engine = BacktestEngine(config=req)
-    # Use cached H1 bars if available, otherwise synthesize rich scenario bars
-    bars = live_engine.cached_bars.get(TimeFrame.H1, [])
-    if len(bars) < 30:
-        # Generate representative walk-forward data
-        from datetime import timezone, timedelta
-        bars = []
-        base_time = datetime(2026, 1, 1, 0, 0, tzinfo=timezone.utc)
-        base_p = 1.0850 if "EUR" in req.symbol else (2650.0 if "XAU" in req.symbol else 1.2900)
-        pip_unit = 0.0001 if not "XAU" in req.symbol else 0.1
-        
-        for i in range(150):
-            cycle = (i % 12) - 6
-            drift = i * (pip_unit * 2)
-            p = base_p + drift + (cycle * pip_unit * 4)
-            bars.append(from_synthetic_bar(req.symbol, base_time + timedelta(hours=i), p, pip_unit))
-
-    report = engine.run(bars)
-    return report
-
-
-def from_synthetic_bar(symbol: str, ts: datetime, p: float, pip: float):
-    from src.common.types import OHLCVBar, TimeFrame
-    return OHLCVBar(
-        symbol=symbol,
-        timeframe=TimeFrame.H1,
-        timestamp=ts,
-        open=round(p, 5),
-        high=round(p + pip * 8, 5),
-        low=round(p - pip * 4, 5),
-        close=round(p + pip * 5, 5),
-        volume=1000.0
-    )
 
 
 # ==========================================

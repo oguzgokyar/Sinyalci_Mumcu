@@ -40,34 +40,23 @@ def test_settings_connection_tests(client):
         assert "latency_ms" in res
 
 
-def test_get_strategy_steps(client):
-    r = client.get("/api/v1/strategy/steps")
+def test_get_strategy_pipeline(client):
+    r = client.get("/api/v1/strategy/pipeline")
     assert r.status_code == 200
-    data = r.json()
-    assert data["total_steps"] == 11
-    assert len(data["steps"]) == 11
-    assert data["steps"][0]["state"] == "SCAN_BIAS"
-    assert data["steps"][10]["state"] == "POST_TRADE"
+    d = r.json()
+    assert [s["id"] for s in d["stages"]] == ["data", "setup", "shields", "signal", "risk", "order"]
+    assert all(s["plain"] and s["rule"] for s in d["stages"])
+    for k in ("params", "symbols", "funnel", "recent", "changes", "autopilot_enabled"):
+        assert k in d
+    assert len(d["funnel"]["stages"]) == 6
 
 
-def test_run_backtest_endpoint(client):
-    req = {
-        "symbol": "EURUSD",
-        "initial_balance": 10000.0,
-        "risk_pct_per_trade": 0.01,
-        "tp1_rr_ratio": 2.0,
-        "tp1_partial_pct": 0.50,
-        "min_score_threshold": 8
-    }
-    r = client.post("/api/v1/backtest/run", json=req)
-    assert r.status_code == 200
-    res = r.json()
-    assert res["symbol"] == "EURUSD"
-    assert res["initial_balance"] == 10000.0
-    assert "equity_curve" in res
-    assert len(res["equity_curve"]) > 0
-    assert "win_rate_pct" in res
-    assert "profit_factor" in res
+def test_old_strategy_steps_removed(client):
+    assert client.get("/api/v1/strategy/steps").status_code == 404
+
+
+def test_old_backtest_run_removed(client):
+    assert client.post("/api/v1/backtest/run", json={"symbol": "EURUSD"}).status_code in (404, 405)
 
 
 def test_get_knowledge_base(client):

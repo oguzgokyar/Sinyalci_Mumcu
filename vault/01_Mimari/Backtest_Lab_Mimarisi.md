@@ -66,6 +66,15 @@ Amaç: strateji/risk değişikliklerini **canlı motorun kendi koduyla**, gelece
 `GET /status` (+ `external_runs`: terminalden başlatılmış, `--job`'suz `bt.py run|compare` süreçleri, `/proc` taraması) · `POST /base-run` `{mode: fast|5m}` (temel koşu BASE_FAST/BASE.yaml; 409: başka bir iş ya da terminal koşusu çalışıyor) · `GET /catalog` · `GET/POST /experiments` · `GET /experiments/{code}` · `POST /experiments/{code}/run` (409: zaten çalışıyor) · `POST /experiments/{code}/holdout` (400 onay, 409 ikinci açılış) · `GET /jobs/{id}` · `GET /runs`, `/runs/{id}`, `/trades`, `/blocked`, `/equity` · `GET /bars` (≤ 14 gün, tekrar oynatma) · `GET/PUT /live-flags` (onaylı) · `GET /live-monitor`.
 - Ağır iş API sürecinde değil: `nice -n 15 scripts/bt.py compare|run … --job <id>` ayrı süreç; ilerleme `data/bt_jobs/<id>.json`; WS olayı **`bt_job_progress`** (~6 sn, `main.py` döngüsü), yedek 5 sn yoklama.
 - Aynı A/B kolları (ör. hızlı modda E01) ön kayıtta reddedilir: H1 kapanışında oluşan mum yoktur.
+- **P0 ölçüm bütünlüğü (28.11):**
+  - **Ön kayıt kuralları.** Katalogda `flag=None` olan (kodu olmayan) aday 400 ile reddedilir. B kolu adayın bayrağını (RunSpec alanı ya da KV anahtarı) değiştirmiyorsa da 400.
+  - **Geçersiz deneyler.** `Registry.invalidate_experiment` durumu `geçersiz` yapar ve kararı siler; ölçüm kanıt olarak kalır. Geçersiz deney çalıştırılamaz (409). E02, E03, E08 ve E10 geçersiz sayıldı.
+  - **Rastgele taban.** `vs_random` artık net↔net karşılaştırır: taban da işlemin maliyetini öder, `cost_mult` tabana da uygulanır. Ayrıca `vs_random_gross` (brüt↔brüt) var.
+    - BASE koşu 18 düzeltilmiş: −0,032R [−0,060; −0,002] (eski hesap −0,074R'ydi).
+    - Eski kayıtlarda `basis` alanı yok; UI bunları "eski kayıt: net↔brüt" diye işaretler.
+  - **Sinyal üst verisi.** `bt_trades`'te `signal_score` ve `signal_reason` var (sinyalle `signal_uid` üzerinden LEFT JOIN).
+  - **Toplam karşılaştırma sayısı.** `trial_count_total()` → sonuçta `trials_total`, raporda `toplam_karsilastirma` (çoklu karşılaştırma uyarısı). BH düzeltmesi henüz yok.
+  - **Spread modeli (P0.4) yapılmadı.** Yıl × saat modeli için ASK örnek günleri indirilmeli; Dukascopy hızına bağlı.
 
 ## Arayüz — "Backtest Lab" sekmesi (`ui/index.html` `#tab-btlab`, `ui/bt.js`)
 1. Durum şeridi: sembol × ay kapsama haritası (HistData/Dukascopy/kısmi, kilitli çerçeve), V1–V8, gece paritesi, indirici.

@@ -39,13 +39,19 @@ def summarize_run(trades: List[Dict[str, Any]], cost_mult: float = 1.0) -> Dict[
     if v.size:
         lo, hi = stats.bootstrap_mean_ci(v, d, n_boot=2000, seed=1)
         out["net"]["ci_lo"], out["net"]["ci_hi"] = round(lo, 4), round(hi, 4)
-    paired = [(t["r_net"], t["r_random"]) for t in closed if t.get("r_random") is not None]
-    if paired:
-        rr = np.array(paired, float)
-        dd = metrics.day_index([t for t in closed if t.get("r_random") is not None])
-        res = stats.paired_day_delta(rr[:, 1], dd, rr[:, 0], dd, n_boot=2000, seed=2)
-        out["vs_random"] = {"delta": round(res["delta"], 4), "ci_lo": round(res["ci_lo"], 4),
-                            "ci_hi": round(res["ci_hi"], 4), "random_expectancy": round(float(rr[:, 1].mean()), 4)}
+    # P0.2: rastgele taban aynı giriş/çıkış anında aynı maliyeti öder → net↔net, brüt↔brüt karşılaştır
+    rnd = [t for t in closed if t.get("r_random") is not None and t.get("r_gross") is not None]
+    if rnd:
+        dd = metrics.day_index(rnd)
+        cost = np.array([t["r_gross"] - t["r_net"] for t in rnd], float)
+        for key, strat, base in (("vs_random", np.array([t["r_net"] for t in rnd], float),
+                                  np.array([t["r_random"] for t in rnd], float) - cost),
+                                 ("vs_random_gross", np.array([t["r_gross"] for t in rnd], float),
+                                  np.array([t["r_random"] for t in rnd], float))):
+            res = stats.paired_day_delta(base, dd, strat, dd, n_boot=2000, seed=2)
+            out[key] = {"delta": round(res["delta"], 4), "ci_lo": round(res["ci_lo"], 4),
+                        "ci_hi": round(res["ci_hi"], 4), "random_expectancy": round(float(base.mean()), 4),
+                        "basis": "net" if key == "vs_random" else "gross"}
     out["cost_sensitivity"] = {
         str(m): metrics.summarize(apply_cost_mult(trades, m), "r_net")["expectancy_r"] for m in (1.0, 1.5, 2.0)}
     return out

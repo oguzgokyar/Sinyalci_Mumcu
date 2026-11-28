@@ -8,8 +8,8 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
 # Uygulama Fazı ve Test Doğrulama Raporu
 
 - durum:: tamamlandi
-- toplam_test:: 441_passed
-- son_guncelleme:: 2026-11-27_etkin_pariteler_sidebar_ve_kokpit_grid (+10 test; 437 passed, tam paket izole)
+- toplam_test:: 479_passed
+- son_guncelleme:: 2026-11-28_tek_karar_zinciri_ve_strateji_sayfasi + P0 ölçüm bütünlüğü (479 passed, tam paket izole)
 - kod_kapsami:: tum_moduller_tdd_ile_dogrulandi
 
 ## 1. Tamamlanan Modüller ve Mimari İlerleyişi
@@ -36,7 +36,8 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
    - `risk_manager.py`: Sabit sermaye riski (%0.75-1.0), dinamik ATR SL, 1:2.0R Breakeven, Rollover (20:45 UTC) ve Çarşamba Triple Swap kalkanı.
    - `autopilot_engine.py`: A+ sinyal tetikleyici, dinamik lot hesaplayıcı, devre kesici mantığı, anlık kâr/zarar motoru (`calculate_trade_metrics`).
    - `screener_engine.py`: Takip listesindeki tüm enstrümanların H1 SMC tarayıcısı ve skorlayıcısı.
-   - `backtest_engine.py`: Çoklu parite geçmiş dönem vektörel simülasyon motoru.
+   - ~~`backtest_engine.py`~~: 28.11'de kaldırıldı (INVARIANT 8; sentetik veriyle ayrı karar yolu). Backtest yalnızca Backtest Lab (`src/backtest/`).
+   - `decision_chain.py`: tek karar zincirinin adımları, eleme nedenleri, iz satırı ve günlük huni → [[02_Cekirdek_Moduller/Karar_Zinciri_ve_Strateji_Sayfasi]].
    - `signal_lifecycle.py`: Sinyal TTL, H1 tavanı, R cinsinden fiyat kayması, SL/TP teması ve kurulum bozulması politikası; otopilot süpürücüsü (`_sweep_active_signals`) → [[02_Cekirdek_Moduller/Sinyal_Yasam_Dongusu_TTL]].
 6. **Backend API & Web Kokpiti (`src/api/`, `ui/`):**
    - FastAPI REST uçları (`/api/v1/strategy`, `/positions`, `/market/state`, `/screener/radar`, `/operations/summary`).
@@ -44,7 +45,10 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
    - TradingView Lightweight Charts grafikli, 6 sekmeli (Kokpit, İşlemler, Strateji, Ayarlar, Bilgi Bankası, Backtest Lab) Web Arayüzü (`ui/index.html`, `ui/bt.js`).
 
 ## 2. Test Sonuçları
-toplam_test:: 441_passed
+toplam_test:: 479_passed
+
+> 28.11 P0 ölçüm bütünlüğü: +6 test (473 → 479). `test_bt_api.py` +3 (kodu olmayan aday reddi, B kolunun adayın bayrağına dokunma zorunluluğu, geçersiz deney çalışamaz), `backtest/test_compare.py` +1 (rastgele taban net↔net, maliyet çarpanı tabana da), `backtest/test_runner.py` +1 (işlemde sinyal skoru/gerekçesi), `backtest/test_pipeline.py` +1 (toplam karşılaştırma sayacı). Bkz. [[01_Mimari/Backtest_Lab_Mimarisi]].
+> 28.11 Tek karar zinciri ve Strateji sayfası: +34 / −4 test (443 → 473). Yeni: `test_decision_chain.py` (20: sabitler, kalkan/kilit sırası, döngü izi ve `blocked` paritesi, sinyal–işlem uid bağı, aynı döngüde 5 pozisyon sınırı, huni, günlükten geri yükleme, değişiklik günlüğü, kural metinleri), `test_ui_strategy_page.py` (7), `test_signal_api.py` +4 (elle uygulama: devre kesici, açık sembol, haber, otopilot kapalı), `test_new_endpoints.py` (`/strategy/pipeline`; `/strategy/steps` ve `/backtest/run` 404). Silinen: `test_backtest_engine.py`, `test_run_backtest_endpoint`, `test_get_strategy_steps`, `test_old_card_marked_not_evidence_with_link`. Değişen: `tests/backtest/test_runner.py::test_max_open_counts_like_live` (artık 5), `test_api.py` (duraklat = otopilot kapalı). Bkz. [[02_Cekirdek_Moduller/Karar_Zinciri_ve_Strateji_Sayfasi]].
 
 > 28.11 Backtest Lab temel koşu düğmesi: +4 test — `test_bt_api.py` (`POST /bt/base-run` tek koşu işi, kilit: kuyruktaki iş ve terminal süreci, `/proc` taraması `--job`'lu Lab işlerini saymaz), `test_ui_bt.py` (kart ve JS) → 441.
 > 27.11 Etkin Pariteler Kenar Çubuğu (Sidebar) & Kokpit 3'lü Analiz Grid'i: +10 test — `tests/test_ui_sidebar.py` (sağ kenar çubuğu `md:order-last`, en üst kasa kartı, büyük sembol adı + sağda fiyat + altta rozet/skor kart tasarımı, işlem kartlarında UID ve M15 rozetinin temizlenmesi, logodan 12-72h Swing Algo rozetinin kaldırılması, operasyon masasından radarın kalkması, kokpit 3'lü grid, JS senkronizasyonu ve ID koruma) → 437. Bkz. [[04_Gelisme_ve_Hafiza/Etkin_Pariteler_Kenar_Cubugu_ve_Kokpit_Grid_2026-11-27]].

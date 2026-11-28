@@ -1,0 +1,50 @@
+[
+  {
+    "date": "2026-11-28",
+    "kind": "deney",
+    "title": "Backtest ölçüm düzeltmeleri (P0)",
+    "what": "Hatalı ön kayıtlı 4 deney (E02, E03, E08, E10) geçersiz sayıldı; kodu olmayan aday artık ön kayda alınmıyor. Rastgele yön tabanı aynı maliyetle karşılaştırılıyor; işlem kayıtları sinyal skorunu taşıyor.",
+    "why": "Bu 4 deney adlarındaki değişikliği değil, kapanmış mum ayarını ölçmüştü; taban karşılaştırması ~0,04R abartılıydı. Düzeltilmiş: bugünkü zincir rastgele yönden −0,032R kötü.",
+    "evidence": "vault/01_Mimari/Backtest_Lab_Mimarisi.md"
+  },
+  {
+    "date": "2026-11-28",
+    "kind": "sayfa",
+    "title": "Strateji sayfası: zincir görünür",
+    "what": "Kurgusal 11 adım, bağlı olmayan algoritma ayarları ve eski hızlı backtest kaldırıldı; yerine canlı zincir, huni, son kararlar ve bu günlük geldi.",
+    "why": "Sayfa gerçekte çalışan sistemi göstermiyordu.",
+    "evidence": "vault/02_Cekirdek_Moduller/Karar_Zinciri_ve_Strateji_Sayfasi.md"
+  },
+  {
+    "date": "2026-11-28",
+    "kind": "zincir",
+    "title": "Elle uygulama aynı kalkan ve kilitlerden geçer",
+    "what": "Sinyal elle uygulanırken bekleme süresi, haber, piyasa takvimi, günlük zarar kilidi, açık sembol ve 5 işlem sınırı artık otopilottaki gibi kontrol edilir. Eski sentetik backtest motoru kaldırıldı; Duraklat düğmesi otopilotu gerçekten kapatır.",
+    "why": "Elle uygulama ve eski backtest ikinci/üçüncü karar yoluydu; korumaları atlıyordu.",
+    "evidence": "tests/test_signal_api.py"
+  },
+  {
+    "date": "2026-11-28",
+    "kind": "zincir",
+    "title": "Sinyal–işlem bağı ve 5 işlem sınırı düzeltildi",
+    "what": "Aynı aktif sinyal yeniden kullanıldığında işlem artık o sinyale bağlanır; aynı taramada açılan işlemler de 5 işlem sınırına sayılır.",
+    "why": "Son kararlar listesinde işlem sonucu sinyale bağlanamıyordu; sınır tek taramada aşılabiliyordu.",
+    "evidence": "tests/test_decision_chain.py"
+  },
+  {
+    "date": "2026-11-28",
+    "kind": "kural",
+    "title": "Tek karar zinciri (INVARIANT 8)",
+    "what": "Otopilot, elle uygulama ve Backtest Lab aynı SMC karar zincirini kullanır; karar modu veya motor seçici yoktur.",
+    "why": "Kullanıcı kararı: tek karar sistemi, SMC (Order Block + FVG + yapı) mimarisi.",
+    "evidence": "vault/04_Gelisme_ve_Hafiza/Gelistirme_Kurallari_ve_Invariantlar.md"
+  },
+  {
+    "date": "2026-11-27",
+    "kind": "zincir",
+    "title": "Çarşamba XAU alış yasağı kaldırıldı",
+    "what": "Hiç bağlanmamış olan kural koddan ve ayarlardan silindi.",
+    "why": "Uygulanmayan kural yanıltıyordu.",
+    "evidence": "vault/04_Gelisme_ve_Hafiza/Gelistirme_Kurallari_ve_Invariantlar.md"
+  }
+]

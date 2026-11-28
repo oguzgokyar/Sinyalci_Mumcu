@@ -37,7 +37,7 @@ CATALOG = [
     {"code": "E14d", "title": "Haftalık açılışta (Paz 17–19 NY) yeni işlem yok", "kind": "risk",
      "flag": "market_calendar_guard", "b_kv": _mcal(block_weekly_open=True)},
     {"code": "E15", "title": "Kurulum tersine dönünce çıkış", "kind": "performance", "flag": None},
-    {"code": "E16", "title": "5 pozisyon sınırında aynı döngüde açılanları saymak", "kind": "risk", "flag": None},
+    {"code": "E16", "title": "5 pozisyon sınırında aynı döngüde açılanları saymak (28.11 çekirdekte uygulandı; deney gerekmez)", "kind": "risk", "flag": None},
     {"code": "E17", "title": "Kapalı seansta yeni işlem yok (hafta sonu, CME arası, CME tatil kapanışı)", "kind": "correctness",
      "flag": "market_calendar_guard", "b_kv": _mcal(block_closed_sessions=True)},
     {"code": "E18", "title": "Rollover yasağı New York saatine göre (16:50–17:15 NY, yaz saati uyumlu)", "kind": "correctness",

@@ -225,6 +225,9 @@ def bt_preregister(body: Dict[str, Any] = Body(...)):
     cand = catalog.get(code)
     if cand is None:
         raise HTTPException(404, f"katalogda yok: {code}")
+    if not cand.get("flag"):
+        raise HTTPException(400, f"{code} henüz kodda yok (çekirdekte bayrağı yok); önce kapalı bayrak olarak "
+                                 f"eklenmeli, yoksa B kolu bu değişikliği değil başka bir şeyi ölçer")
     common = {"symbols": body.get("symbols") or list(WATCHLIST), "start": body.get("start", "2023-01-01"),
               "end": body.get("end", HOLDOUT_START), "cadence_min": int(body.get("cadence_min", 5)),
               "include_forming": True, "cost_mult": float(body.get("cost_mult", 1.0)), "seed": 1}
@@ -242,6 +245,12 @@ def bt_preregister(body: Dict[str, Any] = Body(...)):
         raise HTTPException(400, str(e))
     if b.model_dump(exclude={"arm", "description"}) == a.model_dump(exclude={"arm", "description"}):
         raise HTTPException(400, "B kolu A ile aynı: en az bir fark gerekli")
+    da, db_ = a.model_dump(exclude={"arm", "description", "kv"}), b.model_dump(exclude={"arm", "description", "kv"})
+    touched = {k for k in da if da[k] != db_[k]} | {k for k, v in b.kv.items() if a.kv.get(k) != v}
+    flag_key = str(cand["flag"]).split("=")[0]
+    if flag_key not in touched:
+        raise HTTPException(400, f"B kolu adayın bayrağını ({flag_key}) değiştirmiyor; değişen: "
+                                 f"{', '.join(sorted(touched)) or 'yok'}. Deney adındaki değişikliği ölçmez.")
     if a.cadence_min == 0 and not b.include_forming and not kv_b and \
             b.model_dump(exclude={"arm", "description", "include_forming"}) == a.model_dump(exclude={"arm", "description", "include_forming"}):
         raise HTTPException(400, "Hızlı modda karar H1 kapanışında verilir; o anda oluşan mum yoktur, A ile B aynı çıkar. "
@@ -290,6 +299,8 @@ def bt_run(code: str):
         raise HTTPException(404, "önce ön kayıt yapın")
     if _active_job(code):
         raise HTTPException(409, "bu deney zaten çalışıyor")
+    if ex.get("status") == "geçersiz":
+        raise HTTPException(409, f"deney geçersiz: {(ex.get('result') or {}).get('invalid_reason', '')}")
     kind = (ex.get("result") or {}).get("kind") or (catalog.get(code) or {}).get("kind", "performance")
     return _start_job(code, kind)
 

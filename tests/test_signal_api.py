@@ -18,6 +18,7 @@ def api(tmp_path, monkeypatch):
     db = DatabaseManager(sqlite_path=str(tmp_path / "s.db"), duckdb_path=str(tmp_path / "a.duckdb"))
     engine = AutopilotEngine(db=db, screener=routes.screener_engine)
     engine.live_engine = None
+    monkeypatch.setattr(engine.news_service, "blocks_new_trade", lambda s, now=None: None)  # takvim saatine bağlı olmasın
     monkeypatch.setattr(routes, "db", db)
     monkeypatch.setattr(routes, "autopilot_engine", engine)
     return TestClient(create_app()), db, engine, prices
@@ -180,3 +181,42 @@ def test_knowledge_reflects_current_ttl(api):
     text = str(next(s for s in data["sections"] if s["id"] == "signal_lifecycle"))
     assert "XAUUSD 30 dk" in text
     assert "0.4R" in text
+
+
+# ---------- Tek karar zinciri (INVARIANT 8): elle uygulama otopilotun kalkan ve kilitlerinden geçer ----------
+
+def test_manual_execute_blocked_by_circuit(api, monkeypatch):
+    client, db, engine, prices = api
+    sid = _sig(db)
+    prices["GBPUSD"] = 1.3101
+    monkeypatch.setattr(engine, "_is_locked_now", lambda: True)
+    r = client.post(f"/api/v1/signals/{sid}/execute").json()
+    assert r["status"] == "error" and r["code"] == "CIRCUIT" and r["label"]
+    assert db.get_open_trades() == [] and db.get_signal(sid)["status"] == "ACTIVE"
+
+
+def test_manual_execute_blocked_when_symbol_open(api):
+    client, db, engine, prices = api
+    from helpers_ap import open_trade
+    open_trade(db, symbol="GBPUSD")
+    sid = _sig(db)
+    prices["GBPUSD"] = 1.3101
+    r = client.post(f"/api/v1/signals/{sid}/execute").json()
+    assert r["code"] == "SYMBOL_OPEN" and len(db.get_open_trades()) == 1
+
+
+def test_manual_execute_blocked_by_news(api, monkeypatch):
+    client, db, engine, prices = api
+    sid = _sig(db)
+    prices["GBPUSD"] = 1.3101
+    monkeypatch.setattr(engine.news_service, "blocks_new_trade", lambda s, now=None: "NEWS_BLACKOUT")
+    r = client.post(f"/api/v1/signals/{sid}/execute").json()
+    assert r["code"] == "NEWS_BLACKOUT" and db.get_open_trades() == []
+
+
+def test_manual_execute_works_when_autopilot_off(api):
+    client, db, engine, prices = api
+    engine.toggle_autopilot(False)
+    sid = _sig(db)
+    prices["GBPUSD"] = 1.3101
+    assert client.post(f"/api/v1/signals/{sid}/execute").json()["status"] == "ok"

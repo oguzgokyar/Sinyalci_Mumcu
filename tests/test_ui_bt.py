@@ -35,12 +35,6 @@ def test_script_loaded_and_ws_hook():
     assert "bt_job_progress" in h and "btLabOnProgress" in h
 
 
-def test_old_card_marked_not_evidence_with_link():
-    h = _html()
-    assert "Hızlı test — kanıt değildir" in h
-    assert "switchTab('btlab')" in h.split("Hızlı test — kanıt değildir", 1)[1][:1500]
-
-
 def test_js_uses_api_and_guards():
     j = JS.read_text(encoding="utf-8")
     for ep in ["/api/v1/bt/status", "/api/v1/bt/catalog", "/api/v1/bt/experiments", "/api/v1/bt/jobs/",
