@@ -55,3 +55,11 @@ def test_js_uses_api_and_guards():
 def test_html_div_balance():
     h = _html()
     assert h.count("<div") == h.count("</div>")
+
+
+def test_base_run_controls_present():
+    h = _html()
+    for i in ("btlab-base", "btlab-base-mode", "btlab-base-btn", "btlab-base-msg"):
+        assert f'id="{i}"' in h, i
+    js = JS.read_text(encoding="utf-8")
+    assert "/api/v1/bt/base-run" in js and "btLabBaseRun" in js

@@ -46,7 +46,29 @@
     return out;
   }
 
+  async function btLabBaseRun() {
+    const mode = $('btlab-base-mode').value;
+    const label = mode === 'fast' ? 'hızlı (~15 dk)' : '5 dakikalık (6+ saat)';
+    if (!confirm(`Temel koşu ${label} başlatılsın mı? Sunucu canlı motorla paylaşılır; koşu düşük öncelikte çalışır.`)) return;
+    const msg = $('btlab-base-msg');
+    try {
+      const job = await post('/api/v1/bt/base-run', { mode });
+      $('btlab-base-btn').disabled = true;
+      msg.textContent = `Başladı: ${job.job_id}. İlerleme aşağıdaki çubukta; bitince sonuç kartı açılır.`;
+      btLabOnProgress(job);
+      clearInterval(st.pollTimer);
+      st.pollTimer = setInterval(async () => {
+        try { btLabOnProgress(await api(`/api/v1/bt/jobs/${job.job_id}`)); } catch (e) { clearInterval(st.pollTimer); }
+      }, 6000);
+    } catch (e) { msg.textContent = `Başlatılamadı: ${e.message}`; }
+  }
+
   function renderStatus(s) {
+    const bm = $('btlab-base-msg');
+    if (bm && (s.external_runs || []).length) {
+      bm.textContent = `Terminalden başlatılmış bir koşu çalışıyor — bitene kadar yeni koşu başlatılamaz: ${s.external_runs[0].slice(-70)}`;
+      $('btlab-base-btn').disabled = true;
+    }
     const cov = s.coverage || {}; const ms = months();
     let html = '<table class="border-separate" style="border-spacing:1px"><tr><td></td>' +
       ms.map((m) => `<td class="text-gray-500 ${m.endsWith('-01') ? '' : 'opacity-0'}" style="width:12px">${m.slice(2, 4)}</td>`).join('') + '</tr>';
@@ -160,7 +182,11 @@
     if (['done', 'failed'].includes(job.status)) {
       clearInterval(st.pollTimer);
       $('btlab-progress-bar').className = `h-2 ${job.status === 'done' ? 'bg-emerald-500' : 'bg-rose-500'}`;
-      refreshLists().then(() => job.status === 'done' && btLabShowExperiment(job.code));
+      refreshLists().then(() => {
+        if (job.status !== 'done') return;
+        if (job.kind === 'base' && job.run_id) btLabShowRun(job.run_id); else btLabShowExperiment(job.code);
+      });
+      if (job.kind === 'base') $('btlab-base-btn').disabled = false;
     }
   }
 
@@ -386,5 +412,5 @@
     renderFlags(await api('/api/v1/bt/live-flags'));
   }
 
-  Object.assign(window, { loadBtLab, btLabOnProgress, btLabSubmit, btLabShowRun, btLabShowExperiment, btLabHoldout, btLabToggleFlag });
+  Object.assign(window, { loadBtLab, btLabOnProgress, btLabSubmit, btLabBaseRun, btLabShowRun, btLabShowExperiment, btLabHoldout, btLabToggleFlag });
 })();

@@ -48,10 +48,25 @@ def cmd_status(_):
 def cmd_run(a):
     from src.backtest.pipeline import run_spec
     from src.backtest.report import run_report
+    import re
     _warn_uncommitted(a.spec)
     spec = RunSpec.from_yaml(a.spec)
-    out = run_spec(spec, progress=lambda m: print(f"… {m}", flush=True))
+    job = Job(a.job)
+    job.update(status="running", step="başladı", progress=0.01)
+
+    def prog(m):
+        print(f"… {m}", flush=True)
+        g = re.search(r"(\d+)/(\d+)", m)
+        frac = int(g.group(1)) / int(g.group(2)) if g else (1.0 if m == "bitti" else 0.0)
+        job.update(status="running", step=m, progress=round(max(0.01, frac * 0.95), 4))
+    try:
+        out = run_spec(spec, progress=prog)
+    except Exception as e:
+        job.update(status="failed", step=f"hata: {e}", progress=1.0)
+        raise
     s = out["summary"]
+    job.update(status="done", step="bitti", progress=1.0, run_id=out["run_id"],
+               expectancy_r=s["net"].get("expectancy_r"), n=s["net"].get("n"))
     print(json.dumps({"run_id": out["run_id"], "net": {k: s["net"][k] for k in ("n", "expectancy_r", "ci_lo", "ci_hi",
                                                                                "total_r", "max_dd_r") if k in s["net"]},
                       "vs_random": s.get("vs_random")}, ensure_ascii=False, indent=1))
@@ -160,6 +175,7 @@ def main():
     r = sub.add_parser("run")
     r.add_argument("spec")
     r.add_argument("--report", action="store_true")
+    r.add_argument("--job", default=None)
     c = sub.add_parser("compare")
     c.add_argument("a")
     c.add_argument("b")

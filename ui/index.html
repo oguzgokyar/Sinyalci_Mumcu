@@ -1049,6 +1049,17 @@
 
       <!-- 3. Yeni deney -->
       <section id="btlab-new" class="xl:col-span-2 bg-dark-900 border border-gray-800 rounded p-3 space-y-2 text-xs">
+        <div id="btlab-base" class="border border-gray-800 rounded p-2 space-y-1.5 bg-dark-950/40">
+          <div class="font-bold text-gray-200">Temel koşu (BASE) — bugünkü canlı motor ve canlı ayarlar</div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="btlab-base-mode" class="bg-dark-950 border border-gray-800 rounded p-1.5">
+              <option value="fast">Hızlı — saat başı karar (~15 dk)</option>
+              <option value="5m">5 dakikalık — canlıya yakın (6+ saat)</option>
+            </select>
+            <button id="btlab-base-btn" onclick="btLabBaseRun()" class="bg-emerald-700 hover:bg-emerald-600 text-white font-bold px-3 py-1.5 rounded transition">Temel koşuyu başlat</button>
+          </div>
+          <div id="btlab-base-msg" class="text-[11px] text-gray-400">2023-01 → 2026-07 (kilitli dönem hariç), 5 sembol. Aynı anda tek koşu çalışır.</div>
+        </div>
         <h3 class="text-xs font-bold uppercase tracking-wider text-gray-200">Yeni deney (ön kayıt + çalıştır)</h3>
         <label class="block text-gray-400">Aday
           <select id="btlab-code" class="mt-1 w-full bg-dark-950 border border-gray-800 rounded p-1.5"></select>

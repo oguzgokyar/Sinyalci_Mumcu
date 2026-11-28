@@ -108,6 +108,27 @@ def _start_job(code: str, kind: str, holdout: bool = False) -> Dict[str, Any]:
     return job
 
 
+PROC_DIR = Path("/proc")
+BASE_SPECS = {"fast": "BASE_FAST.yaml", "5m": "BASE.yaml"}   # hızlı: H1 kapanışında karar · 5m: canlıya yakın
+
+
+def _external_bt_processes() -> List[str]:
+    """İş dosyası olmayan (terminalden başlatılmış) backtest süreçleri: scripts/bt.py run|compare."""
+    out = []
+    me = str(os.getpid())
+    for d in PROC_DIR.iterdir() if PROC_DIR.exists() else []:
+        if not d.name.isdigit() or d.name == me:
+            continue
+        try:
+            args = (d / "cmdline").read_bytes().split(b"\x00")
+        except OSError:
+            continue
+        args = [a.decode(errors="replace") for a in args if a]
+        if any(a.endswith("scripts/bt.py") for a in args) and any(a in ("run", "compare") for a in args):
+            out.append(" ".join(args))
+    return out
+
+
 def _git_commit(paths: List[Path], msg: str) -> Optional[str]:
     """Ön kayıt: spec dosyaları yalnızca depo içindeyse commit edilir (yalnız bu dosyalar)."""
     try:
@@ -169,7 +190,7 @@ def bt_status():
     return {"coverage": store.coverage(), "fetch": fetch, "journal_check": jc, "reconcile": rc,
             "validation": validation, "symbols": WATCHLIST,
             "holdout": {"start": HOLDOUT_START, "locked": True, "log": reg.holdout_log()},
-            "jobs": _jobs()[:10]}
+            "jobs": _jobs()[:10], "external_runs": _external_bt_processes()}
 
 
 @bt_router.get("/catalog")
@@ -237,6 +258,27 @@ def bt_preregister(body: Dict[str, Any] = Body(...)):
     _registry().upsert_experiment(code, cand["title"], "taslak", None, {"kind": meta["kind"], "prereg_commit": commit,
                                                                        "hypothesis": meta["hypothesis"]})
     return {"code": code, "specs": [str(pa), str(pb)], "commit": commit}
+
+
+@bt_router.post("/base-run")
+def bt_base_run(body: Dict[str, Any] = Body(default={})):
+    """Temel koşu (BASE): bugünkü canlı motor + canlı ayarlar, tek kol. Aynı anda tek backtest (2 çekirdek, canlıyla paylaşımlı)."""
+    mode = str(body.get("mode", "fast"))
+    if mode not in BASE_SPECS:
+        raise HTTPException(400, "mod: fast (hızlı, ~15 dk) ya da 5m (canlıya yakın, 6+ saat)")
+    active = running_jobs()
+    if active:
+        raise HTTPException(409, f"zaten bir koşu çalışıyor: {active[0].get('code')} ({active[0].get('step')})")
+    ext = _external_bt_processes()
+    if ext:
+        raise HTTPException(409, f"terminalden başlatılmış bir koşu çalışıyor: {ext[0][-80:]}")
+    job_id = f"BASE-{mode}-{datetime.now(timezone.utc):%Y%m%d%H%M%S}-{uuid.uuid4().hex[:4]}"
+    jobs_dir().mkdir(parents=True, exist_ok=True)
+    job = {"job_id": job_id, "code": "BASE", "kind": "base", "mode": mode, "status": "queued", "step": "sırada",
+           "progress": 0.0, "created_at": datetime.now(timezone.utc).isoformat(), "holdout": False}
+    _job_path(job_id).write_text(json.dumps(job, ensure_ascii=False))
+    _spawn(["run", str(ROOT / "bt" / "experiments" / BASE_SPECS[mode]), "--report", "--job", job_id], job_id)
+    return job
 
 
 @bt_router.post("/experiments/{code}/run")

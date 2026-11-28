@@ -138,3 +138,41 @@ def test_preregister_uses_catalog_b_preset(client, tmp_path):
     assert json.loads(b["kv"]["market_calendar_guard"])["block_holidays"] is True
     assert b["include_forming"] is True
     assert client.get("/api/v1/bt/catalog").json()["candidates"][13]["b_kv"]
+
+
+# ---------------------------------------------------------------- temel koşu (BASE) düğmesi
+
+def test_base_run_starts_single_run_job(client, monkeypatch):
+    import src.api.bt_routes as br
+    monkeypatch.setattr(br, "_external_bt_processes", lambda: [])
+    r = client.post("/api/v1/bt/base-run", json={"mode": "fast"})
+    assert r.status_code == 200, r.text
+    job = r.json()
+    assert job["code"] == "BASE" and job["kind"] == "base" and job["mode"] == "fast"
+    args, job_id = client.started[-1]
+    assert args[0] == "run" and args[1].endswith("bt/experiments/BASE_FAST.yaml")
+    assert args[2:] == ["--report", "--job", job_id]
+    r5 = client.post("/api/v1/bt/base-run", json={"mode": "5m"})
+    assert r5.status_code == 409 and "çalışıyor" in r5.json()["detail"]     # ilk iş hâlâ kuyrukta
+
+
+def test_base_run_locked_by_terminal_process_and_bad_mode(client, monkeypatch):
+    import src.api.bt_routes as br
+    monkeypatch.setattr(br, "_external_bt_processes", lambda: ["scripts/bt.py run bt/experiments/BASE.yaml --report"])
+    r = client.post("/api/v1/bt/base-run", json={"mode": "5m"})
+    assert r.status_code == 409 and "terminal" in r.json()["detail"]
+    monkeypatch.setattr(br, "_external_bt_processes", lambda: [])
+    assert client.post("/api/v1/bt/base-run", json={"mode": "1m"}).status_code == 400
+    assert client.get("/api/v1/bt/status").json()["external_runs"] == []
+
+
+def test_external_process_scan_finds_bt_cli(tmp_path, monkeypatch):
+    import src.api.bt_routes as br
+    proc = tmp_path / "proc"
+    (proc / "101").mkdir(parents=True)
+    (proc / "101" / "cmdline").write_bytes(b"python\x00-u\x00scripts/bt.py\x00run\x00bt/experiments/BASE.yaml\x00")
+    (proc / "102").mkdir()
+    (proc / "102" / "cmdline").write_bytes(b"python\x00scripts/bt_fetch.py\x00--start\x002026-11\x00")
+    (proc / "self").mkdir()
+    monkeypatch.setattr(br, "PROC_DIR", proc)
+    assert br._external_bt_processes() == ["python -u scripts/bt.py run bt/experiments/BASE.yaml"]
