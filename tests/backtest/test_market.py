@@ -6,7 +6,7 @@ import polars as pl
 import pytest
 
 from src.backtest.market import HistoricalMarket
-from src.execution.screener_engine import score_bars
+from src.execution.screener_engine import score_symbol
 
 UTC = timezone.utc
 
@@ -61,8 +61,10 @@ def test_no_lookahead_prefix_equivalence(hours):
     bf, bc = mf.bars("EURUSD", t), mc.bars("EURUSD", t)
     assert [b.model_dump() for b in bf] == [b.model_dump() for b in bc]
     assert mf.price("EURUSD", t) == mc.price("EURUSD", t)
-    cf = score_bars("EURUSD", bf, now=t).model_dump()
-    cc = score_bars("EURUSD", bc, now=t).model_dump()
+    hf, hc = mf.bars_h4("EURUSD", t), mc.bars_h4("EURUSD", t)
+    assert [b.model_dump() for b in hf] == [b.model_dump() for b in hc]
+    cf = score_symbol("EURUSD", bf, hf, t).model_dump()
+    cc = score_symbol("EURUSD", bc, hc, t).model_dump()
     assert cf == cc
 
 
@@ -89,11 +91,25 @@ def test_no_entry_on_symbol_without_quotes_while_others_trade():
     nas = random_walk_m1(n=60 * 3, p0=18000.0, vol=2.0)  # 03:00'te kapanıyor
     m = HistoricalMarket({"EURUSD": eur, "NAS100": nas})
 
-    def scorer(sym, bars, now):
+    def scorer(sym, bars, h4, now):
         p = bars[-1].close
-        return ScreenerCandidate(ticker=sym, price=p, setup="BUY", score=80, reason="t", rsi=50, ema10=p, sma50=p,
+        return ScreenerCandidate(ticker=sym, price=p, setup="BUY", score=100, reason="t", block=None,
+                                 sl=p - 2 * (p * 0.002), fvg_bottom=p * 0.999, fvg_top=p * 1.001,
                                  updated_at=now.isoformat(), atr14=p * 0.002, bar_time=bars[-1].timestamp.isoformat())
     cfg = RunConfig(symbols=["NAS100"], start=datetime(2026, 3, 2, 4, tzinfo=UTC), end=datetime(2026, 3, 2, 6, tzinfo=UTC),
                     cadence_min=0)
     res = BacktestRunner(m, cfg, scorer=scorer).run()
     assert not res.trades and any(b["reason"] == "NO_LIVE_PRICE" for b in res.blocked)
+
+
+def test_h4_bars_utc_aligned_closed_only():
+    """H4 = UTC 00/04/08… kovaları (Biquote ile aynı), yalnızca kapanmış kovalar, kapanmış H1'lerden toplanır."""
+    df = random_walk_m1(n=60 * 13)                       # 00:00 → 12:59
+    m = HistoricalMarket({"EURUSD": df})
+    t = datetime(2026, 3, 2, 13, 0, tzinfo=UTC)
+    h4 = m.bars_h4("EURUSD", t, limit=10)
+    assert [b.timestamp.hour for b in h4] == [0, 4, 8]  # 12:00 kovası henüz kapanmadı
+    h1 = m.bars("EURUSD", t, 50, include_forming=False)
+    assert h4[1].open == h1[4].open and h4[1].close == h1[7].close
+    assert h4[1].high == max(b.high for b in h1[4:8]) and h4[1].low == min(b.low for b in h1[4:8])
+    assert m.bars_h4("EURUSD", datetime(2026, 3, 2, 11, 59, tzinfo=UTC), limit=10)[-1].timestamp.hour == 4

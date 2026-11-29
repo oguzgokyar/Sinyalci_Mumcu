@@ -44,11 +44,11 @@ def test_get_strategy_pipeline(client):
     r = client.get("/api/v1/strategy/pipeline")
     assert r.status_code == 200
     d = r.json()
-    assert [s["id"] for s in d["stages"]] == ["data", "setup", "shields", "signal", "risk", "order"]
+    assert [s["id"] for s in d["stages"]] == ["data", "bias", "zone", "entry", "shields", "signal", "risk", "order"]
     assert all(s["plain"] and s["rule"] for s in d["stages"])
     for k in ("params", "symbols", "funnel", "recent", "changes", "autopilot_enabled"):
         assert k in d
-    assert len(d["funnel"]["stages"]) == 6
+    assert len(d["funnel"]["stages"]) == 8
 
 
 def test_old_strategy_steps_removed(client):

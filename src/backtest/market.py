@@ -109,6 +109,40 @@ class HistoricalMarket:
                     close=float(S.c[k - 1]), volume=float(S.v[j0:k].sum())))
         return out[-limit:]
 
+    def bars_h4(self, symbol: str, as_of: datetime, limit: int = 120) -> List[OHLCVBar]:
+        """Kapanmış H4 mumları (UTC 00/04/08/12/16/20 kovaları, Biquote ile aynı); kapanmış H1'lerden toplanır.
+
+        Sonuç yalnızca son kapanmış H4 kovasına bağlıdır: kova başına bir kez hesaplanır (önbellek)."""
+        sym = symbol.upper()
+        if sym not in self.s:
+            return []
+        a = _ms(as_of)
+        H4 = 4 * HOUR_MS
+        bucket = (a // H4) * H4                 # oluşan kova; yalnızca bundan öncekiler kapanmıştır
+        cache = self.__dict__.setdefault("_h4_cache", {})
+        key = (sym, bucket, limit)
+        if key in cache:
+            return cache[key]
+        S = self.s[sym]
+        n_closed = int(np.searchsorted(S.h_open_ts, bucket, side="left"))   # açılışı < kova başı olan H1'ler
+        lo = max(0, n_closed - limit * 4 - 8)
+        groups: Dict[int, List[int]] = {}
+        for i in range(lo, n_closed):
+            k = (int(S.h_open_ts[i]) // H4) * H4
+            groups.setdefault(k, []).append(i)
+        out = []
+        for k in sorted(groups):
+            g = groups[k]
+            out.append(OHLCVBar.model_construct(
+                symbol=sym, timeframe=TimeFrame.H4, timestamp=_dt(k), open=float(S.H_o[g[0]]),
+                high=float(max(S.H_h[i] for i in g)), low=float(min(S.H_l[i] for i in g)),
+                close=float(S.H_c[g[-1]]), volume=float(sum(S.H_v[i] for i in g))))
+        out = out[-limit:]
+        if len(cache) > 64:
+            cache.clear()
+        cache[key] = out
+        return out
+
     def minute_bar(self, symbol: str, minute_ms: int):
         """Tam olarak o dakikanın M1 mumu (yoksa None): (open, high, low, close)."""
         S = self.s.get(symbol.upper())

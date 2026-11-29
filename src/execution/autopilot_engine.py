@@ -16,6 +16,7 @@ from src.common import market_calendar
 from src.execution.signal_lifecycle import compute_expires_at, evaluate_signal
 from src.backtest.recorder import JournalWriter
 from src.execution import decision_chain as chain
+from src.smc import v2 as smc
 
 SIGNAL_LIFECYCLE_KV_KEY = "signal_lifecycle_config"
 CIRCUIT_BREAKER_KV_KEY = "circuit_breaker_config"
@@ -763,6 +764,11 @@ class AutopilotEngine:
                          "v": b.volume} for b in blist]
                 if rows:
                     bars[sym] = self.journal.bars_entry(sym, rows[:-1], rows[-1])
+            for sym, blist in (getattr(self.screener, "last_bars_h4", {}) or {}).items():
+                rows = [{"t": b.timestamp.isoformat(), "o": b.open, "h": b.high, "l": b.low, "c": b.close,
+                         "v": b.volume} for b in blist]
+                if rows:
+                    bars[f"{sym}|H4"] = self.journal.bars_entry(f"{sym}|H4", rows, None)
             open_trades = self.db.get_open_trades()
             record = {
                 "ts": ctx.get("now", self.clock.now()).isoformat(),
@@ -808,14 +814,10 @@ class AutopilotEngine:
 
     def chain_params(self) -> Dict[str, Any]:
         """Zincirin şu an geçerli sayısal kuralları (sayfa yalnızca bunu gösterir; kendi sayısı yoktur)."""
-        from src.execution.screener_engine import SCORE_WEIGHTS, DIRECTION_MIN_SCORE
+        import dataclasses
         return {
-            "timeframe": "H1",
-            "score_weights": SCORE_WEIGHTS,
-            "direction_min_score": DIRECTION_MIN_SCORE,
-            "min_signal_score": chain.MIN_SIGNAL_SCORE,
-            "fixed_sl": {"FX": chain.fixed_sl_distance("EURUSD"), "JPY": chain.fixed_sl_distance("USDJPY"),
-                         "XAU": chain.fixed_sl_distance("XAUUSD"), "NAS": chain.fixed_sl_distance("NAS100")},
+            "timeframe": "H1+H4",
+            "smc": dataclasses.asdict(smc.DEFAULT),
             "tp_r": chain.TP_R_MULTIPLE,
             "max_open_positions": chain.MAX_OPEN_POSITIONS,
             "cooldown_min": self.reentry_cooldown_min,
@@ -879,7 +881,7 @@ class AutopilotEngine:
                                            **({"detail": detail} if detail else {})})
                 trace.append(chain.trace_row(cand, code if ok else chain.base_code(cand), detail if ok else None))
                 continue
-            # 2. Kurulum puanı ve yön
+            # 2. Yön, bölge ve giriş (SMC v2 adayı)
             if not ok:
                 trace.append(chain.trace_row(cand, chain.base_code(cand)))
                 continue
@@ -897,12 +899,19 @@ class AutopilotEngine:
                 trace.append(chain.trace_row(cand, gate_reason))
                 continue
             price = live_price
-            # 5. Sinyal
-            sl_dist = chain.fixed_sl_distance(cand.ticker)
+            # 5. Giriş: canlı fiyat FVG içinde mi, stop mesafesi bantta mı (SMC v2)
+            if not chain.in_entry_zone(cand, price):
+                trace.append(chain.trace_row(cand, "WAIT_ZONE"))
+                continue
+            if not chain.r_in_band(cand, price, smc.DEFAULT):
+                trace.append(chain.trace_row(cand, "R_BAND"))
+                continue
+            # 6. Sinyal: SL yapıdan (OB ötesi), TP R katı
+            r_dist = abs(price - cand.sl)
             sign = 1 if direction == "BUY" else -1
-            sl = round(price - sign * sl_dist, 5)
-            tp1 = round(price + sign * sl_dist * chain.TP_R_MULTIPLE, 5)
-            tp2 = round(price + sign * sl_dist * chain.TP2_R_MULTIPLE, 5)
+            sl = round(cand.sl, 5)
+            tp1 = round(price + sign * r_dist * chain.TP_R_MULTIPLE, 5)
+            tp2 = round(price + sign * r_dist * chain.TP2_R_MULTIPLE, 5)
             signal_uid = self.uid_fn(cand.ticker)
             expires_at = (
                 compute_expires_at(now_dt, cand.ticker, self.signal_cfg).isoformat()

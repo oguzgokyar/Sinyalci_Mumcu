@@ -20,8 +20,8 @@ def _scenario(engine, db, screener, prices):
     base = dict(atr14=None, bar_time=hour)
     c_eur = cand(ticker="EURUSD", setup="BUY", score=80, price=1.10000, **{**base, "atr14": 0.0010})
     c_xau = cand(ticker="XAUUSD", setup="SELL", score=76, price=3560.0,
-                 **{**base, "atr14": 20.0, "ob_top": 3575.0, "ob_bottom": 3565.0, "ob_created_at": "2026-11-26T09:00:00+00:00"})
-    c_gbp = cand(ticker="GBPUSD", setup="BUY", score=70, price=1.31, **{**base, "atr14": 0.001})
+                 **{**base, "atr14": 6.0, "ob_top": 3575.0, "ob_bottom": 3565.0, "ob_created_at": "2026-11-26T09:00:00+00:00"})
+    c_gbp = cand(ticker="GBPUSD", setup="BUY", score=75, price=1.31, block="WAIT_ZONE", **{**base, "atr14": 0.001})
     c_jpy = cand(ticker="USDJPY", setup="BUY", score=90, price=159.00, **{**base, "atr14": 0.2})
     c_nas = cand(ticker="NAS100", setup="BUY", score=85, price=26000.0, **{**base, "atr14": 100.0})
     screener.next_candidates = [c_eur, c_xau, c_gbp, c_jpy, c_nas]

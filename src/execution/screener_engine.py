@@ -1,244 +1,121 @@
 import asyncio
-import time
 from datetime import datetime, timezone
-from typing import List, Dict, Any, Optional
-import polars as pl
-from pydantic import BaseModel, Field
+from typing import List, Dict, Optional, Tuple
 
-from src.common.types import OHLCVBar, TimeFrame, Direction
-from src.ingestion.live_feed import fetch_biquote_bars, bars_to_polars
-from src.smc.fvg_engine import detect_fvgs, calculate_displacement, calculate_atr
-from src.smc.structure_engine import detect_swings, detect_structure_and_obs
-from src.ml.setup_scorer import SetupFeatures
+from pydantic import BaseModel
 
-
-# Zincirin kurulum puanı ağırlıkları (Strateji sayfası buradan okur; tek kaynak)
-SCORE_WEIGHTS = {"trend": 20, "pullback": 15, "rsi": 15, "order_block": 25, "fvg": 15, "displacement": 10}
-DIRECTION_MIN_SCORE = 60  # bu puanın altında yön (BUY/SELL) verilmez
+from src.common.types import OHLCVBar, TimeFrame
+from src.ingestion.live_feed import fetch_biquote_bars
+from src.smc import v2 as smc
 
 
 class ScreenerCandidate(BaseModel):
     ticker: str
     price: float
-    setup: str  # BUY, SELL, NONE
-    score: int  # 0-100
+    setup: str  # BUY | SELL (geçerli OB+FVG kurulumu var) | NONE
+    score: int  # 0-100, yalnızca gösterim: yön 25 + bölge 50 + giriş 25
     reason: str
-    rsi: float
-    ema10: float
-    sma50: float
     timeframe: str = "H1"
-    fvgs_count: int = 0
-    obs_count: int = 0
     updated_at: str
+    block: Optional[str] = None      # NO_DATA | NO_BIAS | NO_ZONE | WAIT_ZONE | R_BAND | None (giriş hazır)
+    htf_bias: Optional[str] = None   # BULL | BEAR (H4 yapı yönü)
     # Veri kalitesi (A2): giriş kapısı canlı fiyatla karşılaştırır
     atr14: float = 0.0
     bar_time: Optional[str] = None
     drift_atr: Optional[float] = None
     feed_stale: bool = False
-    # Temas edilen OB bölgesi (A7: bölge başına tek işlem)
+    # Kurulum bölgesi (A7: bölge başına tek işlem; SMC v2: giriş FVG içinde, SL OB ötesinde)
     ob_top: Optional[float] = None
     ob_bottom: Optional[float] = None
     ob_created_at: Optional[str] = None
+    fvg_top: Optional[float] = None
+    fvg_bottom: Optional[float] = None
+    sl: Optional[float] = None
 
 
-def calculate_technicals(closes: List[float]) -> Dict[str, float]:
-    """Calculates 10 EMA, 50 SMA, and 14-period RSI."""
-    if not closes or len(closes) < 14:
-        return {"rsi": 50.0, "ema10": closes[-1] if closes else 0.0, "sma50": closes[-1] if closes else 0.0}
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
 
-    # 50 SMA
-    sma_len = min(50, len(closes))
-    sma50 = sum(closes[-sma_len:]) / sma_len
 
-    # 10 EMA
-    k = 2.0 / (10 + 1)
-    ema10 = closes[0]
-    for c in closes[1:]:
-        ema10 = (c * k) + (ema10 * (1.0 - k))
+_SETUP_CACHE: Dict[tuple, Tuple[Optional[str], Optional[smc.Setup], float]] = {}
 
-    # 14 RSI
-    deltas = [closes[i] - closes[i - 1] for i in range(1, len(closes))]
-    recent_deltas = deltas[-14:]
-    gains = [d for d in recent_deltas if d > 0]
-    losses = [abs(d) for d in recent_deltas if d < 0]
 
-    avg_gain = sum(gains) / 14.0 if gains else 0.0
-    avg_loss = sum(losses) / 14.0 if losses else 0.0
+def _structure(sym: str, h1c: List[OHLCVBar], h4c: List[OHLCVBar], p: smc.Params):
+    """Yön + kurulum + ATR yalnızca kapanmış mumlara bağlıdır: aynı kapanmış pencere için bir kez hesaplanır."""
+    def tip(bars):
+        b = bars[-1]
+        return (len(bars), b.timestamp, b.open, b.high, b.low, b.close, bars[0].timestamp)
+    key = (sym, p, tip(h1c), tip(h4c))
+    hit = _SETUP_CACHE.get(key)
+    if hit is None:
+        d = smc.bias(h4c, p)
+        s = smc.find_setup(h1c, d, p) if d else None
+        hit = (d, s, smc.atr(h1c, p.atr_period)[-1])
+        if len(_SETUP_CACHE) > 512:
+            _SETUP_CACHE.clear()
+        _SETUP_CACHE[key] = hit
+    return hit
 
-    if avg_loss == 0.0:
-        rsi = 100.0 if avg_gain > 0 else 50.0
+
+def score_symbol(ticker: str, h1: List[OHLCVBar], h4: List[OHLCVBar], now: datetime,
+                 p: smc.Params = smc.DEFAULT) -> ScreenerCandidate:
+    """Saf SMC v2 adayı (canlı ve Lab ortak). Yapı yalnızca kapanmış mumlardan; fiyat = en son mumun kapanışı."""
+    sym = ticker.upper()
+    h1c, h4c = smc.closed_bars(h1, now, 1), smc.closed_bars(h4, now, 4)
+    price = h1[-1].close if h1 else 0.0
+    if len(h1c) < p.min_h1_bars or len(h4c) < p.min_h4_bars or not price or price <= 0:
+        d = smc.evaluate(h1c, h4c, price, p)
     else:
-        rs = avg_gain / avg_loss
-        rsi = 100.0 - (100.0 / (1.0 + rs))
-
-    return {"rsi": round(rsi, 2), "ema10": round(ema10, 4), "sma50": round(sma50, 4)}
-
-
-
-def score_bars(ticker: str, bars: List[OHLCVBar], timeframe: TimeFrame = TimeFrame.H1,
-               now: Optional[datetime] = None) -> ScreenerCandidate:
-    """Saf puanlama: verilen mumlardan aday üretir (ağ/DB/saat erişimi yok). Canlı ve backtest ortak kodu."""
-    now_iso = (now or datetime.now(timezone.utc)).isoformat()
-
-    if not bars or len(bars) < 15:
-        return ScreenerCandidate(
-            ticker=ticker.upper(),
-            price=0.0,
-            setup="NONE",
-            score=0,
-            reason="Yetersiz piyasa verisi veya veri sağlayıcı yanıt vermedi",
-            rsi=50.0,
-            ema10=0.0,
-            sma50=0.0,
-            timeframe=timeframe.value,
-            updated_at=now_iso
-        )
-
-    closes = [b.close for b in bars]
-    price = closes[-1]
-    techs = calculate_technicals(closes)
-    rsi = techs["rsi"]
-    ema10 = techs["ema10"]
-    sma50 = techs["sma50"]
-
-    # Run SMC Engines on Polars DataFrame
-    df = bars_to_polars(bars)
-    swings = detect_swings(df, symbol=ticker, timeframe=timeframe, window=1)
-    events, obs = detect_structure_and_obs(df, swings, symbol=ticker, timeframe=timeframe)
-    fvgs = detect_fvgs(df, symbol=ticker, timeframe=timeframe)
-    disp_df = calculate_displacement(df)
-    atr_vals = calculate_atr(df, period=14).to_list()
-    atr14 = float(atr_vals[-1]) if atr_vals and atr_vals[-1] is not None else 0.0
-    has_disp = bool(disp_df["is_displacement"].tail(3).any()) if "is_displacement" in disp_df.columns else False
-
-    score = 0
-    reasons = []
-    setup = "NONE"
-
-    # 1. Trend & Moving Average Check (30 Puan)
-    dist_ema10 = (abs(price - ema10) / ema10 * 100.0) if ema10 > 0 else 999.0
-    is_bullish = price >= sma50
-    is_bearish = price < sma50
-
-    if is_bullish:
-        score += SCORE_WEIGHTS["trend"]
-        reasons.append("Fiyat 50 SMA üstünde (Boğa Trendi)")
-        if dist_ema10 <= 0.8:
-            score += SCORE_WEIGHTS["pullback"]
-            reasons.append("10 EMA ortalamasına geri çekildi (Pullback Destek)")
-        if 35.0 <= rsi <= 60.0:
-            score += SCORE_WEIGHTS["rsi"]
-            reasons.append(f"RSI toparlanma bölgesinde ({rsi})")
-        elif rsi > 70.0:
-            reasons.append(f"RSI aşırı alımda ({rsi}) - Giriş temkinli")
-            score = min(score, 45)
-    elif is_bearish:
-        score += SCORE_WEIGHTS["trend"]
-        reasons.append("Fiyat 50 SMA altında (Ayı Trendi)")
-        if dist_ema10 <= 0.8:
-            score += SCORE_WEIGHTS["pullback"]
-            reasons.append("10 EMA direncine tepki verdi (Pullback Direnç)")
-        if 40.0 <= rsi <= 65.0:
-            score += SCORE_WEIGHTS["rsi"]
-            reasons.append(f"RSI tepki/satış bölgesinde ({rsi})")
-        elif rsi < 30.0:
-            reasons.append(f"RSI aşırı satımda ({rsi}) - Düşüş tükenişi")
-            score = min(score, 45)
-
-    # 2. SMC Kurumsal Confluence Check (50 Puan)
-    # A7: gövde kapanışıyla kırılmış (invalidated) bloklar puan almaz
-    active_obs = [ob for ob in obs if not ob.mitigated and not ob.invalidated]
-    active_fvgs = [f for f in fvgs if not f.mitigated]
-
-    # Son OB teması kontrolü
-    ob_tapped = False
-    tapped_ob = None
-    if active_obs:
-        recent_ob = active_obs[-1]
-        if recent_ob.direction == Direction.BULLISH and is_bullish:
-            if bars[-1].low <= recent_ob.top and bars[-1].close >= recent_ob.bottom:
-                ob_tapped = True
-                tapped_ob = recent_ob
-                score += SCORE_WEIGHTS["order_block"]
-                reasons.append(f"H1 Boğa Order Block ({recent_ob.bottom:.4f}-{recent_ob.top:.4f}) test edildi")
-        elif recent_ob.direction == Direction.BEARISH and is_bearish:
-            if bars[-1].high >= recent_ob.bottom and bars[-1].close <= recent_ob.top:
-                ob_tapped = True
-                tapped_ob = recent_ob
-                score += SCORE_WEIGHTS["order_block"]
-                reasons.append(f"H1 Ayı Order Block ({recent_ob.bottom:.4f}-{recent_ob.top:.4f}) test edildi")
-
-    # FVG Imbalance kontrolü
-    if active_fvgs:
-        recent_fvg = active_fvgs[-1]
-        if recent_fvg.direction == Direction.BULLISH and is_bullish:
-            score += SCORE_WEIGHTS["fvg"]
-            reasons.append("Boğa FVG Dengesizliği desteği mevcut")
-        elif recent_fvg.direction == Direction.BEARISH and is_bearish:
-            score += SCORE_WEIGHTS["fvg"]
-            reasons.append("Ayı FVG Dengesizliği direnci mevcut")
-
-    # Displacement (Kopuş) kontrolü
-    if has_disp:
-        score += SCORE_WEIGHTS["displacement"]
-        reasons.append("Güçlü Kurumsal Mum Kopuşu (Displacement) onaylandı")
-
-    # Final Karar & Normalizasyon
-    score = min(score, 100)
-    if score >= DIRECTION_MIN_SCORE:
-        setup = "BUY" if is_bullish else "SELL"
-    else:
-        setup = "NONE"
-
-    candidate = ScreenerCandidate(
-        ticker=ticker.upper(),
-        price=round(price, 5 if not "XAU" in ticker and not "NAS" in ticker else 2),
-        setup=setup,
-        score=score,
-        reason="; ".join(reasons) if reasons else "Yatay piyasa konsolidasyonu",
-        rsi=rsi,
-        ema10=ema10,
-        sma50=sma50,
-        timeframe=timeframe.value,
-        fvgs_count=len(active_fvgs),
-        obs_count=len(active_obs),
-        updated_at=now_iso,
-        atr14=atr14,
-        bar_time=bars[-1].timestamp.isoformat(),
-        ob_top=tapped_ob.top if tapped_ob else None,
-        ob_bottom=tapped_ob.bottom if tapped_ob else None,
-        ob_created_at=tapped_ob.created_at.isoformat() if tapped_ob else None,
+        d = smc.evaluate_with(*_structure(sym, h1c, h4c, p), price, p)
+    s = d.setup
+    digits = 2 if ("XAU" in sym or "NAS" in sym or "TEC" in sym) else 5
+    return ScreenerCandidate(
+        ticker=sym, price=round(price, digits) if price else 0.0,
+        setup={"BULL": "BUY", "BEAR": "SELL"}[s.direction] if s is not None else "NONE",
+        score=d.score, reason="; ".join(d.reasons), timeframe="H1", updated_at=now.isoformat(),
+        block=d.code, htf_bias=d.bias, atr14=d.atr, bar_time=h1[-1].timestamp.isoformat() if h1 else None,
+        ob_top=s.ob_top if s else None, ob_bottom=s.ob_bottom if s else None,
+        ob_created_at=s.ob_time.isoformat() if s else None,
+        fvg_top=s.fvg_top if s else None, fvg_bottom=s.fvg_bottom if s else None, sl=s.sl if s else None,
     )
-
-    return candidate
-
 
 
 class ScreenerEngine:
-    """
-    High-speed Multi-Symbol Market Screener.
-    Combines Biquote Live Data + Technical Pullback Filters + SMC Confluence into 0-100 Score.
-    """
+    """Çok sembollü tarayıcı: Biquote H1 + H4 mumları → SMC v2 adayı (score_symbol)."""
 
     DEFAULT_WATCHLIST = ["XAUUSD", "EURUSD", "GBPUSD", "USDJPY", "NAS100"]
+
+    H1_LIMIT, H4_LIMIT = 170, 120
 
     def __init__(self, watchlist: Optional[List[str]] = None):
         self.watchlist = watchlist or list(self.DEFAULT_WATCHLIST)
         self.cached_radar: Dict[str, ScreenerCandidate] = {}
         self.last_scan_time: Optional[datetime] = None
         self.last_bars: Dict[str, List[OHLCVBar]] = {}
+        self.last_bars_h4: Dict[str, List[OHLCVBar]] = {}
+        self._h4_cache: Dict[str, tuple] = {}
 
-    def calculate_technicals(self, closes: List[float]) -> Dict[str, float]:
-        """Calculates 10 EMA, 50 SMA, and 14-period RSI."""
-        return calculate_technicals(closes)
+    def _h4(self, sym: str, now: datetime) -> List[OHLCVBar]:
+        """H4 yalnızca yeni H4 kovası başladığında yeniden çekilir."""
+        bucket = int(now.timestamp() // 14400)
+        hit = self._h4_cache.get(sym)
+        if hit and hit[0] == bucket and hit[1]:
+            return hit[1]
+        bars = fetch_biquote_bars(sym, TimeFrame.H4, limit=self.H4_LIMIT)
+        self._h4_cache[sym] = (bucket, bars)
+        return bars
 
     def analyze_symbol(self, ticker: str, timeframe: TimeFrame = TimeFrame.H1) -> ScreenerCandidate:
-        """Analyzes a single symbol using live Biquote bars (fetch + saf score_bars)."""
-        bars = fetch_biquote_bars(ticker, timeframe, limit=50)
-        self.last_bars[ticker.upper()] = bars  # BT0.3: karar günlüğü için girdiler
-        candidate = score_bars(ticker, bars, timeframe, now=datetime.now(timezone.utc))
-        if bars and len(bars) >= 15:
-            self.cached_radar[ticker.upper()] = candidate
+        """Canlı Biquote H1 + H4 mumları → saf score_symbol."""
+        sym = ticker.upper()
+        now = _utcnow()
+        h1 = fetch_biquote_bars(sym, TimeFrame.H1, limit=self.H1_LIMIT)
+        h4 = self._h4(sym, now)
+        self.last_bars[sym] = h1          # BT0.3: karar günlüğü girdileri
+        self.last_bars_h4[sym] = h4
+        candidate = score_symbol(sym, h1, h4, now)
+        if candidate.price > 0:
+            self.cached_radar[sym] = candidate
         return candidate
 
     async def scan_all(self, timeframe: TimeFrame = TimeFrame.H1) -> List[ScreenerCandidate]:

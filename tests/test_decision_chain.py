@@ -7,7 +7,6 @@ from datetime import datetime, timezone
 from src.common.clock import SimClock
 from src.execution import decision_chain as chain
 from src.execution.autopilot_engine import AutopilotEngine
-from src.execution.screener_engine import SCORE_WEIGHTS, DIRECTION_MIN_SCORE
 from src.storage.db_manager import DatabaseManager
 
 from helpers_ap import FakeScreener, cand, open_trade
@@ -42,8 +41,8 @@ def make(tmp_path):
 
 def c(sym="GBPUSD", **kw):
     p = PX[sym]
-    return cand(sym, price=p, atr14=p * 0.002, bar_time=NOW.replace(minute=0).isoformat(),
-                updated_at=NOW.isoformat(), **kw)
+    kw.setdefault("atr14", p * 0.002)
+    return cand(sym, price=p, bar_time=NOW.replace(minute=0).isoformat(), updated_at=NOW.isoformat(), **kw)
 
 
 def run(eng, cands):
@@ -53,13 +52,8 @@ def run(eng, cands):
 
 # ---------- sabitler ----------
 
-def test_score_weights_named_and_total():
-    assert SCORE_WEIGHTS == {"trend": 20, "pullback": 15, "rsi": 15, "order_block": 25, "fvg": 15, "displacement": 10}
-    assert DIRECTION_MIN_SCORE == 60
-
-
 def test_stage_order_and_reason_map():
-    assert [s["id"] for s in chain.STAGES] == ["data", "setup", "shields", "signal", "risk", "order"]
+    assert [s["id"] for s in chain.STAGES] == ["data", "bias", "zone", "entry", "shields", "signal", "risk", "order"]
     for code, (stage, lbl) in chain.REASONS.items():
         assert stage in chain.STAGE_INDEX and lbl, code
     assert chain.stage_of("BILINMEYEN_KOD") == "shields" and chain.label("BILINMEYEN_KOD") == "BILINMEYEN_KOD"
@@ -67,15 +61,18 @@ def test_stage_order_and_reason_map():
 
 def test_base_code_and_qualifies():
     assert chain.base_code(cand(price=0.0)) == "NO_DATA"
-    assert chain.base_code(cand(setup="NONE", score=55)) == "NO_DIRECTION"
-    assert chain.base_code(cand(score=70)) == "LOW_SCORE"
-    assert chain.qualifies(cand(score=75)) and not chain.qualifies(cand(score=74))
+    assert chain.base_code(cand(setup="NONE", block="NO_BIAS")) == "NO_BIAS"
+    assert chain.base_code(cand(block="WAIT_ZONE")) == "WAIT_ZONE"
+    assert chain.qualifies(cand()) and not chain.qualifies(cand(block="WAIT_ZONE"))
+    assert not chain.qualifies(cand(sl=None))
 
 
-def test_fixed_sl_and_lot():
-    assert chain.fixed_sl_distance("XAUUSD") == 6.0
-    assert chain.fixed_sl_distance("NAS100") == 50.0 and chain.fixed_sl_distance("USTEC") == 50.0
-    assert chain.fixed_sl_distance("USDJPY") == 0.35 and chain.fixed_sl_distance("EURUSD") == 0.0020
+def test_entry_zone_and_r_band():
+    from src.smc import v2 as smc
+    x = cand(price=1.31, fvg_bottom=1.3090, fvg_top=1.3110, sl=1.3080, atr14=0.0010)
+    assert chain.in_entry_zone(x, 1.3100) and not chain.in_entry_zone(x, 1.3111)
+    assert chain.r_in_band(x, 1.3100, smc.DEFAULT)                        # R = 2 ATR
+    assert not chain.r_in_band(x.model_copy(update={"sl": 1.3050}), 1.3100, smc.DEFAULT)   # 5 ATR
     assert chain.lot_size("XAUUSD") == 0.50 and chain.lot_size("GBPUSD") == 1.0
 
 
@@ -111,12 +108,32 @@ def test_risk_lock_block_order(tmp_path):
 
 # ---------- döngü izi ----------
 
-def test_trace_low_score_and_opened(tmp_path):
+def test_trace_no_zone_and_opened(tmp_path):
     eng, db = make(tmp_path)
-    res = run(eng, [c("GBPUSD", score=70), c("EURUSD", score=80)])
+    res = run(eng, [c("GBPUSD", setup="NONE", block="NO_ZONE", score=25), c("EURUSD")])
     codes = {r["symbol"]: (r["stage"], r["code"]) for r in res["trace"]}
-    assert codes == {"GBPUSD": ("setup", "LOW_SCORE"), "EURUSD": ("order", "OPENED")}
+    assert codes == {"GBPUSD": ("zone", "NO_ZONE"), "EURUSD": ("order", "OPENED")}
     assert res["trades_opened"] == 1 and res["blocked"] == []
+
+
+def test_live_price_outside_fvg_waits(tmp_path):
+    eng, db = make(tmp_path)
+    res = run(eng, [c("GBPUSD", fvg_bottom=1.3200, fvg_top=1.3210)])          # canlı 1.31 FVG dışında
+    assert res["trace"][0]["code"] == "WAIT_ZONE" and res["signals_created"] == 0 and res["blocked"] == []
+
+
+def test_r_band_with_live_price(tmp_path):
+    eng, db = make(tmp_path)
+    res = run(eng, [c("GBPUSD", sl=1.2900, atr14=0.0010)])                    # R = 20 ATR
+    assert res["trace"][0]["code"] == "R_BAND" and res["signals_created"] == 0
+
+
+def test_structural_sl_and_2r_tp(tmp_path):
+    eng, db = make(tmp_path)
+    run(eng, [c("GBPUSD", sl=1.3050, atr14=0.0030)])
+    t = db.get_open_trades()[0]
+    assert abs(t["stop_loss"] - 1.3050) < 1e-9 and abs(t["take_profit"] - (1.31 + 2 * 0.005)) < 1e-9
+    assert t["lot_size"] == 1.0
 
 
 def test_trace_silent_blocks_now_named_but_blocked_list_unchanged(tmp_path):
@@ -148,9 +165,9 @@ def test_trace_circuit_locked_early_return(tmp_path, monkeypatch):
         s.daily_circuit_breaker_active = True
         return s
     monkeypatch.setattr(eng, "get_operations_summary", locked_summary)
-    res = run(eng, [c("GBPUSD"), c("EURUSD", score=50, setup="NONE")])
+    res = run(eng, [c("GBPUSD"), c("EURUSD", score=0, setup="NONE", block="NO_BIAS")])
     assert res["status"] == "circuit_breaker_active"
-    assert [r["code"] for r in res["trace"]] == ["CIRCUIT_LOCKED", "NO_DIRECTION"]
+    assert [r["code"] for r in res["trace"]] == ["CIRCUIT_LOCKED", "NO_BIAS"]
 
 
 def test_trade_links_to_existing_signal_uid(tmp_path):
@@ -176,10 +193,10 @@ def test_max_positions_counts_trades_opened_in_same_cycle(tmp_path):
 
 def test_cycle_feeds_pipeline_stats(tmp_path):
     eng, db = make(tmp_path)
-    run(eng, [c("GBPUSD", score=70), c("EURUSD")])
+    run(eng, [c("GBPUSD", setup="NONE", block="NO_ZONE", score=25), c("EURUSD")])
     snap = eng.pipeline_snapshot()
     assert snap["funnel"]["bars"] == 2
-    assert {r["symbol"]: r["code"] for r in snap["symbols"]} == {"GBPUSD": "LOW_SCORE", "EURUSD": "OPENED"}
+    assert {r["symbol"]: r["code"] for r in snap["symbols"]} == {"GBPUSD": "NO_ZONE", "EURUSD": "OPENED"}
 
 
 # ---------- günlük huni ----------
@@ -191,21 +208,21 @@ def _row(sym, bar, code):
 
 def test_funnel_keeps_furthest_stage_per_bar():
     st = chain.PipelineStats()
-    st.add([_row("GBPUSD", "b1", "LOW_SCORE"), _row("EURUSD", "b1", "ZONE_USED")], NOW, "2026-11-25")
-    st.add([_row("GBPUSD", "b1", "OPENED"), _row("EURUSD", "b1", "LOW_SCORE")], NOW, "2026-11-25")
+    st.add([_row("GBPUSD", "b1", "NO_ZONE"), _row("EURUSD", "b1", "ZONE_USED")], NOW, "2026-11-25")
+    st.add([_row("GBPUSD", "b1", "OPENED"), _row("EURUSD", "b1", "NO_ZONE")], NOW, "2026-11-25")
     f = st.funnel()
     assert f["bars"] == 2
     by = {s["id"]: s for s in f["stages"]}
     assert by["data"]["entered"] == 2 and by["shields"]["entered"] == 2
     assert by["shields"]["stopped"] == 1 and by["shields"]["reasons"][0]["code"] == "ZONE_USED"
     assert by["order"]["entered"] == 1 and by["order"]["stopped"] == 0
-    assert {r["symbol"]: r["code"] for r in st.symbols()} == {"GBPUSD": "OPENED", "EURUSD": "LOW_SCORE"}
+    assert {r["symbol"]: r["code"] for r in st.symbols()} == {"GBPUSD": "OPENED", "EURUSD": "NO_ZONE"}
 
 
 def test_funnel_resets_on_new_day():
     st = chain.PipelineStats()
-    st.add([_row("GBPUSD", "b1", "LOW_SCORE")], NOW, "2026-11-25")
-    st.add([_row("GBPUSD", "b2", "LOW_SCORE")], NOW, "2026-11-26")
+    st.add([_row("GBPUSD", "b1", "NO_ZONE")], NOW, "2026-11-25")
+    st.add([_row("GBPUSD", "b2", "NO_ZONE")], NOW, "2026-11-26")
     assert st.funnel()["bars"] == 1 and st.funnel()["day"] == "2026-11-26"
 
 
@@ -236,10 +253,10 @@ def test_stages_with_rules_reflect_code(tmp_path):
     eng, _ = make(tmp_path)
     st = chain.stages_with_rules(eng.chain_params())
     assert [s["id"] for s in st] == [s["id"] for s in chain.STAGES]
-    setup = next(s for s in st if s["id"] == "setup")
-    assert "≥ 75/100" in setup["rule"] and "Order Block teması 25" in setup["rule"]
-    sig = next(s for s in st if s["id"] == "signal")["rule"]
-    assert "FX 20 pip" in sig and "JPY 35 pip" in sig and "XAU 6 $" in sig
+    rule = {s["id"]: s["rule"] for s in st}
+    assert "Order Block zorunlu" in rule["zone"] and "FVG ≥ 0.3 ATR" in rule["zone"] and "48 H1" in rule["zone"]
+    assert "SL: OB uzak kenarı ± 0.1 ATR" in rule["entry"] and "0.5–3 ATR" in rule["entry"]
+    assert "Hedef 2R" in rule["signal"] and "swing 2+2" in rule["bias"]
 
 
 def test_recent_decisions_joins_trade_by_uid():

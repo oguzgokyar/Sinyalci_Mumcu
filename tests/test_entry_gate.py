@@ -26,8 +26,9 @@ def test_sl_tp_from_live_entry(ap):
     screener.next_candidates = [cand(price=1.31000, atr14=0.0020, bar_time=_now_bar())]
     asyncio.run(engine.run_cycle())
     t = db.get_open_trades()[0]
-    assert t["stop_loss"] == pytest.approx(1.31040 - 0.0020)
-    assert t["take_profit"] == pytest.approx(1.31040 + 0.0040)
+    # SMC v2: SL yapıdan (adayın OB ötesi seviyesi, 1.3080), giriş ve TP canlı fiyattan (2R)
+    assert t["stop_loss"] == pytest.approx(1.3080)
+    assert t["take_profit"] == pytest.approx(1.31040 + 2 * (1.31040 - 1.3080))
 
 
 def test_gbp_20251125_drift_rejected(ap):

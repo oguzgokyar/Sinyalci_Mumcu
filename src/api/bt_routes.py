@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]
 bt_router = APIRouter(prefix="/api/v1/bt", tags=["backtest"])
 
 VALIDATION = [
-    ("V1", "Lookahead yok", "tests/backtest/test_market.py, tests/core/test_score_bars.py"),
+    ("V1", "Lookahead yok", "tests/backtest/test_market.py, tests/core/test_score_symbol.py, tests/test_smc_v2.py"),
     ("V2", "Çekirdek = eski kod", "tests/core/test_characterization.py"),
     ("V3", "Muhasebe", "tests/backtest/test_validation.py::test_v3"),
     ("V4", "Canlı işlemlerle mutabakat", "scripts/bt_reconcile.py"),

@@ -54,33 +54,36 @@ def test_flags_not_hardcoded_true():
     assert ob.has_swept_liquidity is False and ob.is_extreme is False
 
 
-def _screen_with_ob(monkeypatch, invalidated):
+def _h4(bars):
+    """Aynı mum dizisini H4 olarak kullanmak için 4 saat geri kaydır (hepsi `now` anında kapanmış olsun)."""
+    from datetime import timedelta as td
+    return [x.model_copy(update={"timestamp": x.timestamp - td(hours=4)}) for x in bars]
+
+
+def test_candidate_carries_smc_v2_zone_fields():
+    """Bölge başına tek işlem anahtarı (zone_key) SMC v2 kurulumunun OB'sinden gelir; FVG ve SL de adayda."""
+    from datetime import timedelta as td
     import src.execution.screener_engine as se
-    bars = []
-    for i in range(50):
-        c = 1.0000 + i * 0.0010
-        bars.append(OHLCVBar(symbol="GBPUSD", timeframe=TimeFrame.H1, timestamp=T0 + timedelta(hours=i),
-                             open=c - 0.0004, high=c + 0.0005, low=c - 0.0006, close=c, volume=100.0))
-    last = bars[-1]
-    ob = OrderBlock(symbol="GBPUSD", timeframe=TimeFrame.H1, direction=Direction.BULLISH,
-                    top=last.low + 0.0002, bottom=last.low - 0.0010, open_price=last.low, close_price=last.low - 0.0005,
-                    created_at=T0 + timedelta(hours=40), invalidated=invalidated)
-    monkeypatch.setattr(se, "fetch_biquote_bars", lambda *a, **k: bars)
-    monkeypatch.setattr(se, "detect_structure_and_obs", lambda *a, **k: ([], [ob]))
-    return se.ScreenerEngine(watchlist=["GBPUSD"]).analyze_symbol("GBPUSD"), ob
+    from src.smc import v2
+    from test_smc_v2 import BULL, mk, T0 as T1
+    b = mk(BULL)
+    p = v2.Params(min_h1_bars=5, min_h4_bars=5)
+    c = se.score_symbol("GBPUSD", b + [b[-1].model_copy(update={"timestamp": b[-1].timestamp + td(hours=1),
+                                                                "close": 1.003, "low": 1.003})],
+                        _h4(b), T1 + td(hours=10, minutes=30), p)
+    assert c.block is None and c.setup == "BUY" and c.score == 100
+    assert (c.ob_top, c.ob_bottom, c.ob_created_at) == (1.000, 0.990, (T1 + td(hours=5)).isoformat())
+    assert (c.fvg_bottom, c.fvg_top) == (1.000, 1.004) and c.sl < c.ob_bottom
 
 
-def test_valid_ob_tap_gets_points_and_zone_fields(monkeypatch):
-    c, ob = _screen_with_ob(monkeypatch, invalidated=False)
-    assert "Order Block" in c.reason
-    assert c.ob_top == ob.top and c.ob_bottom == ob.bottom
-    assert c.ob_created_at == ob.created_at.isoformat()
-
-
-def test_invalidated_ob_gets_no_tap_points(monkeypatch):
-    c, _ = _screen_with_ob(monkeypatch, invalidated=True)
-    assert "Order Block" not in c.reason
-    assert c.ob_top is None
+def test_candidate_without_setup_has_no_zone():
+    import src.execution.screener_engine as se
+    from src.smc import v2
+    from test_smc_v2 import BULL, mk, mirror, T0 as T1
+    from datetime import timedelta as td
+    b = mk(BULL)
+    c = se.score_symbol("GBPUSD", b, _h4(mk(mirror(BULL))), T1 + td(hours=10), v2.Params(min_h1_bars=5, min_h4_bars=5))
+    assert c.block == "NO_ZONE" and c.setup == "NONE" and c.ob_top is None and c.sl is None
 
 
 def _zone_cand(**kw):

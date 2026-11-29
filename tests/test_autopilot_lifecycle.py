@@ -27,10 +27,8 @@ class FakeScreener:
 
 
 def cand(ticker="GBPUSD", setup="BUY", score=80, price=1.3100):
-    return ScreenerCandidate(
-        ticker=ticker, price=price, setup=setup, score=score, reason="test",
-        rsi=50.0, ema10=price, sma50=price, updated_at=datetime.now(timezone.utc).isoformat(),
-    )
+    from helpers_ap import cand as ready_cand
+    return ready_cand(ticker, setup, score, price)
 
 
 @pytest.fixture

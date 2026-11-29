@@ -3,7 +3,7 @@
 Canlı `AutopilotEngine` sınıfının KENDİSİ çalıştırılır; yalnızca portlar değişir:
 - saat: SimClock (karar ve kayıt zamanları simülasyon saatinden)
 - fiyat: HistoricalMarket (as_of'ta kapanmış son M1 mid kapanışı)
-- tarayıcı: aynı `score_bars` fonksiyonu, M1'den kurulan kapanmış + oluşan H1 mumlarıyla
+- tarayıcı: aynı `score_symbol` fonksiyonu (SMC v2), M1'den kurulan H1 (kapanmış + oluşan) ve kapanmış H4 mumlarıyla
 - durum: geçici SQLite (canlı DB'ye asla dokunulmaz), karar günlüğü kapalı
 
 Zaman modeli: dakika dakika ilerlenir. Her M1 mumu kapandığında açık pozisyonlar o mumun yolunda
@@ -24,7 +24,7 @@ import numpy as np
 
 from src.backtest.market import HistoricalMarket, MIN_MS
 from src.common.clock import SimClock
-from src.execution.screener_engine import score_bars
+from src.execution.screener_engine import ScreenerEngine, score_symbol
 from src.ingestion.live_feed import is_in_rollover_window
 
 # Canlıdan kopyalanan ayar anahtarları (KV). RunConfig.kv bunları geçersiz kılabilir.
@@ -74,7 +74,7 @@ class _NoNews:
 
 
 class _SimScreener:
-    """ScreenerEngine ile aynı arayüz; mumları geçmiş piyasadan alır, puanlamayı aynı score_bars yapar."""
+    """ScreenerEngine ile aynı arayüz; mumları geçmiş piyasadan alır, kararı aynı score_symbol verir."""
 
     def __init__(self, market: HistoricalMarket, clock: SimClock, scorer: Callable, include_forming: bool):
         self.market, self.clock, self.scorer, self.include_forming = market, clock, scorer, include_forming
@@ -82,14 +82,16 @@ class _SimScreener:
         self.cached_radar: Dict[str, Any] = {}
         self.last_scan_time: Optional[datetime] = None
         self.last_bars: Dict[str, Any] = {}
+        self.last_bars_h4: Dict[str, Any] = {}
 
     async def scan_all(self, timeframe=None):
         now = self.clock.now()
         out = []
         for sym in self.watchlist:
-            bars = self.market.bars(sym, now, 50, self.include_forming)
-            c = self.scorer(sym, bars, now)
-            if bars and len(bars) >= 15:
+            bars = self.market.bars(sym, now, ScreenerEngine.H1_LIMIT, self.include_forming)
+            h4 = self.market.bars_h4(sym, now, ScreenerEngine.H4_LIMIT)
+            c = self.scorer(sym, bars, h4, now)
+            if c.price > 0:
                 self.cached_radar[sym.upper()] = c
             out.append(c)
         out.sort(key=lambda x: x.score, reverse=True)
@@ -124,7 +126,7 @@ class BacktestRunner:
     def __init__(self, market: Optional[HistoricalMarket], cfg: RunConfig, scorer: Optional[Callable] = None,
                  workdir: Optional[Path] = None):
         self.market, self.cfg = market, cfg
-        self.scorer = scorer or (lambda sym, bars, now: score_bars(sym, bars, now=now))
+        self.scorer = scorer or (lambda sym, bars, h4, now: score_symbol(sym, bars, h4, now))
         self._own_dir = workdir is None
         self.workdir = Path(workdir or tempfile.mkdtemp(prefix="bt_run_", dir=_scratch()))
 

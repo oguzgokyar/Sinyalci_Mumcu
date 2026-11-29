@@ -26,10 +26,23 @@ class FakeScreener:
         return list(self.next_candidates)
 
 
+def legacy_dist(ticker: str) -> float:
+    """Testlerde hazır SMC v2 adayı kurmak için eski sabit stop mesafeleri (FX 20 pip, JPY 35, XAU 6 $, NAS 50)."""
+    t = ticker.upper()
+    return 6.0 if "XAU" in t else 50.0 if ("NAS" in t or "TEC" in t) else 0.35 if "JPY" in t else 0.0020
+
+
 def cand(ticker="GBPUSD", setup="BUY", score=80, price=1.3100, **extra):
+    """Giriş hazır SMC v2 adayı: fiyat FVG içinde, SL eski sabit mesafede (yapı), R = 2 ATR."""
+    d = legacy_dist(ticker)
+    sign = 1 if setup == "BUY" else -1
+    ready = setup in ("BUY", "SELL")
     data = dict(
         ticker=ticker, price=price, setup=setup, score=score, reason="test",
-        rsi=50.0, ema10=price, sma50=price, updated_at=datetime.now(timezone.utc).isoformat(),
+        updated_at=datetime.now(timezone.utc).isoformat(),
+        block=None if ready else "NO_ZONE", atr14=d / 2,
+        sl=(price - sign * d) if ready else None,
+        fvg_bottom=(price - d / 2) if ready else None, fvg_top=(price + d / 2) if ready else None,
     )
     data.update(extra)
     return ScreenerCandidate(**data)

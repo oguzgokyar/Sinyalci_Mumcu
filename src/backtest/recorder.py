@@ -14,7 +14,7 @@ import polars as pl
 
 from src.backtest.paths import journal_dir, market_dir, news_archive_dir
 
-JOURNAL_VERSION = 1
+JOURNAL_VERSION = 2  # v2: H4 mumları ("<SYM>|H4") da yazılır (SMC v2)
 BIQUOTE_ALIAS = {"NAS100": "USTEC", "US100": "USTEC", "NDX": "USTEC"}
 _LIMITS = {"1h": 48, "5m": 300}
 

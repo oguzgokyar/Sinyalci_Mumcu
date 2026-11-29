@@ -27,16 +27,19 @@ def const_path(n, p=1.1000):
 
 def scripted_scorer(plan):
     """plan: {(sym, dakika_ofseti): (setup, score, extra)} — o dakikadan itibaren aday döner."""
-    def scorer(sym, bars, now):
+    def scorer(sym, bars, h4, now):
         minute = int((now - T0).total_seconds() // 60)
         setup, score, extra = "NONE", 0, {}
         for (s, m0, m1), v in plan.items():
             if s == sym and m0 <= minute < m1:
                 setup, score, extra = v
         price = bars[-1].close if bars else 0.0
-        data = dict(ticker=sym, price=price, setup=setup, score=score, reason="test", rsi=50, ema10=price,
-                    sma50=price, updated_at=now.isoformat(), atr14=0.0010,
-                    bar_time=bars[-1].timestamp.isoformat() if bars else None)
+        ready = setup in ("BUY", "SELL")
+        sign = 1 if setup == "BUY" else -1
+        data = dict(ticker=sym, price=price, setup=setup, score=score, reason="test", updated_at=now.isoformat(),
+                    atr14=0.0010, bar_time=bars[-1].timestamp.isoformat() if bars else None,
+                    block=None if ready else "NO_ZONE", sl=(price - sign * 0.0020) if ready else None,
+                    fvg_bottom=(price - 0.0010) if ready else None, fvg_top=(price + 0.0010) if ready else None)
         data.update(extra)
         return ScreenerCandidate(**data)
     return scorer
@@ -158,9 +161,10 @@ def test_market_calendar_guard_in_replay_via_kv():
     path = const_path(180)
     plan_start = int((mlk - T0).total_seconds() // 60)
 
-    def scorer(sym, bars, now):
+    def scorer(sym, bars, h4, now):
         p = bars[-1].close
-        return ScreenerCandidate(ticker=sym, price=p, setup="BUY", score=80, reason="t", rsi=50, ema10=p, sma50=p,
+        return ScreenerCandidate(ticker=sym, price=p, setup="BUY", score=100, reason="t", block=None,
+                                 sl=p - 2 * (0.0010), fvg_bottom=p * 0.999, fvg_top=p * 1.001,
                                  updated_at=now.isoformat(), atr14=0.0010, bar_time=bars[-1].timestamp.isoformat())
     market = HistoricalMarket({"EURUSD": flat_m1(path, start=mlk)})
     cfg = dict(symbols=["EURUSD"], start=mlk + timedelta(minutes=60), end=mlk + timedelta(minutes=120), cadence_min=5)

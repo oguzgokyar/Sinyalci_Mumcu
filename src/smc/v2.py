@@ -195,12 +195,16 @@ def evaluate(h1_closed: Sequence, h4_closed: Sequence, price: float, p: Params =
     if len(h1_closed) < p.min_h1_bars or len(h4_closed) < p.min_h4_bars or not price or price <= 0:
         return Decision("NO_DATA", None, None, 0.0, 0,
                         [f"Yetersiz kapanmış mum (H1 ≥ {p.min_h1_bars}, H4 ≥ {p.min_h4_bars})"])
-    a = atr(h1_closed, p.atr_period)[-1]
     d = bias(h4_closed, p)
+    s = find_setup(h1_closed, d, p) if d else None
+    return evaluate_with(d, s, atr(h1_closed, p.atr_period)[-1], price, p)
+
+
+def evaluate_with(d: Optional[str], s: Optional[Setup], a: float, price: float, p: Params = DEFAULT) -> Decision:
+    """Yapı (yön, kurulum, ATR) hazırken yalnızca fiyata bağlı adımlar: giriş bölgesi ve R bandı."""
     if d is None:
         return Decision("NO_BIAS", None, None, a, 0, ["H4'te henüz yapı kırılımı yok"])
     reasons = [f"H4 yön: {'Boğa' if d == 'BULL' else 'Ayı'}"]
-    s = find_setup(h1_closed, d, p)
     if s is None:
         return Decision("NO_ZONE", d, None, a, 25, reasons + ["H1'de bu yönde taze Order Block + FVG yok"])
     reasons += [f"H1 Order Block {s.ob_bottom:.5g}–{s.ob_top:.5g} ({s.break_kind})",

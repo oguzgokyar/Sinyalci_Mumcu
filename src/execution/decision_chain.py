@@ -12,20 +12,24 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-MIN_SIGNAL_SCORE = 75
 MAX_OPEN_POSITIONS = 5
 TP_R_MULTIPLE = 2.0
 TP2_R_MULTIPLE = 4.0
 
 STAGES: List[Dict[str, str]] = [
     {"id": "data", "title": "Piyasa verisi",
-     "plain": "Sembolün son saatlik (H1) mumları ve fiyatı alınabildi mi?"},
-    {"id": "setup", "title": "Kurulum puanı",
-     "plain": "Trend, geri çekilme, RSI, Order Block teması, FVG ve güçlü kopuş puanlanır. Net yön ve yeterli puan gerekir."},
+     "plain": "Sembolün kapanmış saatlik (H1) ve dört saatlik (H4) mumları ve canlı fiyatı alınabildi mi?"},
+    {"id": "bias", "title": "Yön (H4 yapı)",
+     "plain": "Dört saatlik grafikte son yapı kırılımı (BOS/CHoCH) yukarı mı aşağı mı? Yön yoksa işlem aranmaz."},
+    {"id": "zone", "title": "Bölge (Order Block + FVG)",
+     "plain": "Saatlik grafikte aynı yönde yapı kırılımı, bu hareketin başladığı Order Block ve hareketin arkasında "
+              "bıraktığı FVG (boşluk) var mı; bölge hâlâ taze mi?"},
+    {"id": "entry", "title": "Giriş (fiyat FVG içinde)",
+     "plain": "Fiyat FVG'ye ilk kez geri döndü mü ve stop mesafesi makul mü?"},
     {"id": "shields", "title": "Kalkanlar",
      "plain": "Yeni işlem için uygun an mı? Bekleme süresi, önemli haber, piyasa takvimi, aynı bölgede tekrar işlem ve canlı fiyat kontrol edilir."},
     {"id": "signal", "title": "Sinyal",
-     "plain": "Giriş fiyatı, zarar durdur (SL) ve hedef (TP) hesaplanır; sinyal kaydedilir."},
+     "plain": "Giriş, zarar durdur (SL: Order Block'un ötesi) ve hedef (TP) yazılır; sinyal kaydedilir."},
     {"id": "risk", "title": "Risk kilitleri",
      "plain": "Otopilot açık mı, günlük zarar kilidi, aynı sembolde açık işlem ve açık işlem sınırı kontrol edilir."},
     {"id": "order", "title": "Emir",
@@ -35,16 +39,18 @@ STAGE_INDEX = {s["id"]: i for i, s in enumerate(STAGES)}
 
 # Bilinen eksikler: SMC v2 ile kapandıkça buradan silinir (sayfada ⚠ olarak görünür)
 STAGE_NOTES: Dict[str, List[str]] = {
-    "setup": ["Order Block şu an zorunlu değil: OB teması olmadan da 75 puana ulaşılabiliyor.",
-              "FVG yalnızca 'var mı' diye bakılıyor; fiyatın FVG içinde olması aranmıyor.",
-              "Yön 50 SMA'ya göre; yapı kırılımı (BOS/CHoCH) yönü belirlemiyor."],
-    "signal": ["SL yapıya göre değil, sabit mesafede; giriş bölgeye temasla değil, anlık fiyattan."],
+    "bias": ["Yön yalnızca son H4 kırılımından; günlük grafik ve premium/discount bakılmıyor."],
+    "zone": ["Likidite süpürmesi (sweep) şartı yok."],
+    "signal": ["Hedef sabit 2R; karşı likiditeye göre hedef yok.",
+               "Lot sabit: stop mesafesi yapıya göre değiştiği için işlem başı $ risk de değişir (risk bazlı lot ayrı karar)."],
 }
 
 REASONS: Dict[str, Tuple[str, str]] = {
     "NO_DATA": ("data", "Veri yok ya da fiyat alınamadı"),
-    "NO_DIRECTION": ("setup", "Net yön yok (puan 60'ın altında)"),
-    "LOW_SCORE": ("setup", f"Puan {MIN_SIGNAL_SCORE}'in altında"),
+    "NO_BIAS": ("bias", "H4'te yön yok"),
+    "NO_ZONE": ("zone", "Taze Order Block + FVG yok"),
+    "WAIT_ZONE": ("entry", "Fiyat FVG'ye dönmedi"),
+    "R_BAND": ("entry", "Stop mesafesi bant dışında"),
     "CIRCUIT_LOCKED": ("shields", "Günlük zarar kilidi: sinyal üretimi kapalı"),
     "COOLDOWN": ("shields", "Yeni kapanan işlem sonrası bekleme süresi"),
     "NEWS_BLACKOUT": ("shields", "Önemli haber saati"),
@@ -76,30 +82,27 @@ def label(code: str) -> str:
 
 
 def qualifies(cand) -> bool:
-    return cand.score >= MIN_SIGNAL_SCORE and cand.setup in ("BUY", "SELL") and cand.price > 0
+    return cand.price > 0 and cand.setup in ("BUY", "SELL") and cand.block is None and cand.sl is not None
 
 
 def base_code(cand) -> str:
-    """Puan/yön/veri yüzünden elenen adayın nedeni (qualifies False iken)."""
+    """Veri/yön/bölge/giriş yüzünden elenen adayın nedeni (qualifies False iken)."""
     if not cand.price or cand.price <= 0:
         return "NO_DATA"
-    if cand.setup not in ("BUY", "SELL"):
-        return "NO_DIRECTION"
-    return "LOW_SCORE"
+    return cand.block or "NO_ZONE"
 
 
-def fixed_sl_distance(symbol: str) -> float:
-    s = symbol.upper()
-    if "XAU" in s:
-        return 6.0
-    if "NAS" in s or "TEC" in s:
-        return 50.0
-    if "JPY" in s:
-        return 0.35
-    return 0.0020
+def in_entry_zone(cand, price: float) -> bool:
+    return cand.fvg_bottom is not None and cand.fvg_top is not None and cand.fvg_bottom <= price <= cand.fvg_top
+
+
+def r_in_band(cand, price: float, params) -> bool:
+    r = abs(price - cand.sl)
+    return cand.atr14 > 0 and params.r_min_atr * cand.atr14 <= r <= params.r_max_atr * cand.atr14
 
 
 def lot_size(symbol: str) -> float:
+    """Sabit lot (risk bazlı lot ayrı karar; SMC v2'de $ risk SL mesafesiyle değişir)."""
     return 0.50 if "XAU" in symbol.upper() else 1.0
 
 
@@ -187,17 +190,18 @@ def load_changelog(path: Path = CHANGELOG_PATH) -> List[Dict[str, Any]]:
 
 
 def stages_with_rules(p: Dict[str, Any]) -> List[Dict[str, Any]]:
-    w = p["score_weights"]
-    sl = p["fixed_sl"]
+    m = p["smc"]
     rules = {
-        "data": f"Zaman dilimi {p['timeframe']} · otopilot her taramada izleme listesindeki tüm sembollere bakar",
-        "setup": (f"Trend {w['trend']} + geri çekilme {w['pullback']} + RSI {w['rsi']} + Order Block teması "
-                  f"{w['order_block']} + FVG {w['fvg']} + güçlü kopuş {w['displacement']} · yön için ≥ "
-                  f"{p['direction_min_score']}, sinyal için ≥ {p['min_signal_score']}/100"),
+        "data": (f"Kapanmış H1 ≥ {m['min_h1_bars']} ve H4 ≥ {m['min_h4_bars']} mum · otopilot her taramada "
+                 f"izleme listesindeki tüm sembollere bakar"),
+        "bias": f"Son H4 yapı kırılımı (gövde kapanışı, swing {m['swing_k_h4']}+{m['swing_k_h4']} mum)",
+        "zone": (f"Order Block zorunlu · FVG ≥ {m['fvg_min_gap_atr']:g} ATR · kırılım en fazla "
+                 f"{m['max_setup_age_h1']} H1 mumu önce · yalnızca ilk dönüş"),
+        "entry": (f"Canlı fiyat FVG içinde · SL: OB uzak kenarı ± {m['sl_buffer_atr']:g} ATR · "
+                  f"stop mesafesi {m['r_min_atr']:g}–{m['r_max_atr']:g} ATR"),
         "shields": (f"Bekleme {p['cooldown_min']:g} dk · haber karartması · piyasa takvimi · "
                     f"bölge başına tek işlem · canlı fiyat"),
-        "signal": (f"SL sabit: FX {round(sl['FX'] * 10000, 1):g} pip, JPY {round(sl['JPY'] * 100, 1):g} pip, "
-                   f"XAU {sl['XAU']:g} $, NAS {sl['NAS']:g} puan · hedef {p['tp_r']:g}R · "
+        "signal": (f"Hedef {p['tp_r']:g}R · lot sabit (XAU 0,5, diğerleri 1,0) · "
                    f"sinyal ömrü {p['signal_ttl_min']} dk"),
         "risk": (f"İşlem başı risk %{p['risk_pct']:g} · günlük zarar kilidi %{p['daily_dd_limit_pct']:g} · "
                  f"sembol başına 1 işlem · en fazla {p['max_open_positions']} açık işlem"),
