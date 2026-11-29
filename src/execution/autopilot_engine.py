@@ -738,7 +738,12 @@ class AutopilotEngine:
             try:
                 bar_dt = datetime.fromisoformat(cand.bar_time)
                 hour_start = now.replace(minute=0, second=0, microsecond=0)
-                if bar_dt < hour_start and (now - hour_start) > BAR_GRACE:
+                stale_ref = (
+                    hour_start - timedelta(hours=1)
+                    if (getattr(self, "exp_cfg", None) and self.exp_cfg.closed_only)
+                    else hour_start
+                )
+                if bar_dt < stale_ref and (now - hour_start) > BAR_GRACE:
                     cand.feed_stale = True
                     return False, live, "FEED_STALE"
             except ValueError:
@@ -900,6 +905,8 @@ class AutopilotEngine:
         """
         summary = self.get_operations_summary()
 
+        if hasattr(self.screener, "exp_cfg"):
+            self.screener.exp_cfg = getattr(self, "exp_cfg", None)
         self.screener.watchlist = self.get_watchlist()
         candidates = await self.screener.scan_all()
         now_dt = self.clock.now()
@@ -964,12 +971,24 @@ class AutopilotEngine:
                 continue
             price = live_price
             # 5. Sinyal
-            if getattr(self, "exp_cfg", None) and self.exp_cfg.sl_mode == "atr":
+            sign = 1 if direction == "BUY" else -1
+            struct_sl = getattr(cand, "structural_sl", None)
+            if getattr(self, "exp_cfg", None) and self.exp_cfg.sl_mode == "structural" and struct_sl is not None:
+                sl = round(float(struct_sl), 5)
+                sl_dist = (price - sl) if direction == "BUY" else (sl - price)
+                if sl_dist <= 0 or (
+                    cand.atr14 > 0
+                    and (sl_dist < self.exp_cfg.r_min_atr * cand.atr14 or sl_dist > self.exp_cfg.r_max_atr * cand.atr14)
+                ):
+                    trades_blocked.append({"signal_uid": None, "symbol": cand.ticker, "reason": "R_BAND"})
+                    trace.append(chain.trace_row(cand, "R_BAND"))
+                    continue
+            elif getattr(self, "exp_cfg", None) and self.exp_cfg.sl_mode == "atr":
                 sl_dist = chain.atr_sl_distance(cand.ticker, cand.atr14, self.exp_cfg.sl_atr_mult)
+                sl = round(price - sign * sl_dist, 5)
             else:
                 sl_dist = chain.fixed_sl_distance(cand.ticker)
-            sign = 1 if direction == "BUY" else -1
-            sl = round(price - sign * sl_dist, 5)
+                sl = round(price - sign * sl_dist, 5)
             tp1 = round(price + sign * sl_dist * chain.TP_R_MULTIPLE, 5)
             tp2 = round(price + sign * sl_dist * chain.TP2_R_MULTIPLE, 5)
             signal_uid = self.uid_fn(cand.ticker)

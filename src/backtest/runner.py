@@ -76,9 +76,12 @@ class _NoNews:
 class _SimScreener:
     """ScreenerEngine ile aynı arayüz; mumları geçmiş piyasadan alır, puanlamayı aynı score_bars yapar."""
 
-    def __init__(self, market: HistoricalMarket, clock: SimClock, scorer: Callable, include_forming: bool):
+    def __init__(self, market: HistoricalMarket, clock: SimClock, scorer: Callable, include_forming: bool,
+                 pass_live_price: bool = False):
         self.market, self.clock, self.scorer, self.include_forming = market, clock, scorer, include_forming
+        self.pass_live_price = pass_live_price
         self.closed_only: bool = False
+        self.exp_cfg: Optional[Any] = None
         self.watchlist: List[str] = []
         self.cached_radar: Dict[str, Any] = {}
         self.last_scan_time: Optional[datetime] = None
@@ -87,10 +90,14 @@ class _SimScreener:
     async def scan_all(self, timeframe=None):
         now = self.clock.now()
         inc = False if self.closed_only else self.include_forming
+        n_bars = 100 if (self.exp_cfg and self.exp_cfg.strategy_core == "sweep_reversal") else 50
         out = []
         for sym in self.watchlist:
-            bars = self.market.bars(sym, now, 50, inc)
-            c = self.scorer(sym, bars, now)
+            bars = self.market.bars(sym, now, n_bars, inc)
+            if self.pass_live_price and self.exp_cfg and self.exp_cfg.strategy_core == "sweep_reversal":
+                c = self.scorer(sym, bars, now, live_price=self.market.price(sym, now))
+            else:
+                c = self.scorer(sym, bars, now)
             if bars and len(bars) >= 15:
                 self.cached_radar[sym.upper()] = c
             out.append(c)
@@ -127,7 +134,10 @@ class BacktestRunner:
                  workdir: Optional[Path] = None):
         self.market, self.cfg = market, cfg
         self.exp_cfg = None
-        self.scorer = scorer or (lambda sym, bars, now: score_bars(sym, bars, now=now, exp_cfg=self.exp_cfg))
+        self._uses_default_scorer = scorer is None
+        self.scorer = scorer or (
+            lambda sym, bars, now, live_price=None: score_bars(sym, bars, now=now, exp_cfg=self.exp_cfg, live_price=live_price)
+        )
         self._own_dir = workdir is None
         self.workdir = Path(workdir or tempfile.mkdtemp(prefix="bt_run_", dir=_scratch()))
 
@@ -144,7 +154,8 @@ class BacktestRunner:
         if self.cfg.initial_state:
             self.cfg.initial_state(db)
         self.prices = _PathPrices(self.market, self.clock)
-        self.screener = _SimScreener(self.market, self.clock, self.scorer, self.cfg.include_forming)
+        self.screener = _SimScreener(self.market, self.clock, self.scorer, self.cfg.include_forming,
+                                     pass_live_price=self._uses_default_scorer)
         n = {"i": 0}
 
         def uid(sym):
@@ -156,6 +167,7 @@ class BacktestRunner:
                               rollover_fn=lambda dt: is_in_rollover_window(dt))
         eng.journal = _NullJournal()
         self.exp_cfg = eng.exp_cfg
+        self.screener.exp_cfg = eng.exp_cfg
         self.screener.closed_only = bool(eng.exp_cfg.closed_only)
         self.db, self.engine = db, eng
 
