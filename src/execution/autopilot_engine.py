@@ -210,6 +210,7 @@ class AutopilotState(BaseModel):
     circuit_limit_exceeded: bool = False
     circuit_override_active: bool = False
     generate_signals_when_locked: bool = True
+    open_stop_risk_usd: float = 0.0
 
 
 class _ModuleClock:
@@ -610,12 +611,23 @@ class AutopilotEngine:
         risk_amount = round(current_balance * (self.risk_pct / 100.0), 2)
         target_amount = round(risk_amount * 2.0, 2)
 
-        # Günlük Devre Kesici Kontrolü (yalnızca bugünün kapanışları + yüzen PnL)
+        # Günlük Devre Kesici Kontrolü (yalnızca bugünün kapanışları + yüzen PnL veya açık SL riski)
+        open_worst_pnl = 0.0
+        open_stop_risk_usd = 0.0
+        for t in open_trades:
+            sl_pnl, _, sl_risk, _, _, _ = calculate_trade_metrics(
+                t["symbol"], t["direction"], t["entry_price"], t["stop_loss"], t["stop_loss"], t["take_profit"], t["lot_size"]
+            )
+            open_stop_risk_usd += sl_risk
+            cur_p = next((p.pnl for p in live_positions if p.id == t["id"]), sl_pnl)
+            open_worst_pnl += min(cur_p, sl_pnl)
+
         now_dt = self.clock.now()
         daily = self._daily_totals(now_dt)
         daily_net = daily["loss"] + daily["profit"] + unrealized_pnl
+        effective_daily_net = (daily["loss"] + daily["profit"] + open_worst_pnl) if self.circuit_cfg.include_open_stop_risk else daily_net
         daily_loss_limit = -(self.initial_balance * (self.daily_drawdown_limit_pct / 100.0))
-        limit_exceeded = daily_net <= daily_loss_limit
+        limit_exceeded = effective_daily_net <= daily_loss_limit
         override_key = day_label(daily["day_start"], self.circuit_cfg.day_boundary)
         override_active = self.circuit_cfg.override_day == override_key
         circuit_breaker = limit_exceeded and self.circuit_cfg.enabled and not override_active
@@ -652,6 +664,7 @@ class AutopilotEngine:
             circuit_limit_exceeded=limit_exceeded,
             circuit_override_active=override_active,
             generate_signals_when_locked=self.circuit_cfg.generate_signals_when_locked,
+            open_stop_risk_usd=round(open_stop_risk_usd, 2),
         )
 
     def close_single_position(self, trade_id: int) -> Dict[str, Any]:

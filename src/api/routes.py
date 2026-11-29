@@ -207,8 +207,14 @@ def update_market_calendar(body: Dict[str, Any] = Body(...)):
 
 
 @router.put("/operations/circuit-breaker")
-def update_circuit_breaker(cfg: CircuitBreakerConfig):
-    """Kaydeder (DB KV) ve çalışan otopilot motoruna anında uygular."""
+def update_circuit_breaker(body: Dict[str, Any] = Body(...)):
+    """Gönderilen alanları mevcut devre kesici ayarıyla birleştirir, kaydeder ve canlı motora uygular."""
+    from fastapi import HTTPException
+    from pydantic import ValidationError
+    try:
+        cfg = CircuitBreakerConfig.model_validate({**autopilot_engine.circuit_cfg.model_dump(), **body})
+    except ValidationError as e:
+        raise HTTPException(422, e.errors(include_url=False, include_context=False))
     saved = autopilot_engine.save_circuit_breaker_config(cfg)
     return {"status": "ok", "message": "Devre kesici ayarları kaydedildi ve canlı motora uygulandı.",
             "config": saved.model_dump()}

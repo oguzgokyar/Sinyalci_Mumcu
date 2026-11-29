@@ -1952,6 +1952,7 @@
 
     async function saveCircuitConfig() {
       const body = {
+        ...(circuitCfg || {}),
         enabled: document.getElementById('circuit-enabled').checked,
         generate_signals_when_locked: document.getElementById('circuit-gen-signals').checked,
         day_boundary: document.getElementById('circuit-day-boundary').value,
