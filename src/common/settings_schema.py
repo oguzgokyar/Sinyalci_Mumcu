@@ -218,3 +218,25 @@ class TestConnectionResponse(BaseModel):
     latency_ms: Optional[float] = None
     message: str
     details: Optional[Dict[str, Any]] = None
+
+
+class ChainExperimentConfig(BaseModel):
+    """Lab deney bayrakları (varsayılanı bugünkü canlı master davranışıdır)."""
+    strategy_core: Literal["legacy", "sweep_reversal"] = "legacy"
+    closed_only: bool = False
+    require_ob: bool = False
+    directional_disp: bool = False
+    fvg_in_zone: bool = False
+    fvg_pad_atr: float = 0.25
+    ema_atr_max: Optional[float] = None
+    sl_mode: Literal["fixed", "atr", "structural"] = "fixed"
+    sl_atr_mult: float = 2.0
+    r_min_atr: float = 0.5
+    r_max_atr: float = 3.0
+    lot_mode: Literal["fixed", "risk_pct"] = "fixed"
+    zone_overlap_ratio: float = 0.0
+    fallback_zone_key: bool = False
+    block_friday_intraday: bool = False
+    block_hours_utc: List[int] = Field(default_factory=list)
+    max_trades_per_symbol_day: Optional[int] = None
+    entry_mode: Literal["confirm", "retest"] = "confirm"
