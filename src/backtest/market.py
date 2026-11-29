@@ -46,6 +46,68 @@ class _Series:
         self.H_h = np.maximum.reduceat(self.h, first) if len(first) else np.array([])
         self.H_l = np.minimum.reduceat(self.l, first) if len(first) else np.array([])
         self.H_v = np.add.reduceat(self.v, first) if len(first) else np.array([])
+        self._tf_cache: Dict[int, tuple] = {}
+
+
+TF_ENUM_BY_MIN = {
+    1: TimeFrame.M1,
+    5: TimeFrame.M5,
+    15: TimeFrame.M15,
+    60: TimeFrame.H1,
+    240: TimeFrame.H4,
+    1440: TimeFrame.D1,
+}
+
+
+def _build_tf_arrays(series: _Series, tf_minutes: int) -> tuple:
+    tf_ms = tf_minutes * MIN_MS
+    buckets = (series.ts // tf_ms) * tf_ms
+    uniq, first = np.unique(buckets, return_index=True)
+    last = np.append(first[1:], len(series.ts)) - 1
+    return (
+        uniq,
+        series.o[first],
+        np.maximum.reduceat(series.h, first) if len(first) else np.array([]),
+        np.minimum.reduceat(series.l, first) if len(first) else np.array([]),
+        series.c[last],
+        np.add.reduceat(series.v, first) if len(first) else np.array([]),
+    )
+
+
+def bars_tf_from_market(market: "HistoricalMarket", symbol: str, as_of: datetime, tf_minutes: int = 60,
+                       limit: int = 100, include_forming: bool = False) -> List[OHLCVBar]:
+    if tf_minutes == 60:
+        return market.bars(symbol, as_of, limit=limit, include_forming=include_forming)
+    sym = symbol.upper()
+    if sym not in market.s:
+        return []
+    S = market.s[sym]
+    if tf_minutes not in S._tf_cache:
+        S._tf_cache[tf_minutes] = _build_tf_arrays(S, tf_minutes)
+    open_ts, Ao, Ah, Al, Ac, Av = S._tf_cache[tf_minutes]
+    tf_ms = tf_minutes * MIN_MS
+    a = _ms(as_of)
+    n_closed = int(np.searchsorted(open_ts, a - tf_ms, side="right"))
+    tf_enum = TF_ENUM_BY_MIN.get(tf_minutes, TimeFrame.H1)
+    start = max(0, n_closed - limit)
+    out = [
+        OHLCVBar.model_construct(
+            symbol=sym, timeframe=tf_enum, timestamp=_dt(int(open_ts[i])),
+            open=float(Ao[i]), high=float(Ah[i]), low=float(Al[i]), close=float(Ac[i]), volume=float(Av[i]),
+        )
+        for i in range(start, n_closed)
+    ]
+    if include_forming:
+        cur_bucket = (a // tf_ms) * tf_ms
+        k = market._closed_minutes_end(sym, a)
+        j0 = int(np.searchsorted(S.ts, cur_bucket, side="left"))
+        if k > j0:
+            out.append(OHLCVBar.model_construct(
+                symbol=sym, timeframe=tf_enum, timestamp=_dt(cur_bucket),
+                open=float(S.o[j0]), high=float(S.h[j0:k].max()), low=float(S.l[j0:k].min()),
+                close=float(S.c[k - 1]), volume=float(S.v[j0:k].sum()),
+            ))
+    return out[-limit:]
 
 
 class HistoricalMarket:
@@ -108,6 +170,10 @@ class HistoricalMarket:
                     open=float(S.o[j0]), high=float(S.h[j0:k].max()), low=float(S.l[j0:k].min()),
                     close=float(S.c[k - 1]), volume=float(S.v[j0:k].sum())))
         return out[-limit:]
+
+    def bars_tf(self, symbol: str, as_of: datetime, tf_minutes: int = 60,
+                limit: int = 100, include_forming: bool = False) -> List[OHLCVBar]:
+        return bars_tf_from_market(self, symbol, as_of, tf_minutes=tf_minutes, limit=limit, include_forming=include_forming)
 
     def minute_bar(self, symbol: str, minute_ms: int):
         """Tam olarak o dakikanın M1 mumu (yoksa None): (open, high, low, close)."""
