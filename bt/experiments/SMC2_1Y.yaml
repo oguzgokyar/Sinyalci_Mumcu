@@ -1,0 +1,22 @@
+# Ön kayıt SMC2_1Y — SMC v2 tek zincir, son 1 yıl (kilitli dönem 2026-08 → 11 hariç).
+# Kurulum tanımı: .hermes/plans/2026-11-28_234001-smc-v2-tek-zincir.md "Ön kayıtlı kurulum tanımı" (src/smc/v2.py Params varsayılanları).
+# Kontrol: BASE koşu 18 (commit 89af187) aynı pencereye kırpılır. KV koşu 18 ile birebir. Lot sabit (XAU 0,5, diğer 1,0).
+# Kapı (plan K2): G1 Δ üst GA ≥ 0 ve maliyet/R ile işlem/gün BASE'ten düşük; G2 rastgeleye göre alt GA > 0.
+name: SMC2_1Y
+arm: B
+description: "SMC v2 — H4 yön, zorunlu OB + FVG, FVG içinden giriş, yapısal SL (son 1 yıl)"
+symbols: [XAUUSD, EURUSD, GBPUSD, USDJPY, NAS100]
+start: "2025-08-01"
+end: "2026-08-01"
+cadence_min: 5
+include_forming: true
+cost_mult: 1.0
+seed: 1
+kv:
+  circuit_breaker_config: "{\"enabled\":true,\"generate_signals_when_locked\":true,\"day_boundary\":\"tsi\",\"override_day\":null}"
+  daily_drawdown_limit_pct: "3.0"
+  market_calendar_guard: "{\"enabled\":true,\"block_holidays\":true,\"block_closed_sessions\":true,\"rollover_mode\":\"utc_fixed\",\"block_early_close\":false,\"block_year_end\":false,\"block_weekly_open\":false,\"markets\":[\"USD\",\"GBP\",\"EUR\",\"JPY\"],\"use_ff_holidays\":true}"
+  paper_initial_balance: "50000.0"
+  paper_risk_pct: "1.0"
+  reentry_cooldown_min: "15.0"
+  signal_lifecycle_config: "{\"enabled\":true,\"default_ttl_min\":60,\"ttl_min_by_symbol\":{\"XAUUSD\":15,\"NAS100\":15,\"USTEC\":15,\"GBPUSD\":60,\"EURUSD\":60,\"USDJPY\":90},\"cap_at_next_h1_close\":true,\"max_drift_r\":0.25,\"drift_mode\":\"both\",\"invalidate_on_setup_loss\":true,\"setup_loss_min_score\":60,\"setup_loss_grace_scans\":3,\"manual_execute_policy\":\"reject\"}"
