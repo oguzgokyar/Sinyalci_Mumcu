@@ -64,21 +64,24 @@ def fetch_biquote_quote(symbol: str) -> Optional[float]:
         return None
 
 
-def fetch_biquote_bars(symbol: str, timeframe: TimeFrame, limit: int = 50) -> List[OHLCVBar]:
+def fetch_biquote_bars(symbol: str, timeframe: TimeFrame, limit: int = 50, closed_only: bool = False) -> List[OHLCVBar]:
     tf_str = TF_MAP.get(timeframe, "1h")
     api_symbol = SYMBOL_ALIAS_MAP.get(symbol.upper(), symbol.upper())
     url = f"https://biquote.io/api/{api_symbol}/ohlc?interval={tf_str}&limit={limit}"
     req = urllib.request.Request(url, headers={"User-Agent": "SinyalciMumcu/1.0"})
-    
+
     try:
         with urllib.request.urlopen(req, timeout=6) as resp:
             data = json.loads(resp.read().decode())
         raw_bars = data.get("bars", [])
-        
+
         # Biquote returns newest first; reverse so oldest is first
         raw_bars = list(reversed(raw_bars))
         parsed_bars: List[OHLCVBar] = []
         for b in raw_bars:
+            is_open = bool(b.get("isOpen", False))
+            if closed_only and is_open:
+                continue
             dt = datetime.fromisoformat(b["openTime"].replace("Z", "+00:00"))
             parsed_bars.append(OHLCVBar(
                 symbol=symbol,
@@ -88,7 +91,8 @@ def fetch_biquote_bars(symbol: str, timeframe: TimeFrame, limit: int = 50) -> Li
                 high=float(b["high"]),
                 low=float(b["low"]),
                 close=float(b["close"]),
-                volume=float(b.get("tickVolume") or b.get("volume") or 100.0)
+                volume=float(b.get("tickVolume") or b.get("volume") or 100.0),
+                is_open=is_open,
             ))
         return parsed_bars
     except Exception as e:

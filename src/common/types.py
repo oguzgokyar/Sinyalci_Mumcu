@@ -41,6 +41,7 @@ class OHLCVBar(BaseModel):
     low: float
     close: float
     volume: float = 0.0
+    is_open: bool = False
 
     @model_validator(mode="after")
     def validate_high_low(self):
