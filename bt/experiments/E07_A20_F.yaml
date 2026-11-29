@@ -1,0 +1,26 @@
+# Ön kayıt E07_A20_F — SL = 2.0*ATR + %1 dinamik lot (hızlı ön eleme)
+name: E07_A20_F
+arm: B
+description: SL = 2.0*ATR + %1 dinamik lot (hızlı ön eleme)
+symbols:
+- XAUUSD
+- EURUSD
+- GBPUSD
+- USDJPY
+- NAS100
+start: '2023-01-01'
+end: '2026-08-01'
+cadence_min: 0
+include_forming: true
+kv:
+  reentry_cooldown_min: '15.0'
+  paper_initial_balance: '50000.0'
+  paper_risk_pct: '1.0'
+  daily_drawdown_limit_pct: '3.0'
+  signal_lifecycle_config: '{"enabled":true,"default_ttl_min":60,"ttl_min_by_symbol":{"XAUUSD":15,"NAS100":15,"USTEC":15,"GBPUSD":60,"EURUSD":60,"USDJPY":90},"cap_at_next_h1_close":true,"max_drift_r":0.25,"drift_mode":"both","invalidate_on_setup_loss":true,"setup_loss_min_score":60,"setup_loss_grace_scans":3,"manual_execute_policy":"reject"}'
+  circuit_breaker_config: '{"enabled":true,"generate_signals_when_locked":true,"day_boundary":"tsi","override_day":null}'
+  market_calendar_guard: '{"enabled":true,"block_holidays":true,"block_closed_sessions":true,"rollover_mode":"utc_fixed","block_early_close":false,"block_year_end":false,"block_weekly_open":false,"markets":["USD","GBP","EUR","JPY"],"use_ff_holidays":true}'
+  chain_experiment_config: '{"sl_mode":"atr","sl_atr_mult":2.0,"lot_mode":"risk_pct"}'
+cost_mult: 1.0
+seed: 1
+unlock_holdout: false
