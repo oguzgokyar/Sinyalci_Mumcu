@@ -29,7 +29,7 @@ from src.ingestion.live_feed import is_in_rollover_window
 
 # Canlıdan kopyalanan ayar anahtarları (KV). RunConfig.kv bunları geçersiz kılabilir.
 LIVE_KV_KEYS = ("reentry_cooldown_min", "paper_initial_balance", "paper_risk_pct", "daily_drawdown_limit_pct",
-                "signal_lifecycle_config", "circuit_breaker_config", "market_calendar_guard")
+                "signal_lifecycle_config", "circuit_breaker_config", "market_calendar_guard", "chain_experiment_config")
 
 
 @dataclass
@@ -78,6 +78,7 @@ class _SimScreener:
 
     def __init__(self, market: HistoricalMarket, clock: SimClock, scorer: Callable, include_forming: bool):
         self.market, self.clock, self.scorer, self.include_forming = market, clock, scorer, include_forming
+        self.closed_only: bool = False
         self.watchlist: List[str] = []
         self.cached_radar: Dict[str, Any] = {}
         self.last_scan_time: Optional[datetime] = None
@@ -85,9 +86,10 @@ class _SimScreener:
 
     async def scan_all(self, timeframe=None):
         now = self.clock.now()
+        inc = False if self.closed_only else self.include_forming
         out = []
         for sym in self.watchlist:
-            bars = self.market.bars(sym, now, 50, self.include_forming)
+            bars = self.market.bars(sym, now, 50, inc)
             c = self.scorer(sym, bars, now)
             if bars and len(bars) >= 15:
                 self.cached_radar[sym.upper()] = c
@@ -124,7 +126,8 @@ class BacktestRunner:
     def __init__(self, market: Optional[HistoricalMarket], cfg: RunConfig, scorer: Optional[Callable] = None,
                  workdir: Optional[Path] = None):
         self.market, self.cfg = market, cfg
-        self.scorer = scorer or (lambda sym, bars, now: score_bars(sym, bars, now=now))
+        self.exp_cfg = None
+        self.scorer = scorer or (lambda sym, bars, now: score_bars(sym, bars, now=now, exp_cfg=self.exp_cfg))
         self._own_dir = workdir is None
         self.workdir = Path(workdir or tempfile.mkdtemp(prefix="bt_run_", dir=_scratch()))
 
@@ -152,6 +155,8 @@ class BacktestRunner:
                               clock=self.clock, price_source=self.prices, uid_fn=uid,
                               rollover_fn=lambda dt: is_in_rollover_window(dt))
         eng.journal = _NullJournal()
+        self.exp_cfg = eng.exp_cfg
+        self.screener.closed_only = bool(eng.exp_cfg.closed_only)
         self.db, self.engine = db, eng
 
     def _refresh_open(self):

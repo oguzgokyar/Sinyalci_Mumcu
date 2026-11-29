@@ -6,6 +6,7 @@ import polars as pl
 from pydantic import BaseModel, Field
 
 from src.common.types import OHLCVBar, TimeFrame, Direction
+from src.common.settings_schema import ChainExperimentConfig
 from src.ingestion.live_feed import fetch_biquote_bars, bars_to_polars
 from src.smc.fvg_engine import detect_fvgs, calculate_displacement, calculate_atr
 from src.smc.structure_engine import detect_swings, detect_structure_and_obs
@@ -76,7 +77,7 @@ def calculate_technicals(closes: List[float]) -> Dict[str, float]:
 
 
 def score_bars(ticker: str, bars: List[OHLCVBar], timeframe: TimeFrame = TimeFrame.H1,
-               now: Optional[datetime] = None) -> ScreenerCandidate:
+               now: Optional[datetime] = None, exp_cfg: Optional[ChainExperimentConfig] = None) -> ScreenerCandidate:
     """Saf puanlama: verilen mumlardan aday üretir (ağ/DB/saat erişimi yok). Canlı ve backtest ortak kodu."""
     now_iso = (now or datetime.now(timezone.utc)).isoformat()
 
@@ -109,7 +110,6 @@ def score_bars(ticker: str, bars: List[OHLCVBar], timeframe: TimeFrame = TimeFra
     disp_df = calculate_displacement(df)
     atr_vals = calculate_atr(df, period=14).to_list()
     atr14 = float(atr_vals[-1]) if atr_vals and atr_vals[-1] is not None else 0.0
-    has_disp = bool(disp_df["is_displacement"].tail(3).any()) if "is_displacement" in disp_df.columns else False
 
     score = 0
     reasons = []
@@ -120,10 +120,27 @@ def score_bars(ticker: str, bars: List[OHLCVBar], timeframe: TimeFrame = TimeFra
     is_bullish = price >= sma50
     is_bearish = price < sma50
 
+    if exp_cfg and exp_cfg.ema_atr_max is not None:
+        ema_pullback_ok = atr14 > 0 and abs(price - ema10) <= exp_cfg.ema_atr_max * atr14
+    else:
+        ema_pullback_ok = dist_ema10 <= 0.8
+
+    if exp_cfg and exp_cfg.directional_disp:
+        if "is_displacement" in disp_df.columns:
+            flags = disp_df["is_displacement"].to_list()[-3:]
+            has_disp = any(
+                bool(f) and ((b.close > b.open) if is_bullish else (b.close < b.open))
+                for f, b in zip(flags, bars[-3:])
+            )
+        else:
+            has_disp = False
+    else:
+        has_disp = bool(disp_df["is_displacement"].tail(3).any()) if "is_displacement" in disp_df.columns else False
+
     if is_bullish:
         score += SCORE_WEIGHTS["trend"]
         reasons.append("Fiyat 50 SMA üstünde (Boğa Trendi)")
-        if dist_ema10 <= 0.8:
+        if ema_pullback_ok:
             score += SCORE_WEIGHTS["pullback"]
             reasons.append("10 EMA ortalamasına geri çekildi (Pullback Destek)")
         if 35.0 <= rsi <= 60.0:
@@ -135,7 +152,7 @@ def score_bars(ticker: str, bars: List[OHLCVBar], timeframe: TimeFrame = TimeFra
     elif is_bearish:
         score += SCORE_WEIGHTS["trend"]
         reasons.append("Fiyat 50 SMA altında (Ayı Trendi)")
-        if dist_ema10 <= 0.8:
+        if ema_pullback_ok:
             score += SCORE_WEIGHTS["pullback"]
             reasons.append("10 EMA direncine tepki verdi (Pullback Direnç)")
         if 40.0 <= rsi <= 65.0:
@@ -171,12 +188,15 @@ def score_bars(ticker: str, bars: List[OHLCVBar], timeframe: TimeFrame = TimeFra
     # FVG Imbalance kontrolü
     if active_fvgs:
         recent_fvg = active_fvgs[-1]
-        if recent_fvg.direction == Direction.BULLISH and is_bullish:
+        fvg_dir_ok = (recent_fvg.direction == Direction.BULLISH and is_bullish) or (
+            recent_fvg.direction == Direction.BEARISH and is_bearish
+        )
+        if fvg_dir_ok and exp_cfg and exp_cfg.fvg_in_zone:
+            pad = exp_cfg.fvg_pad_atr * atr14 if atr14 > 0 else 0.0
+            fvg_dir_ok = (recent_fvg.bottom - pad) <= price <= (recent_fvg.top + pad)
+        if fvg_dir_ok:
             score += SCORE_WEIGHTS["fvg"]
-            reasons.append("Boğa FVG Dengesizliği desteği mevcut")
-        elif recent_fvg.direction == Direction.BEARISH and is_bearish:
-            score += SCORE_WEIGHTS["fvg"]
-            reasons.append("Ayı FVG Dengesizliği direnci mevcut")
+            reasons.append("Boğa FVG Dengesizliği desteği mevcut" if is_bullish else "Ayı FVG Dengesizliği direnci mevcut")
 
     # Displacement (Kopuş) kontrolü
     if has_disp:
@@ -185,6 +205,9 @@ def score_bars(ticker: str, bars: List[OHLCVBar], timeframe: TimeFrame = TimeFra
 
     # Final Karar & Normalizasyon
     score = min(score, 100)
+    if exp_cfg and exp_cfg.require_ob and not ob_tapped:
+        score = min(score, 74)
+        reasons.append("Order Block teması yok (OB zorunlu)")
     if score >= DIRECTION_MIN_SCORE:
         setup = "BUY" if is_bullish else "SELL"
     else:

@@ -11,7 +11,9 @@ from src.execution.screener_engine import ScreenerEngine, ScreenerCandidate
 from src.ml.news_guard import NewsGuard
 from src.ml.news_service import NewsService
 from src.ingestion.live_feed import is_in_rollover_window
-from src.common.settings_schema import SignalLifecycleConfig, CircuitBreakerConfig, MarketCalendarGuardConfig
+from src.common.settings_schema import (
+    SignalLifecycleConfig, CircuitBreakerConfig, MarketCalendarGuardConfig, ChainExperimentConfig,
+)
 from src.common import market_calendar
 from src.execution.signal_lifecycle import compute_expires_at, evaluate_signal
 from src.backtest.recorder import JournalWriter
@@ -22,6 +24,7 @@ CIRCUIT_BREAKER_KV_KEY = "circuit_breaker_config"
 COOLDOWNS_KV_KEY = "symbol_cooldowns"
 TRADED_ZONES_KV_KEY = "traded_zones"
 MARKET_CALENDAR_KV_KEY = "market_calendar_guard"
+CHAIN_EXP_KV_KEY = "chain_experiment_config"
 TRADED_ZONE_TTL = timedelta(days=7)
 BROKER_DAY_START_HOUR_UTC = 22
 TSI_DAY_START_HOUR_UTC = 21  # TSİ (UTC+3) gece yarısı
@@ -332,6 +335,11 @@ class AutopilotEngine:
             self.calendar_cfg = MarketCalendarGuardConfig.model_validate_json(raw_mc) if raw_mc else MarketCalendarGuardConfig()
         except Exception:
             self.calendar_cfg = MarketCalendarGuardConfig()
+        raw_exp = self.db.get_kv(CHAIN_EXP_KV_KEY, "")
+        try:
+            self.exp_cfg = ChainExperimentConfig.model_validate_json(raw_exp) if raw_exp else ChainExperimentConfig()
+        except Exception:
+            self.exp_cfg = ChainExperimentConfig()
         if self.signal_cfg.enabled:
             self._backfill_legacy_signals()
         self._load_cooldowns()
@@ -339,10 +347,37 @@ class AutopilotEngine:
 
     # ---------- A7: bölge başına tek işlem ----------
     @staticmethod
-    def zone_key(cand: ScreenerCandidate) -> Optional[str]:
-        if not cand.ob_created_at or cand.ob_top is None or cand.ob_bottom is None:
-            return None
-        return f"{cand.ticker.upper()}|{cand.setup}|{cand.ob_created_at}|{round(cand.ob_top, 5)}|{round(cand.ob_bottom, 5)}"
+    def zone_key(cand: ScreenerCandidate, fallback: bool = False) -> Optional[str]:
+        if cand.ob_created_at and cand.ob_top is not None and cand.ob_bottom is not None:
+            return f"{cand.ticker.upper()}|{cand.setup}|{cand.ob_created_at}|{round(cand.ob_top, 5)}|{round(cand.ob_bottom, 5)}"
+        if fallback and cand.bar_time and cand.price > 0:
+            p = round(cand.price, 5)
+            return f"{cand.ticker.upper()}|{cand.setup}|{cand.bar_time}|{p}|{p}"
+        return None
+
+    def _is_zone_used(self, cand: ScreenerCandidate, zkey: Optional[str]) -> bool:
+        if zkey and zkey in self.traded_zones:
+            return True
+        ratio = self.exp_cfg.zone_overlap_ratio if getattr(self, "exp_cfg", None) else 0.0
+        if ratio and ratio > 0 and cand.ob_bottom is not None and cand.ob_top is not None:
+            sym_u = cand.ticker.upper()
+            cur_span = (cand.ob_bottom, cand.ob_top)
+            for k in self.traded_zones:
+                parts = k.split("|")
+                if len(parts) != 5 or parts[0] != sym_u or parts[1] != cand.setup:
+                    continue
+                try:
+                    top_s, bot_s = float(parts[3]), float(parts[4])
+                except ValueError:
+                    continue
+                if chain.zones_overlap(cur_span, (bot_s, top_s)) >= ratio:
+                    return True
+        return False
+
+    def save_chain_experiment_config(self, cfg: ChainExperimentConfig) -> ChainExperimentConfig:
+        self.db.set_kv(CHAIN_EXP_KV_KEY, cfg.model_dump_json())
+        self.exp_cfg = cfg
+        return cfg
 
     def _load_traded_zones(self):
         cutoff = self.clock.now() - TRADED_ZONE_TTL
@@ -720,7 +755,7 @@ class AutopilotEngine:
 
     # ---------- Tek karar zinciri (INVARIANT 8): otopilot ve elle uygulama aynı kapıları kullanır ----------
     def entry_shield_block(self, symbol: str, now: datetime) -> Optional[Tuple[str, Optional[str]]]:
-        """Yeni işlem kalkanları: bekleme süresi, haber, piyasa takvimi. (kod, ayrıntı) ya da None."""
+        """Yeni işlem kalkanları: bekleme süresi, haber, piyasa takvimi, deney zaman/sıklık filtreleri."""
         if self.is_in_cooldown(symbol, now):
             return "COOLDOWN", None
         news = self.news_service.blocks_new_trade(symbol, now=now)
@@ -729,6 +764,17 @@ class AutopilotEngine:
         cal = self.calendar_block(symbol, now)
         if cal:
             return cal.code, (cal.detail or None)
+        cfg = getattr(self, "exp_cfg", None)
+        if cfg:
+            now_utc = now.astimezone(timezone.utc)
+            if cfg.block_friday_intraday and now_utc.weekday() == 4:
+                return "FRIDAY_BLOCK", "Cuma gün içi"
+            if cfg.block_hours_utc and now_utc.hour in cfg.block_hours_utc:
+                return "SESSION_HOUR", f"{now_utc.hour:02d}:00 UTC"
+            if cfg.max_trades_per_symbol_day is not None:
+                day_start = compute_day_start(now_utc, self.circuit_cfg.day_boundary)
+                if self.db.count_symbol_trades_opened_since(symbol, day_start.isoformat()) >= cfg.max_trades_per_symbol_day:
+                    return "DAILY_SYM_CAP", f"Günlük {cfg.max_trades_per_symbol_day} işlem limiti"
         return None
 
     def risk_lock_block(self, symbol: str, open_symbols: set, open_count: int, locked: bool,
@@ -745,10 +791,17 @@ class AutopilotEngine:
         return None
 
     def open_paper_trade(self, symbol: str, direction: str, price: float, sl: float, tp: float,
-                         signal_uid: str, signal_id: int) -> int:
+                         signal_uid: str, signal_id: int, lot_override: Optional[float] = None) -> int:
         """Zincirin tek emir noktası: otopilot ve elle uygulama paper işlemi buradan açar."""
+        if lot_override is not None:
+            lot = lot_override
+        elif getattr(self, "exp_cfg", None) and self.exp_cfg.lot_mode == "risk_pct":
+            equity = self.initial_balance + self.db.get_closed_trade_stats()["pnl"]
+            lot = chain.risk_based_lot(symbol, direction, price, sl, equity, self.risk_pct)
+        else:
+            lot = chain.lot_size(symbol)
         trade_id = self.db.record_trade(symbol=symbol, direction=direction, entry_price=price, stop_loss=sl,
-                                        take_profit=tp, lot_size=chain.lot_size(symbol), fsm_state="IN_POSITION",
+                                        take_profit=tp, lot_size=lot, fsm_state="IN_POSITION",
                                         signal_uid=signal_uid)
         self.db.update_signal_status(signal_id, "EXECUTED")
         return trade_id
@@ -897,9 +950,9 @@ class AutopilotEngine:
                 trace.append(chain.trace_row(cand, chain.base_code(cand)))
                 continue
             direction = cand.setup
-            # 3. Bölge başına tek işlem (A7)
-            zkey = self.zone_key(cand)
-            if zkey and zkey in self.traded_zones:
+            # 3. Bölge başına tek işlem (A7 + E11 örtüşme + opsiyonel fallback anahtarı)
+            zkey = self.zone_key(cand, fallback=bool(getattr(self, "exp_cfg", None) and self.exp_cfg.fallback_zone_key))
+            if self._is_zone_used(cand, zkey):
                 trades_blocked.append({"signal_uid": None, "symbol": cand.ticker, "reason": "ZONE_USED"})
                 trace.append(chain.trace_row(cand, "ZONE_USED"))
                 continue
@@ -911,7 +964,10 @@ class AutopilotEngine:
                 continue
             price = live_price
             # 5. Sinyal
-            sl_dist = chain.fixed_sl_distance(cand.ticker)
+            if getattr(self, "exp_cfg", None) and self.exp_cfg.sl_mode == "atr":
+                sl_dist = chain.atr_sl_distance(cand.ticker, cand.atr14, self.exp_cfg.sl_atr_mult)
+            else:
+                sl_dist = chain.fixed_sl_distance(cand.ticker)
             sign = 1 if direction == "BUY" else -1
             sl = round(price - sign * sl_dist, 5)
             tp1 = round(price + sign * sl_dist * chain.TP_R_MULTIPLE, 5)
