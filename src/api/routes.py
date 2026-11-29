@@ -555,33 +555,33 @@ def get_knowledge_base():
             },
             {
                 "id": "ai_quant",
-                "category": "Yapay Zeka & Matematiksel Filtreler",
+                "category": "Karar Zinciri ve Rejim Bilgisi",
                 "items": [
                     {
                         "term": "Hidden Markov Model (HMM)",
-                        "definition": "Piyasanın gözlemlenemeyen 3 temel rejimini (Trend, Yatay Konsolidasyon ve Volatilite Şoku) olasılıksal geçiş matrisleriyle sınıflandırır.",
-                        "rule": "Piyasa 'SHOCK' (haber/kaos) rejimindeyken bot yeni emir girişini durdurur."
+                        "definition": "Piyasanın gözlemlenemeyen 3 rejimini (Trend, Yatay, Şok) kokpitte bilgi amaçlı sınıflandırır.",
+                        "rule": "Salt bilgi kartıdır; tek karar zincirindeki emir açılış/kapanış kararlarına katılmaz."
                     },
                     {
-                        "term": "12 Puanlık Confluence Skorlayıcı (CatBoost)",
-                        "definition": "Trend, Likidite, Hacimli Mum (Displacement), FVG, SMT ve Killzone faktörlerini 0-12 arasında puanlar.",
-                        "rule": "Skor >= 8 ve kazanma ihtimali >= %68 olmayan hiçbir işleme broker emri gönderilmez."
+                        "term": "Tek Karar Zinciri (INVARIANT 8)",
+                        "definition": "Otopilot, elle uygulama ve Backtest Lab aynı karar fonksiyonunu ve aynı kalkan/risk kilitlerini kullanır.",
+                        "rule": "Ayrıntılı canlı kurallar ve günlük huni Strateji sekmesinde doğrudan kod sabitlerinden gösterilir."
                     }
                 ]
             },
             {
                 "id": "risk_discipline",
-                "category": "Sermaye Yönetimi & Matematiksel Beklenti",
+                "category": "Sermaye Yönetimi & Çıkış Kuralı",
                 "items": [
                     {
-                        "term": "%1.0 Sabit Risk Kuralı",
-                        "definition": "Her işlemde stop olunduğunda kaybedilecek maksimum miktar hesap bakiyesinin %1.0'ı ile sınırlandırılır.",
-                        "rule": "Art arda 5 kayıp yaşansa dahi sermayenin %95'i korunur. Asla rastgele lot girilmez."
+                        "term": "Günlük Zarar Devre Kesicisi",
+                        "definition": "Günlük realize + yüzen kayıp sınırı (%3) aşıldığında yalnızca yeni işlem açılışı kilitlenir.",
+                        "rule": "Açık işlemlerin SL/TP yönetimi ve piyasa taraması her 2 saniyede çalışmayı sürdürür."
                     },
                     {
-                        "term": "1:2.0R TP1 ve Breakeven Disiplini",
-                        "definition": "İlk hedef risk edilen tutarın 2 katıdır. Bu noktada pozisyonun %50'si nakde çevrilir (+1.0R kâr) ve Stop Loss giriş fiyatına çekilir.",
-                        "rule": "Bu kural uygulandığında, işlem daha sonra tersine dönüp stop olsa dahi portföy o işlemden asla zarar edemez (Pozitif Matematiksel Beklenti)."
+                        "term": "1:2.0R TP1'de Tam Kapanış",
+                        "definition": "Hedef risk mesafesinin 2 katıdır (2.0R). Fiyat TP1'e ulaştığında pozisyon %100 kapanır.",
+                        "rule": "SL/TP kontrolü 2 saniyede bir canlı mid fiyatla değerlendirilir; aynı mumda SL önceliklidir."
                     }
                 ]
             },

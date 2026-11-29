@@ -57,3 +57,10 @@ def test_serve_index_html(client):
     assert "Uygulama & API Ayarları" in res.text
     assert "SMC Bilgi Bankası" in res.text
 
+
+def test_knowledge_reflects_live_chain(client):
+    d = client.get("/api/v1/knowledge").json()
+    text = str(d)
+    assert "CatBoost" not in text
+    assert "TP1'de Tam Kapanış" in text
+
