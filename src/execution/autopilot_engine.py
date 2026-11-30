@@ -340,6 +340,8 @@ class AutopilotEngine:
             self.exp_cfg = ChainExperimentConfig.model_validate_json(raw_exp) if raw_exp else ChainExperimentConfig()
         except Exception:
             self.exp_cfg = ChainExperimentConfig()
+        if hasattr(self, "screener") and hasattr(self.screener, "exp_cfg"):
+            self.screener.exp_cfg = self.exp_cfg
         if self.signal_cfg.enabled:
             self._backfill_legacy_signals()
         self._load_cooldowns()
@@ -377,6 +379,8 @@ class AutopilotEngine:
     def save_chain_experiment_config(self, cfg: ChainExperimentConfig) -> ChainExperimentConfig:
         self.db.set_kv(CHAIN_EXP_KV_KEY, cfg.model_dump_json())
         self.exp_cfg = cfg
+        if hasattr(self, "screener") and hasattr(self.screener, "exp_cfg"):
+            self.screener.exp_cfg = cfg
         return cfg
 
     def _load_traded_zones(self):
@@ -880,8 +884,16 @@ class AutopilotEngine:
     def chain_params(self) -> Dict[str, Any]:
         """Zincirin şu an geçerli sayısal kuralları (sayfa yalnızca bunu gösterir; kendi sayısı yoktur)."""
         from src.execution.screener_engine import SCORE_WEIGHTS, DIRECTION_MIN_SCORE
+        exp = getattr(self, "exp_cfg", None)
         return {
             "timeframe": "H1",
+            "strategy_core": exp.strategy_core if exp else "legacy",
+            "entry_mode": exp.entry_mode if exp else "legacy",
+            "sl_mode": exp.sl_mode if exp else "fixed",
+            "lot_mode": exp.lot_mode if exp else "fixed",
+            "r_min_atr": exp.r_min_atr if exp else 1.0,
+            "r_max_atr": exp.r_max_atr if exp else 4.5,
+            "closed_only": exp.closed_only if exp else False,
             "score_weights": SCORE_WEIGHTS,
             "direction_min_score": DIRECTION_MIN_SCORE,
             "min_signal_score": chain.MIN_SIGNAL_SCORE,

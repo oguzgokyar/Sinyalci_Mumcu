@@ -41,6 +41,7 @@ class ScreenerCandidate(BaseModel):
     ob_bottom: Optional[float] = None
     ob_created_at: Optional[str] = None
     # Bölüm bazlı canlı puan kırılımı (Kokpit Karar Zinciri kartı için)
+    strategy_core: str = "legacy"
     score_breakdown: Dict[str, int] = Field(default_factory=dict)
     structural_sl: Optional[float] = None
 
@@ -101,6 +102,11 @@ def score_bars(ticker: str, bars: List[OHLCVBar], timeframe: TimeFrame = TimeFra
         ev = sr.evaluate(c_bars, live_price=px, params=p, entry_mode=exp_cfg.entry_mode)
         ok = ev.code is None and ev.direction in ("BUY", "SELL")
         score = 85 if ok else (40 if ev.code in ("WAIT_ZONE", "R_BAND") else (20 if ev.code == "NO_ZONE" else 0))
+        bd = {
+            "sweep_choch": 40 if ev.code not in ("NO_DATA", "NO_ZONE") else 0,
+            "confirm": 20 if ev.code not in ("NO_DATA", "NO_ZONE", "WAIT_ZONE") else 0,
+            "r_band": 25 if ev.code is None else 0,
+        }
         dec = 2 if ("XAU" in ticker.upper() or "NAS" in ticker.upper() or "TEC" in ticker.upper()) else 5
         return ScreenerCandidate(
             ticker=ticker.upper(),
@@ -120,6 +126,8 @@ def score_bars(ticker: str, bars: List[OHLCVBar], timeframe: TimeFrame = TimeFra
             ob_top=ev.fvg_top,
             ob_bottom=ev.fvg_bottom,
             ob_created_at=ev.zone_time.isoformat() if ev.zone_time else None,
+            strategy_core="sweep_reversal",
+            score_breakdown=bd,
             structural_sl=ev.sl,
         )
 

@@ -289,27 +289,27 @@
 
               <div class="space-y-1.5 text-[11px] my-1">
                 <div class="flex items-center justify-between bg-dark-950 px-2.5 py-1 rounded border border-gray-800/70">
-                  <span class="text-gray-300">1. Trend (50 SMA)</span>
+                  <span id="ck-chain-lbl-trend" class="text-gray-300">1. Trend (50 SMA)</span>
                   <span id="ck-chain-trend" class="font-bold font-num text-gray-400">-- / 20</span>
                 </div>
                 <div class="flex items-center justify-between bg-dark-950 px-2.5 py-1 rounded border border-gray-800/70">
-                  <span class="text-gray-300">2. 10 EMA Pullback</span>
+                  <span id="ck-chain-lbl-pullback" class="text-gray-300">2. 10 EMA Pullback</span>
                   <span id="ck-chain-pullback" class="font-bold font-num text-gray-400">-- / 15</span>
                 </div>
                 <div class="flex items-center justify-between bg-dark-950 px-2.5 py-1 rounded border border-gray-800/70">
-                  <span class="text-gray-300">3. RSI Bölgesi</span>
+                  <span id="ck-chain-lbl-rsi" class="text-gray-300">3. RSI Bölgesi</span>
                   <span id="ck-chain-rsi" class="font-bold font-num text-gray-400">-- / 15</span>
                 </div>
                 <div class="flex items-center justify-between bg-dark-950 px-2.5 py-1 rounded border border-gray-800/70">
-                  <span class="text-gray-300">4. Order Block (OB)</span>
+                  <span id="ck-chain-lbl-ob" class="text-gray-300">4. Order Block (OB)</span>
                   <span id="ck-chain-ob" class="font-bold font-num text-gray-400">-- / 25</span>
                 </div>
                 <div class="flex items-center justify-between bg-dark-950 px-2.5 py-1 rounded border border-gray-800/70">
-                  <span class="text-gray-300">5. FVG Dengesizliği</span>
+                  <span id="ck-chain-lbl-fvg" class="text-gray-300">5. FVG Dengesizliği</span>
                   <span id="ck-chain-fvg" class="font-bold font-num text-gray-400">-- / 15</span>
                 </div>
                 <div class="flex items-center justify-between bg-dark-950 px-2.5 py-1 rounded border border-gray-800/70">
-                  <span class="text-gray-300">6. Displacement (Kopuş)</span>
+                  <span id="ck-chain-lbl-disp" class="text-gray-300">6. Displacement (Kopuş)</span>
                   <span id="ck-chain-disp" class="font-bold font-num text-gray-400">-- / 10</span>
                 </div>
               </div>
@@ -376,7 +376,7 @@
       <div id="cockpit-positions-panel" class="bg-dark-900 border border-gray-800 rounded p-3 flex flex-col shadow-xl">
         <div class="flex items-center justify-between border-b border-gray-800 pb-2 mb-3">
           <h3 class="text-xs font-bold uppercase tracking-wider text-gray-300">Algoritmik Pozisyon & Kurulum</h3>
-          <span class="text-[11px] text-emerald-400 bg-emerald-950 border border-emerald-800 px-2 py-0.5 rounded font-bold">12-72h Swing</span>
+          <span class="text-[11px] text-emerald-400 bg-emerald-950 border border-emerald-800 px-2 py-0.5 rounded font-bold">Sweep+CHoCH • 2R</span>
         </div>
 
         <div id="active-position-card" class="space-y-2.5">
@@ -2856,7 +2856,63 @@
         return;
       }
 
+      const isSweep = cand.strategy_core === 'sweep_reversal';
       const bd = cand.score_breakdown || {};
+
+      if (isSweep) {
+        const sweepRows = [
+          ['ck-chain-lbl-trend', '1. Likidite Süpürme + CHoCH', 'ck-chain-trend', Number(bd.sweep_choch ?? 0), 40],
+          ['ck-chain-lbl-pullback', '2. Bacak FVG + Onay Mumu', 'ck-chain-pullback', Number(bd.confirm ?? 0), 20],
+          ['ck-chain-lbl-rsi', '3. R Bandı (1.0–4.5 ATR)', 'ck-chain-rsi', Number(bd.r_band ?? 0), 25],
+          ['ck-chain-lbl-ob', '4. Yapısal SL (Fitil + 0.25 ATR)', 'ck-chain-ob', cand.structural_sl ? 'Aktif' : 'Bekleniyor', null],
+          ['ck-chain-lbl-fvg', '5. Dinamik Lot (%1 Risk)', 'ck-chain-fvg', 'Aktif', null],
+          ['ck-chain-lbl-disp', '6. Kapanmış H1 Mum Akışı', 'ck-chain-disp', 'Aktif', null],
+        ];
+        sweepRows.forEach(([lblId, lblTxt, valId, val, maxW]) => {
+          const lblEl = document.getElementById(lblId);
+          if (lblEl) lblEl.innerText = lblTxt;
+          const el = document.getElementById(valId);
+          if (!el) return;
+          if (maxW !== null) {
+            el.innerText = `${val} / ${maxW}`;
+            el.className = val > 0 ? 'font-bold font-num text-emerald-400' : 'font-bold font-num text-gray-500';
+          } else {
+            el.innerText = String(val);
+            el.className = val === 'Aktif' ? 'font-bold font-num text-blue-400' : 'font-bold font-num text-gray-500';
+          }
+        });
+        if (totalEl) {
+          totalEl.innerText = `${cand.score}/100`;
+          totalEl.className = cand.score >= 75
+            ? 'text-xs font-black font-num text-emerald-400'
+            : (cand.score >= 40 ? 'text-xs font-black font-num text-blue-400' : 'text-xs font-black font-num text-gray-400');
+        }
+        if (capEl) capEl.classList.add('hidden');
+        if (verdictEl) {
+          if (cand.score >= 75 && (cand.setup === 'BUY' || cand.setup === 'SELL')) {
+            verdictEl.innerText = `Sweep+CHoCH onaylandı (${cand.setup} · ${cand.score}/100)`;
+            verdictEl.className = 'truncate text-emerald-400 font-semibold';
+          } else {
+            verdictEl.innerText = cand.reason || `Kurulum bekleniyor (${cand.score}/75)`;
+            verdictEl.className = 'truncate text-gray-400';
+          }
+        }
+        return;
+      }
+
+      const legacyLabels = [
+        ['ck-chain-lbl-trend', '1. Trend (50 SMA)'],
+        ['ck-chain-lbl-pullback', '2. 10 EMA Pullback'],
+        ['ck-chain-lbl-rsi', '3. RSI Bölgesi'],
+        ['ck-chain-lbl-ob', '4. Order Block (OB)'],
+        ['ck-chain-lbl-fvg', '5. FVG Dengesizliği'],
+        ['ck-chain-lbl-disp', '6. Displacement (Kopuş)'],
+      ];
+      legacyLabels.forEach(([lblId, txt]) => {
+        const lblEl = document.getElementById(lblId);
+        if (lblEl) lblEl.innerText = txt;
+      });
+
       let rawSum = 0;
       rows.forEach(([id, key, maxW]) => {
         const val = Number(bd[key] ?? 0);

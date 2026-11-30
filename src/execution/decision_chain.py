@@ -225,21 +225,42 @@ def load_changelog(path: Path = CHANGELOG_PATH) -> List[Dict[str, Any]]:
 def stages_with_rules(p: Dict[str, Any]) -> List[Dict[str, Any]]:
     w = p["score_weights"]
     sl = p["fixed_sl"]
+    is_sweep = p.get("strategy_core") == "sweep_reversal"
+    is_struct_sl = p.get("sl_mode") == "structural"
+    is_risk_lot = p.get("lot_mode") == "risk_pct"
+
+    setup_rule = (
+        (f"Likidite Süpürme (Sweep) + Yapı Kırılımı (CHoCH) + bacak FVG (≥0,3 ATR) + "
+         f"{'kapanmış H1 mumları' if p.get('closed_only') else 'H1 mumları'} · "
+         f"giriş için ≥ {p['min_signal_score']}/100")
+        if is_sweep else
+        (f"Trend {w['trend']} + geri çekilme {w['pullback']} + RSI {w['rsi']} + Order Block teması "
+         f"{w['order_block']} + FVG {w['fvg']} + güçlü kopuş {w['displacement']} · yön için ≥ "
+         f"{p['direction_min_score']}, sinyal için ≥ {p['min_signal_score']}/100")
+    )
+    signal_rule = (
+        (f"SL yapısal (sweep fitili + 0,25 ATR arkası, R bandı {p.get('r_min_atr', 1.0):g}–{p.get('r_max_atr', 4.5):g} ATR) · "
+         f"hedef {p['tp_r']:g}R · sinyal ömrü {p['signal_ttl_min']} dk")
+        if is_struct_sl else
+        (f"SL sabit: FX {round(sl['FX'] * 10000, 1):g} pip, JPY {round(sl['JPY'] * 100, 1):g} pip, "
+         f"XAU {sl['XAU']:g} $, NAS {sl['NAS']:g} puan · hedef {p['tp_r']:g}R · "
+         f"sinyal ömrü {p['signal_ttl_min']} dk")
+    )
+    lot_txt = f"Lot dinamik (işlem başı %{p['risk_pct']:g} risk / SL)" if is_risk_lot else f"İşlem başı risk %{p['risk_pct']:g}"
+
     rules = {
         "data": f"Zaman dilimi {p['timeframe']} · otopilot her taramada izleme listesindeki tüm sembollere bakar",
-        "setup": (f"Trend {w['trend']} + geri çekilme {w['pullback']} + RSI {w['rsi']} + Order Block teması "
-                  f"{w['order_block']} + FVG {w['fvg']} + güçlü kopuş {w['displacement']} · yön için ≥ "
-                  f"{p['direction_min_score']}, sinyal için ≥ {p['min_signal_score']}/100"),
+        "setup": setup_rule,
         "shields": (f"Bekleme {p['cooldown_min']:g} dk · haber karartması · piyasa takvimi · "
                     f"bölge başına tek işlem · canlı fiyat"),
-        "signal": (f"SL sabit: FX {round(sl['FX'] * 10000, 1):g} pip, JPY {round(sl['JPY'] * 100, 1):g} pip, "
-                   f"XAU {sl['XAU']:g} $, NAS {sl['NAS']:g} puan · hedef {p['tp_r']:g}R · "
-                   f"sinyal ömrü {p['signal_ttl_min']} dk"),
-        "risk": (f"İşlem başı risk %{p['risk_pct']:g} · günlük zarar kilidi %{p['daily_dd_limit_pct']:g} · "
+        "signal": signal_rule,
+        "risk": (f"{lot_txt} · günlük zarar kilidi %{p['daily_dd_limit_pct']:g} · "
                  f"sembol başına 1 işlem · en fazla {p['max_open_positions']} açık işlem"),
         "order": "Paper işlem (gerçek hesap bağlı değil)",
     }
-    return [{**s, "rule": rules[s["id"]], "notes": STAGE_NOTES.get(s["id"], [])} for s in STAGES]
+    return [{**s, "rule": rules[s["id"]],
+             "notes": [] if (is_sweep and is_struct_sl) else STAGE_NOTES.get(s["id"], [])}
+            for s in STAGES]
 
 
 def recent_decisions(signals: List[Dict[str, Any]], trades: List[Dict[str, Any]],

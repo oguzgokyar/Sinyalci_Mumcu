@@ -254,3 +254,25 @@ def test_recent_decisions_joins_trade_by_uid():
     assert out[0]["invalidation_label"] == "Süre doldu" and out[0]["trade"] is None
     assert out[0]["reasons"] == ["A", "B"]
     assert out[1]["trade"] == {"id": 7, "status": "CLOSED", "exit_reason": "TP", "pnl": 400.0}
+
+
+def test_stages_with_rules_sweep_reversal_closes_legacy_notes(tmp_path):
+    from src.common.settings_schema import ChainExperimentConfig
+    eng, _ = make(tmp_path)
+    eng.save_chain_experiment_config(ChainExperimentConfig(
+        strategy_core="sweep_reversal",
+        entry_mode="confirm",
+        sl_mode="structural",
+        lot_mode="risk_pct",
+        closed_only=True,
+        r_min_atr=1.0,
+        r_max_atr=4.5,
+    ))
+    st = chain.stages_with_rules(eng.chain_params())
+    setup = next(s for s in st if s["id"] == "setup")
+    sig = next(s for s in st if s["id"] == "signal")
+    risk = next(s for s in st if s["id"] == "risk")
+    assert "Sweep" in setup["rule"] and "CHoCH" in setup["rule"]
+    assert "SL yapısal" in sig["rule"] and "1–4.5 ATR" in sig["rule"]
+    assert "Lot dinamik" in risk["rule"]
+    assert all(s["notes"] == [] for s in st)

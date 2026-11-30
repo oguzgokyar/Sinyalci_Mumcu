@@ -1,5 +1,13 @@
 [
   {
+    "date": "2026-11-30",
+    "kind": "zincir",
+    "title": "Sweep + CHoCH, yapısal SL ve %1 risk lot canlıya alındı",
+    "what": "Eski 50 SMA puanlama ve sabit SL yerine kapanmış H1 mumlarıyla Likidite Süpürme + CHoCH girişi, fitil arkası yapısal SL (1,0–4,5 ATR) ve %1 risk bazlı dinamik lot boyutlaması etkinleştirildi.",
+    "why": "3,5 yıllık OOS (+$15.264, +25,85R, Max DD 20R) ve 4 aylık kilitli Holdout (+$2.966, +5,51R, Max DD 8,08R) döneminde BASE sisteme (-$97.875) karşı tutarlı üstünlük sağlandı.",
+    "evidence": "vault/04_Gelisme_ve_Hafiza/BT_P3A_WIDER_5M_Kilitli_2026-11-30.md"
+  },
+  {
     "date": "2026-11-28",
     "kind": "deney",
     "title": "Backtest ölçüm düzeltmeleri (P0)",
