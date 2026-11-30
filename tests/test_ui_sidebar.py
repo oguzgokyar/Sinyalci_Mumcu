@@ -126,3 +126,57 @@ def test_logo_swing_algo_badge_removed():
     assert "12-72h Swing Algo</span>" not in content, (
         "Logo bölümündeki '12-72h Swing Algo' rozeti kaldırılmış olmalıdır."
     )
+
+
+def test_cockpit_defaults_to_first_active_watchlist_symbol():
+    content = UI_INDEX_PATH.read_text(encoding="utf-8")
+
+    assert "async function startApp()" in content, (
+        "Başlangıç akışı için async startApp() fonksiyonu tanımlı olmalıdır."
+    )
+    start_match = re.search(
+        r"async function startApp\(\)\s*\{(.*?)\n\s*\}\s*\n\s*startApp\(\);",
+        content,
+        re.DOTALL,
+    )
+    assert start_match is not None, "startApp() tanımlanmalı ve hemen çağrılmalıdır."
+    boot_block = start_match.group(1)
+
+    assert "await loadWatchlistCheckboxes();" in boot_block, (
+        "Başlangıçta etkin pariteler listesi beklenmelidir (await loadWatchlistCheckboxes())."
+    )
+    assert "currentSymbol = currentWatchlist[0];" in boot_block, (
+        "İlk ziyarette currentSymbol varsayılan olarak currentWatchlist[0] olmalıdır."
+    )
+    assert boot_block.index("currentSymbol = currentWatchlist[0];") < boot_block.index("initChart();"), (
+        "initChart() çağrısından önce currentSymbol ilk etkin pariteye ayarlanmalıdır."
+    )
+    assert boot_block.index("currentSymbol = currentWatchlist[0];") < boot_block.index("fetchLiveMarketData(true);"), (
+        "fetchLiveMarketData(true) çağrısından önce currentSymbol ilk etkin pariteye ayarlanmalıdır."
+    )
+
+
+def test_cockpit_and_operations_positions_full_height_without_footer_or_scroll():
+    content = UI_INDEX_PATH.read_text(encoding="utf-8")
+
+    # 1. Kokpit 'Algoritmik Pozisyon & Kurulum' altında ekstra alt bilgi alanı olmamalı
+    assert "Otopilot SL/TP1 infaz takibi aktif" not in content, (
+        "Algoritmik Pozisyon & Kurulum altında alt bilgi alanı bulunmamalıdır."
+    )
+    assert "Altın: 100oz • FX: 100k" not in content, (
+        "Algoritmik Pozisyon & Kurulum altında sözleşme boyutu alt alanı bulunmamalıdır."
+    )
+
+    # 2. İşlemler & Sinyaller 'Açık Sanal İşlemler' scroll kısıtı olmadan tam yükseklik olmalı
+    op_pos_match = re.search(
+        r'<div\s+id="op-positions-container"\s+class="([^"]*)"',
+        content,
+    )
+    assert op_pos_match is not None, "#op-positions-container elementi bulunmalıdır."
+    op_pos_classes = op_pos_match.group(1)
+    assert "overflow-y-auto" not in op_pos_classes, (
+        "#op-positions-container üzerinde dikey scroll (overflow-y-auto) olmamalıdır."
+    )
+    assert "max-h-" not in op_pos_classes, (
+        "#op-positions-container üzerinde sabit max-h kısıtı olmamalıdır."
+    )

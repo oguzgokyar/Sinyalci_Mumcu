@@ -221,24 +221,17 @@
       </div>
 
       <!-- Active Trades & Position Card (1 col) -->
-      <div class="bg-dark-900 border border-gray-800 rounded p-3 flex flex-col justify-between shadow-xl">
-        <div>
-          <div class="flex items-center justify-between border-b border-gray-800 pb-2 mb-3">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-gray-300">Algoritmik Pozisyon & Kurulum</h3>
-            <span class="text-[11px] text-emerald-400 bg-emerald-950 border border-emerald-800 px-2 py-0.5 rounded font-bold">12-72h Swing</span>
-          </div>
-
-          <div id="active-position-card" class="space-y-2.5">
-            <div class="bg-dark-950 border border-gray-800 p-3 rounded text-center text-xs text-gray-400">
-              <div class="text-blue-400 font-bold mb-1">Açık İşlem Yok</div>
-              <div class="text-[11px] text-gray-400">Piyasa taranıyor, onaylanan kurulum bekleniyor.</div>
-            </div>
-          </div>
+      <div class="bg-dark-900 border border-gray-800 rounded p-3 flex flex-col shadow-xl">
+        <div class="flex items-center justify-between border-b border-gray-800 pb-2 mb-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-gray-300">Algoritmik Pozisyon & Kurulum</h3>
+          <span class="text-[11px] text-emerald-400 bg-emerald-950 border border-emerald-800 px-2 py-0.5 rounded font-bold">12-72h Swing</span>
         </div>
 
-        <div class="pt-2 border-t border-gray-800/80 flex items-center justify-between text-[10px] text-gray-500 mt-3">
-          <span>Otopilot SL/TP1 infaz takibi aktif</span>
-          <span class="text-blue-400 font-num">Altın: 100oz • FX: 100k</span>
+        <div id="active-position-card" class="space-y-2.5">
+          <div class="bg-dark-950 border border-gray-800 p-3 rounded text-center text-xs text-gray-400">
+            <div class="text-blue-400 font-bold mb-1">Açık İşlem Yok</div>
+            <div class="text-[11px] text-gray-400">Piyasa taranıyor, onaylanan kurulum bekleniyor.</div>
+          </div>
         </div>
       </div>
     </div>
@@ -430,7 +423,7 @@
           <span class="text-[10px] text-gray-400">Canlı TP/SL İzleme</span>
         </div>
 
-        <div id="op-positions-container" class="space-y-2 overflow-y-auto max-h-[380px] text-xs">
+        <div id="op-positions-container" class="space-y-2 text-xs">
           <!-- Rendered dynamically -->
           <div class="p-4 text-center text-gray-400 bg-dark-950 rounded border border-gray-800/60">
             Şu an açık bir sanal pozisyon bulunmuyor. Otopilot radarındaki fırsatlar bekleniyor.
@@ -3219,29 +3212,46 @@
     }
 
     // Start App
-    logEvent("Sistem başlatıldı. Canlı piyasa verileri taranıyor...");
-    loadNewsBadge();
-    setInterval(loadNewsBadge, 60000);
-    initChart();
-    loadWatchlistCheckboxes();
-    loadRadarCards();
-    fetchLiveMarketData(true);
-    fetchPositions();
-    connectWS();
-    loadOperationsData();
-    // Polling Periyotları (WebSocket zaten canlı tick basıyor)
-    setInterval(fetchPositions, 5000);
-    setInterval(loadRadarCards, 15000);
-    setInterval(() => {
-      if (activeTab === 'cockpit') {
-        fetchLiveMarketData(false);
+    async function startApp() {
+      logEvent("Sistem başlatıldı. Canlı piyasa verileri taranıyor...");
+      loadNewsBadge();
+      setInterval(loadNewsBadge, 60000);
+
+      await loadWatchlistCheckboxes();
+      if (currentWatchlist.length > 0) {
+        currentSymbol = currentWatchlist[0];
+        const cardSymEl = document.getElementById('card-symbol');
+        if (cardSymEl) cardSymEl.innerText = currentSymbol;
+        const chartTitleEl = document.getElementById('chart-title');
+        if (chartTitleEl) chartTitleEl.innerText = currentSymbol;
+        const ckRadarSymEl = document.getElementById('ck-radar-symbol');
+        if (ckRadarSymEl) ckRadarSymEl.innerText = currentSymbol;
+        updateSidebarActiveState();
       }
-    }, 4000);
-    setInterval(() => {
-      if (activeTab === 'operations') {
-        loadOperationsData();
-      }
-    }, 4000);
+
+      initChart();
+      loadRadarCards();
+      fetchLiveMarketData(true);
+      fetchPositions();
+      connectWS();
+      loadOperationsData();
+
+      // Polling Periyotları (WebSocket zaten canlı tick basıyor)
+      setInterval(fetchPositions, 5000);
+      setInterval(loadRadarCards, 15000);
+      setInterval(() => {
+        if (activeTab === 'cockpit') {
+          fetchLiveMarketData(false);
+        }
+      }, 4000);
+      setInterval(() => {
+        if (activeTab === 'operations') {
+          loadOperationsData();
+        }
+      }, 4000);
+    }
+
+    startApp();
   </script>
   <script src="/static/strategy.js"></script>
   <script src="/static/bt.js"></script>

@@ -8,9 +8,11 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
 # Uygulama Fazı ve Test Doğrulama Raporu
 
 - durum:: tamamlandi
-- toplam_test:: 479_passed
-- son_guncelleme:: 2026-11-28_tek_karar_zinciri_ve_strateji_sayfasi + P0 ölçüm bütünlüğü (479 passed, tam paket izole)
+- toplam_test:: 485_passed
+- son_guncelleme:: 2026-11-30_kokpit_ve_islemler_tam_yukseklik (master 485 passed) + exp/permanent-edge (528 passed)
 - kod_kapsami:: tum_moduller_tdd_ile_dogrulandi
+- dal_smc_v2:: 515_passed (dal `smc-v2`, birleştirilmedi; +40 `test_smc_v2.py`, `test_score_symbol.py`, H4 portu, zincir giriş/R bandı testleri; `golden_cycle.json` değişmedi)
+- dal_exp_permanent_edge:: 528_passed (dal `exp/permanent-edge`, birleştirilmedi; +45 `test_market_tf.py`, `test_lot_and_atr_sl.py`, `test_chain_ab_flags.py`, `test_sweep_reversal.py`, `test_sweep_integration.py`)
 
 ## 1. Tamamlanan Modüller ve Mimari İlerleyişi
 1. **Core & Config (`src/common/`):**
@@ -45,7 +47,13 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
    - TradingView Lightweight Charts grafikli, 6 sekmeli (Kokpit, İşlemler, Strateji, Ayarlar, Bilgi Bankası, Backtest Lab) Web Arayüzü (`ui/index.html`, `ui/bt.js`).
 
 ## 2. Test Sonuçları
-toplam_test:: 479_passed
+toplam_test:: 485_passed
+
+> 30.11 Kokpit & İşlemler açık emirler tam yükseklik (`master`): +1 test (484 → 485) — `tests/test_ui_sidebar.py::test_cockpit_and_operations_positions_full_height_without_footer_or_scroll` (`Algoritmik Pozisyon & Kurulum` alt bilgi alanı kaldırıldı; `#op-positions-container` scroll kısıtı kaldırıldı). Bkz. [[04_Gelisme_ve_Hafiza/Etkin_Pariteler_Kenar_Cubugu_ve_Kokpit_Grid_2026-11-27]].
+
+> 30.11 Kokpit varsayılan ilk parite (`master`): +1 test (483 → 484) — `tests/test_ui_sidebar.py::test_cockpit_defaults_to_first_active_watchlist_symbol` (`startApp()` içinde `await loadWatchlistCheckboxes()` sonrası `currentSymbol = currentWatchlist[0]`). Bkz. [[04_Gelisme_ve_Hafiza/Etkin_Pariteler_Kenar_Cubugu_ve_Kokpit_Grid_2026-11-27]].
+
+> 30.11 Faz 0 canlı korumalar (`master`): +4 test (479 → 483) — `test_live_feed_closed.py` (`isOpen` işaretleme ve `closed_only`), `test_breaker_open_risk.py` (2: `E12` açık SL riski ve lock altındayken açık işlem yönetimi), `test_api.py` (`/knowledge` canlı zincir hizası). Ayrı `exp/permanent-edge` dalında +45 test (`483 → 528`). Bkz. [[04_Gelisme_ve_Hafiza/Kalici_Cozum_Ablasyon_ve_Sweep_CHoCH_2026-11-30]].
 
 > 28.11 P0 ölçüm bütünlüğü: +6 test (473 → 479). `test_bt_api.py` +3 (kodu olmayan aday reddi, B kolunun adayın bayrağına dokunma zorunluluğu, geçersiz deney çalışamaz), `backtest/test_compare.py` +1 (rastgele taban net↔net, maliyet çarpanı tabana da), `backtest/test_runner.py` +1 (işlemde sinyal skoru/gerekçesi), `backtest/test_pipeline.py` +1 (toplam karşılaştırma sayacı). Bkz. [[01_Mimari/Backtest_Lab_Mimarisi]].
 > 28.11 Tek karar zinciri ve Strateji sayfası: +34 / −4 test (443 → 473). Yeni: `test_decision_chain.py` (20: sabitler, kalkan/kilit sırası, döngü izi ve `blocked` paritesi, sinyal–işlem uid bağı, aynı döngüde 5 pozisyon sınırı, huni, günlükten geri yükleme, değişiklik günlüğü, kural metinleri), `test_ui_strategy_page.py` (7), `test_signal_api.py` +4 (elle uygulama: devre kesici, açık sembol, haber, otopilot kapalı), `test_new_endpoints.py` (`/strategy/pipeline`; `/strategy/steps` ve `/backtest/run` 404). Silinen: `test_backtest_engine.py`, `test_run_backtest_endpoint`, `test_get_strategy_steps`, `test_old_card_marked_not_evidence_with_link`. Değişen: `tests/backtest/test_runner.py::test_max_open_counts_like_live` (artık 5), `test_api.py` (duraklat = otopilot kapalı). Bkz. [[02_Cekirdek_Moduller/Karar_Zinciri_ve_Strateji_Sayfasi]].
