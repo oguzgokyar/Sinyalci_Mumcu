@@ -6,7 +6,8 @@ import polars as pl
 from pydantic import BaseModel, Field
 
 from src.common.types import OHLCVBar, TimeFrame, Direction
-from src.ingestion.live_feed import fetch_biquote_bars, bars_to_polars
+from src.common.settings_schema import ChainExperimentConfig
+from src.ingestion.live_feed import fetch_biquote_bars, fetch_biquote_quote, bars_to_polars
 from src.smc.fvg_engine import detect_fvgs, calculate_displacement, calculate_atr
 from src.smc.structure_engine import detect_swings, detect_structure_and_obs
 from src.ml.setup_scorer import SetupFeatures
@@ -41,6 +42,7 @@ class ScreenerCandidate(BaseModel):
     ob_created_at: Optional[str] = None
     # Bölüm bazlı canlı puan kırılımı (Kokpit Karar Zinciri kartı için)
     score_breakdown: Dict[str, int] = Field(default_factory=dict)
+    structural_sl: Optional[float] = None
 
 
 def calculate_technicals(closes: List[float]) -> Dict[str, float]:
@@ -78,9 +80,48 @@ def calculate_technicals(closes: List[float]) -> Dict[str, float]:
 
 
 def score_bars(ticker: str, bars: List[OHLCVBar], timeframe: TimeFrame = TimeFrame.H1,
-               now: Optional[datetime] = None) -> ScreenerCandidate:
+               now: Optional[datetime] = None, exp_cfg: Optional[ChainExperimentConfig] = None,
+               live_price: Optional[float] = None) -> ScreenerCandidate:
     """Saf puanlama: verilen mumlardan aday üretir (ağ/DB/saat erişimi yok). Canlı ve backtest ortak kodu."""
     now_iso = (now or datetime.now(timezone.utc)).isoformat()
+
+    if exp_cfg and exp_cfg.strategy_core == "sweep_reversal":
+        from src.smc import sweep_reversal as sr
+        c_bars = sr.closed_bars(bars, now) if now else [b for b in bars if not getattr(b, "is_open", False)]
+        if not c_bars or len(c_bars) < 15:
+            return ScreenerCandidate(
+                ticker=ticker.upper(), price=0.0, setup="NONE", score=0,
+                reason="NO_DATA: Yetersiz piyasa verisi", rsi=50.0, ema10=0.0, sma50=0.0,
+                timeframe=timeframe.value, updated_at=now_iso,
+            )
+        px = float(live_price) if (live_price is not None and live_price > 0) else float(c_bars[-1].close)
+        closes = [b.close for b in c_bars]
+        techs = calculate_technicals(closes)
+        p = sr.Params(r_min_atr=exp_cfg.r_min_atr, r_max_atr=exp_cfg.r_max_atr)
+        ev = sr.evaluate(c_bars, live_price=px, params=p, entry_mode=exp_cfg.entry_mode)
+        ok = ev.code is None and ev.direction in ("BUY", "SELL")
+        score = 85 if ok else (40 if ev.code in ("WAIT_ZONE", "R_BAND") else (20 if ev.code == "NO_ZONE" else 0))
+        dec = 2 if ("XAU" in ticker.upper() or "NAS" in ticker.upper() or "TEC" in ticker.upper()) else 5
+        return ScreenerCandidate(
+            ticker=ticker.upper(),
+            price=round(px, dec),
+            setup=str(ev.direction) if (ok and ev.direction) else "NONE",
+            score=score,
+            reason=ev.reason if ok else f"{ev.code}: {ev.reason}",
+            rsi=techs["rsi"],
+            ema10=techs["ema10"],
+            sma50=techs["sma50"],
+            timeframe=timeframe.value,
+            fvgs_count=1 if ev.fvg_top is not None else 0,
+            obs_count=0,
+            updated_at=now_iso,
+            atr14=ev.atr14,
+            bar_time=c_bars[-1].timestamp.isoformat(),
+            ob_top=ev.fvg_top,
+            ob_bottom=ev.fvg_bottom,
+            ob_created_at=ev.zone_time.isoformat() if ev.zone_time else None,
+            structural_sl=ev.sl,
+        )
 
     if not bars or len(bars) < 15:
         return ScreenerCandidate(
@@ -112,7 +153,6 @@ def score_bars(ticker: str, bars: List[OHLCVBar], timeframe: TimeFrame = TimeFra
     disp_df = calculate_displacement(df)
     atr_vals = calculate_atr(df, period=14).to_list()
     atr14 = float(atr_vals[-1]) if atr_vals and atr_vals[-1] is not None else 0.0
-    has_disp = bool(disp_df["is_displacement"].tail(3).any()) if "is_displacement" in disp_df.columns else False
 
     score = 0
     breakdown = {k: 0 for k in SCORE_WEIGHTS}
@@ -124,11 +164,28 @@ def score_bars(ticker: str, bars: List[OHLCVBar], timeframe: TimeFrame = TimeFra
     is_bullish = price >= sma50
     is_bearish = price < sma50
 
+    if exp_cfg and exp_cfg.ema_atr_max is not None:
+        ema_pullback_ok = atr14 > 0 and abs(price - ema10) <= exp_cfg.ema_atr_max * atr14
+    else:
+        ema_pullback_ok = dist_ema10 <= 0.8
+
+    if exp_cfg and exp_cfg.directional_disp:
+        if "is_displacement" in disp_df.columns:
+            flags = disp_df["is_displacement"].to_list()[-3:]
+            has_disp = any(
+                bool(f) and ((b.close > b.open) if is_bullish else (b.close < b.open))
+                for f, b in zip(flags, bars[-3:])
+            )
+        else:
+            has_disp = False
+    else:
+        has_disp = bool(disp_df["is_displacement"].tail(3).any()) if "is_displacement" in disp_df.columns else False
+
     if is_bullish:
         score += SCORE_WEIGHTS["trend"]
         breakdown["trend"] = SCORE_WEIGHTS["trend"]
         reasons.append("Fiyat 50 SMA üstünde (Boğa Trendi)")
-        if dist_ema10 <= 0.8:
+        if ema_pullback_ok:
             score += SCORE_WEIGHTS["pullback"]
             breakdown["pullback"] = SCORE_WEIGHTS["pullback"]
             reasons.append("10 EMA ortalamasına geri çekildi (Pullback Destek)")
@@ -143,7 +200,7 @@ def score_bars(ticker: str, bars: List[OHLCVBar], timeframe: TimeFrame = TimeFra
         score += SCORE_WEIGHTS["trend"]
         breakdown["trend"] = SCORE_WEIGHTS["trend"]
         reasons.append("Fiyat 50 SMA altında (Ayı Trendi)")
-        if dist_ema10 <= 0.8:
+        if ema_pullback_ok:
             score += SCORE_WEIGHTS["pullback"]
             breakdown["pullback"] = SCORE_WEIGHTS["pullback"]
             reasons.append("10 EMA direncine tepki verdi (Pullback Direnç)")
@@ -183,14 +240,16 @@ def score_bars(ticker: str, bars: List[OHLCVBar], timeframe: TimeFrame = TimeFra
     # FVG Imbalance kontrolü
     if active_fvgs:
         recent_fvg = active_fvgs[-1]
-        if recent_fvg.direction == Direction.BULLISH and is_bullish:
+        fvg_dir_ok = (recent_fvg.direction == Direction.BULLISH and is_bullish) or (
+            recent_fvg.direction == Direction.BEARISH and is_bearish
+        )
+        if fvg_dir_ok and exp_cfg and exp_cfg.fvg_in_zone:
+            pad = exp_cfg.fvg_pad_atr * atr14 if atr14 > 0 else 0.0
+            fvg_dir_ok = (recent_fvg.bottom - pad) <= price <= (recent_fvg.top + pad)
+        if fvg_dir_ok:
             score += SCORE_WEIGHTS["fvg"]
             breakdown["fvg"] = SCORE_WEIGHTS["fvg"]
-            reasons.append("Boğa FVG Dengesizliği desteği mevcut")
-        elif recent_fvg.direction == Direction.BEARISH and is_bearish:
-            score += SCORE_WEIGHTS["fvg"]
-            breakdown["fvg"] = SCORE_WEIGHTS["fvg"]
-            reasons.append("Ayı FVG Dengesizliği direnci mevcut")
+            reasons.append("Boğa FVG Dengesizliği desteği mevcut" if is_bullish else "Ayı FVG Dengesizliği direnci mevcut")
 
     # Displacement (Kopuş) kontrolü
     if has_disp:
@@ -200,6 +259,9 @@ def score_bars(ticker: str, bars: List[OHLCVBar], timeframe: TimeFrame = TimeFra
 
     # Final Karar & Normalizasyon
     score = min(score, 100)
+    if exp_cfg and exp_cfg.require_ob and not ob_tapped:
+        score = min(score, 74)
+        reasons.append("Order Block teması yok (OB zorunlu)")
     if score >= DIRECTION_MIN_SCORE:
         setup = "BUY" if is_bullish else "SELL"
     else:
@@ -243,6 +305,7 @@ class ScreenerEngine:
         self.cached_radar: Dict[str, ScreenerCandidate] = {}
         self.last_scan_time: Optional[datetime] = None
         self.last_bars: Dict[str, List[OHLCVBar]] = {}
+        self.exp_cfg: Optional[ChainExperimentConfig] = None
 
     def calculate_technicals(self, closes: List[float]) -> Dict[str, float]:
         """Calculates 10 EMA, 50 SMA, and 14-period RSI."""
@@ -250,9 +313,18 @@ class ScreenerEngine:
 
     def analyze_symbol(self, ticker: str, timeframe: TimeFrame = TimeFrame.H1) -> ScreenerCandidate:
         """Analyzes a single symbol using live Biquote bars (fetch + saf score_bars)."""
-        bars = fetch_biquote_bars(ticker, timeframe, limit=50)
+        cfg = getattr(self, "exp_cfg", None)
+        lim = 100 if (cfg and cfg.strategy_core == "sweep_reversal") else 50
+        if cfg and cfg.closed_only:
+            bars = fetch_biquote_bars(ticker, timeframe, limit=lim, closed_only=True)
+        else:
+            bars = fetch_biquote_bars(ticker, timeframe, limit=lim)
         self.last_bars[ticker.upper()] = bars  # BT0.3: karar günlüğü için girdiler
-        candidate = score_bars(ticker, bars, timeframe, now=datetime.now(timezone.utc))
+        live_px = fetch_biquote_quote(ticker) if (cfg and cfg.strategy_core == "sweep_reversal") else None
+        if cfg:
+            candidate = score_bars(ticker, bars, timeframe, now=datetime.now(timezone.utc), exp_cfg=cfg, live_price=live_px)
+        else:
+            candidate = score_bars(ticker, bars, timeframe, now=datetime.now(timezone.utc))
         if bars and len(bars) >= 15:
             self.cached_radar[ticker.upper()] = candidate
         return candidate

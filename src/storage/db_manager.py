@@ -261,6 +261,13 @@ class DatabaseManager:
                 "SELECT COUNT(*) FROM trades WHERE entry_time >= ? AND entry_time < ?", (start_iso, end_iso)
             ).fetchone()[0]
 
+    def count_symbol_trades_opened_since(self, symbol: str, since_iso: str) -> int:
+        with sqlite3.connect(self.sqlite_path) as conn:
+            return int(conn.execute(
+                "SELECT COUNT(*) FROM trades WHERE UPPER(symbol) = ? AND entry_time >= ?",
+                (symbol.upper(), since_iso),
+            ).fetchone()[0])
+
     def sum_closed_pnl_before(self, before_iso: str) -> float:
         with sqlite3.connect(self.sqlite_path) as conn:
             return float(conn.execute(

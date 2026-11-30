@@ -183,7 +183,7 @@ def test_external_process_scan_finds_bt_cli(tmp_path, monkeypatch):
 # ---------- P0.1: ön kayıt bütünlüğü (28.11: E02/E03/E08/E10 aslında E01-XAU ölçmüştü) ----------
 
 def test_prereg_rejects_unimplemented_flag(client):
-    body = {"code": "E02", "symbols": ["XAUUSD"], "start": "2025-01-01", "end": "2025-07-01", "cadence_min": 5,
+    body = {"code": "E08", "symbols": ["XAUUSD"], "start": "2025-01-01", "end": "2025-07-01", "cadence_min": 5,
             "b_overrides": {"include_forming": False}}
     r = client.post("/api/v1/bt/experiments", json=body)
     assert r.status_code == 400 and "kodda yok" in r.json()["detail"]

@@ -45,8 +45,15 @@ REASONS: Dict[str, Tuple[str, str]] = {
     "NO_DATA": ("data", "Veri yok ya da fiyat alınamadı"),
     "NO_DIRECTION": ("setup", "Net yön yok (puan 60'ın altında)"),
     "LOW_SCORE": ("setup", f"Puan {MIN_SIGNAL_SCORE}'in altında"),
+    "NO_OB": ("setup", "Order Block teması yok"),
+    "NO_ZONE": ("setup", "Geçerli kurulum bölgesi yok"),
+    "WAIT_ZONE": ("setup", "Fiyat giriş bölgesini bekliyor"),
+    "R_BAND": ("setup", "Stop mesafesi izin verilen ATR bandı dışında"),
     "CIRCUIT_LOCKED": ("shields", "Günlük zarar kilidi: sinyal üretimi kapalı"),
     "COOLDOWN": ("shields", "Yeni kapanan işlem sonrası bekleme süresi"),
+    "FRIDAY_BLOCK": ("shields", "Cuma gün içi filtresi"),
+    "SESSION_HOUR": ("shields", "Seans saat filtresi"),
+    "DAILY_SYM_CAP": ("shields", "Sembol günlük işlem sınırı"),
     "NEWS_BLACKOUT": ("shields", "Önemli haber saati"),
     "NEWS_FEED_STALE": ("shields", "Haber takvimi güncel değil"),
     "MARKET_CLOSED": ("shields", "Piyasa kapalı"),
@@ -101,6 +108,35 @@ def fixed_sl_distance(symbol: str) -> float:
 
 def lot_size(symbol: str) -> float:
     return 0.50 if "XAU" in symbol.upper() else 1.0
+
+
+def atr_sl_distance(symbol: str, atr14: float, mult: float = 2.0) -> float:
+    if atr14 and atr14 > 0 and mult > 0:
+        return round(float(atr14) * float(mult), 5)
+    return fixed_sl_distance(symbol)
+
+
+def risk_based_lot(symbol: str, direction: str, entry: float, sl: float, equity: float, risk_pct: float) -> float:
+    import math
+    from src.execution.autopilot_engine import calculate_trade_metrics
+    if equity <= 0 or risk_pct <= 0 or abs(entry - sl) <= 0:
+        return 0.01
+    risk_budget = float(equity) * (float(risk_pct) / 100.0)
+    _, _, risk_1_lot, _, _, _ = calculate_trade_metrics(symbol, direction, entry, entry, sl, entry, 1.0)
+    if risk_1_lot <= 0:
+        return 0.01
+    return max(0.01, math.floor((risk_budget / risk_1_lot) * 100.0 + 1e-9) / 100.0)
+
+
+def zones_overlap(a: Tuple[float, float], b: Tuple[float, float]) -> float:
+    """İki [bottom, top] fiyat aralığının kesişim / min(uzunluk) oranı (0..1)."""
+    lo_a, hi_a = min(a), max(a)
+    lo_b, hi_b = min(b), max(b)
+    inter = max(0.0, min(hi_a, hi_b) - max(lo_a, lo_b))
+    if inter <= 0:
+        return 0.0
+    min_len = min(hi_a - lo_a, hi_b - lo_b)
+    return 1.0 if min_len <= 0 else round(inter / min_len, 4)
 
 
 def trace_row(cand, code: str, detail: Optional[str] = None) -> Dict[str, Any]:

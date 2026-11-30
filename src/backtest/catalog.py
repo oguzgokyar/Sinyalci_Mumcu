@@ -14,19 +14,30 @@ def _mcal(**kw) -> dict:
     return {"market_calendar_guard": json.dumps(base)}
 
 
+def _exp(**kw) -> dict:
+    return {"chain_experiment_config": json.dumps(kw)}
+
+
 CATALOG = [
     {"code": "E01", "title": "Kararı yalnızca kapanmış mumla vermek", "kind": "correctness", "flag": "include_forming=false"},
-    {"code": "E02", "title": "OB temasını zorunlu kapı yapmak", "kind": "correctness", "flag": None},
-    {"code": "E03", "title": "Displacement'a yön şartı", "kind": "correctness", "flag": None},
-    {"code": "E04", "title": "FVG puanına konum şartı", "kind": "correctness", "flag": None},
-    {"code": "E05", "title": "EMA10 mesafesini ATR'ye bağlamak", "kind": "correctness", "flag": None},
+    {"code": "E02", "title": "OB temasını zorunlu kapı yapmak", "kind": "correctness",
+     "flag": "chain_experiment_config", "b_kv": _exp(require_ob=True)},
+    {"code": "E03", "title": "Displacement'a yön şartı", "kind": "correctness",
+     "flag": "chain_experiment_config", "b_kv": _exp(directional_disp=True)},
+    {"code": "E04", "title": "FVG puanına konum şartı", "kind": "correctness",
+     "flag": "chain_experiment_config", "b_kv": _exp(fvg_in_zone=True)},
+    {"code": "E05", "title": "EMA10 mesafesini ATR'ye bağlamak", "kind": "correctness",
+     "flag": "chain_experiment_config", "b_kv": _exp(ema_atr_max=0.5)},
     {"code": "E06", "title": "RSI tavanını SMC puanlarından sonra uygulamak", "kind": "correctness", "flag": None},
-    {"code": "E07", "title": "SL yöntemi (sabit / bölgeye dayalı / ATR) × lot yöntemi", "kind": "risk", "flag": None},
+    {"code": "E07", "title": "SL yöntemi (sabit / bölgeye dayalı / ATR) × lot yöntemi", "kind": "risk",
+     "flag": "chain_experiment_config", "b_kv": _exp(sl_mode="atr", sl_atr_mult=2.0, lot_mode="risk_pct")},
     {"code": "E08", "title": "TP yöntemi (2R tam / 1R / kısmi + BE / runner)", "kind": "performance", "flag": None},
     {"code": "E09", "title": "Seans penceresi", "kind": "performance", "flag": None},
     {"code": "E10", "title": "Bölge yakınlığı eşiği", "kind": "performance", "flag": None},
-    {"code": "E11", "title": "Örtüşmeye dayalı bölge tekilliği", "kind": "correctness", "flag": None},
-    {"code": "E12", "title": "Açık riski sayan devre kesici", "kind": "risk", "flag": None},
+    {"code": "E11", "title": "Örtüşmeye dayalı bölge tekilliği", "kind": "correctness",
+     "flag": "chain_experiment_config", "b_kv": _exp(zone_overlap_ratio=0.5, fallback_zone_key=True)},
+    {"code": "E12", "title": "Açık riski sayan devre kesici", "kind": "risk",
+     "flag": "circuit_breaker_config", "b_kv": {"circuit_breaker_config": json.dumps({"include_open_stop_risk": True})}},
     {"code": "E13", "title": "Üst zaman dilimi yön filtresi", "kind": "performance", "flag": None},
     {"code": "E14", "title": "Tatil kalkanı: ilgili piyasanın tam tatilinde yeni işlem yok", "kind": "risk",
      "flag": "market_calendar_guard", "b_kv": _mcal(block_holidays=True)},
@@ -42,6 +53,12 @@ CATALOG = [
      "flag": "market_calendar_guard", "b_kv": _mcal(block_closed_sessions=True)},
     {"code": "E18", "title": "Rollover yasağı New York saatine göre (16:50–17:15 NY, yaz saati uyumlu)", "kind": "correctness",
      "flag": "market_calendar_guard", "b_kv": _mcal(rollover_mode="ny")},
+    {"code": "P2", "title": "Zaman + sıklık süzgeci (Cuma + 12–16 UTC + sembol/gün ≤ 2)", "kind": "performance",
+     "flag": "chain_experiment_config", "b_kv": _exp(block_friday_intraday=True, block_hours_utc=[12, 13, 14, 15], max_trades_per_symbol_day=2)},
+    {"code": "P3A", "title": "Sweep + CHoCH dönüşü (CHoCH kapanış teyidi)", "kind": "performance",
+     "flag": "chain_experiment_config", "b_kv": _exp(strategy_core="sweep_reversal", entry_mode="confirm", sl_mode="structural", lot_mode="risk_pct", closed_only=True)},
+    {"code": "P3B", "title": "Sweep + CHoCH dönüşü (FVG geri çekilme)", "kind": "performance",
+     "flag": "chain_experiment_config", "b_kv": _exp(strategy_core="sweep_reversal", entry_mode="retest", sl_mode="structural", lot_mode="risk_pct", closed_only=True)},
 ]
 
 
