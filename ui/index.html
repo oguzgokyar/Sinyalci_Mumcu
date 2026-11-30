@@ -190,38 +190,190 @@
       </div>
     </div>
 
-    <!-- Chart & SMC Visualizer Grid -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-      <!-- Chart Box (2 cols) -->
-      <div class="lg:col-span-2 bg-dark-900 border border-gray-800 rounded p-3 flex flex-col shadow-xl">
-        <div class="flex items-center justify-between pb-2 mb-2 border-b border-gray-800">
-          <div class="flex items-center gap-2">
-            <span id="chart-title" class="font-bold text-sm text-gray-100 font-num">EURUSD</span>
-            <span id="chart-tf-label" class="text-xs text-blue-400 bg-blue-950 px-2 py-0.5 rounded border border-blue-800">H1 Zaman Dilimi</span>
-            <span id="candle-count" class="text-[11px] text-gray-400 font-num">-- Bar Yüklendi</span>
+    <!-- Kokpit Ana Grid: Sol 2 Kolon (Grafik + 2x2 Analiz/Zincir/POI/Log), Sağ 1 Kolon (Sadece Etkin Emirler) -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+      <!-- Sol Alan (2 Cols): Fiyat Grafiği + Altında 2x2 Kartlar -->
+      <div class="lg:col-span-2 space-y-4">
+        <!-- Chart Box -->
+        <div class="bg-dark-900 border border-gray-800 rounded p-3 flex flex-col shadow-xl">
+          <div class="flex items-center justify-between pb-2 mb-2 border-b border-gray-800">
+            <div class="flex items-center gap-2">
+              <span id="chart-title" class="font-bold text-sm text-gray-100 font-num">EURUSD</span>
+              <span id="chart-tf-label" class="text-xs text-blue-400 bg-blue-950 px-2 py-0.5 rounded border border-blue-800">H1 Zaman Dilimi</span>
+              <span id="candle-count" class="text-[11px] text-gray-400 font-num">-- Bar Yüklendi</span>
+            </div>
+            <div class="flex items-center gap-1">
+              <button onclick="selectTimeframe('H4')" id="tf-H4" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-2.5 py-1 rounded transition">H4</button>
+              <button onclick="selectTimeframe('H1')" id="tf-H1" class="text-xs bg-blue-600 text-white font-bold px-2.5 py-1 rounded transition">H1</button>
+              <button onclick="selectTimeframe('M15')" id="tf-M15" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-2.5 py-1 rounded transition">M15</button>
+            </div>
           </div>
-          <div class="flex items-center gap-1">
-            <button onclick="selectTimeframe('H4')" id="tf-H4" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-2.5 py-1 rounded transition">H4</button>
-            <button onclick="selectTimeframe('H1')" id="tf-H1" class="text-xs bg-blue-600 text-white font-bold px-2.5 py-1 rounded transition">H1</button>
-            <button onclick="selectTimeframe('M15')" id="tf-M15" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-2.5 py-1 rounded transition">M15</button>
+          
+          <!-- Lightweight Chart Canvas Container -->
+          <div id="chart-container" class="w-full h-[400px] rounded bg-dark-950 relative"></div>
+
+          <!-- SMC Legend -->
+          <div class="flex flex-wrap items-center justify-between text-xs text-gray-400 mt-3 pt-2 border-t border-gray-800 px-1 gap-2">
+            <div class="flex items-center gap-3">
+              <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 bg-cyan-400 rounded-sm"></span> Extreme Order Block (OB MT)</span>
+              <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 bg-purple-400 rounded-sm"></span> Fair Value Gap (FVG CE %50)</span>
+            </div>
+            <div id="last-sync-time" class="text-[11px] text-gray-400 font-num">Senkron: Bekleniyor...</div>
           </div>
         </div>
-        
-        <!-- Lightweight Chart Canvas Container -->
-        <div id="chart-container" class="w-full h-[400px] rounded bg-dark-950 relative"></div>
 
-        <!-- SMC Legend -->
-        <div class="flex flex-wrap items-center justify-between text-xs text-gray-400 mt-3 pt-2 border-t border-gray-800 px-1 gap-2">
-          <div class="flex items-center gap-3">
-            <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 bg-cyan-400 rounded-sm"></span> Extreme Order Block (OB MT)</span>
-            <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 bg-purple-400 rounded-sm"></span> Fair Value Gap (FVG CE %50)</span>
+        <!-- Grafik Altı Satır 1: Teknik Analiz & Fırsat Radarı + Karar Zinciri Kartı -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- 1. Kart: Seçili Parite Teknik Analiz & Fırsat Radarı -->
+          <div id="cockpit-radar-card" class="bg-dark-900 border border-gray-800 rounded p-3 flex flex-col justify-between shadow-xl">
+            <div>
+              <div class="flex items-center justify-between pb-2 mb-2 border-b border-gray-800">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold text-gray-200">⚡ Teknik Analiz & Fırsat Radarı</span>
+                  <span id="ck-radar-symbol" class="text-[11px] font-bold text-blue-400 font-num">EURUSD</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span id="ck-radar-setup" class="text-[10px] font-bold px-1.5 py-0.5 rounded border bg-gray-800 text-gray-400 border-gray-700">BEKLENİYOR</span>
+                  <span id="ck-radar-score" class="text-xs font-black font-num text-gray-300">--/100</span>
+                </div>
+              </div>
+
+              <!-- Canlı Göstergeler Metrik Çubuğu -->
+              <div class="grid grid-cols-4 gap-2 text-center my-2">
+                <div class="bg-dark-950 p-1.5 rounded border border-gray-800/80">
+                  <div class="text-[9px] text-gray-500 uppercase">RSI (14)</div>
+                  <div id="ck-radar-rsi" class="text-xs font-bold font-num text-gray-200 mt-0.5">--</div>
+                </div>
+                <div class="bg-dark-950 p-1.5 rounded border border-gray-800/80">
+                  <div class="text-[9px] text-gray-500 uppercase">10 EMA</div>
+                  <div id="ck-radar-ema10" class="text-xs font-bold font-num text-gray-200 mt-0.5">--</div>
+                </div>
+                <div class="bg-dark-950 p-1.5 rounded border border-gray-800/80">
+                  <div class="text-[9px] text-gray-500 uppercase">50 SMA</div>
+                  <div id="ck-radar-sma50" class="text-xs font-bold font-num text-gray-200 mt-0.5">--</div>
+                </div>
+                <div class="bg-dark-950 p-1.5 rounded border border-gray-800/80">
+                  <div class="text-[9px] text-gray-500 uppercase">14 ATR</div>
+                  <div id="ck-radar-atr" class="text-xs font-bold font-num text-gray-200 mt-0.5">--</div>
+                </div>
+              </div>
+
+              <!-- Algoritma Karar & Gerekçe Metni -->
+              <div class="my-2">
+                <div class="text-[10px] text-gray-400 uppercase font-bold mb-1">Strateji & Setup Gerekçesi</div>
+                <p id="ck-radar-reason" class="text-[11px] text-gray-300 leading-snug bg-dark-950 p-2.5 rounded border border-gray-800/70 min-h-[58px]">
+                  Parite analiz verileri taranıyor...
+                </p>
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-gray-800/80 flex items-center justify-between text-[10px] text-gray-400">
+              <span id="ck-radar-smc-counts" class="font-num">OB: -- | FVG: --</span>
+              <span id="ck-radar-lastscan" class="font-num">Son Tarama: --</span>
+            </div>
           </div>
-          <div id="last-sync-time" class="text-[11px] text-gray-400 font-num">Senkron: Bekleniyor...</div>
+
+          <!-- 2. Kart: Karar Zinciri Puanlama Kartı -->
+          <div id="cockpit-chain-card" class="bg-dark-900 border border-gray-800 rounded p-3 flex flex-col justify-between shadow-xl">
+            <div>
+              <div class="flex items-center justify-between pb-2 mb-2 border-b border-gray-800">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold text-gray-200">⛓️ Karar Zinciri Puanlama</span>
+                  <span id="ck-chain-symbol" class="text-[11px] font-bold text-blue-400 font-num">EURUSD</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[10px] text-gray-400 bg-dark-950 border border-gray-800 px-1.5 py-0.5 rounded font-num">Eşik: 75</span>
+                  <span id="ck-chain-total-score" class="text-xs font-black font-num text-gray-300">--/100</span>
+                </div>
+              </div>
+
+              <div class="space-y-1.5 text-[11px] my-1">
+                <div class="flex items-center justify-between bg-dark-950 px-2.5 py-1 rounded border border-gray-800/70">
+                  <span class="text-gray-300">1. Trend (50 SMA)</span>
+                  <span id="ck-chain-trend" class="font-bold font-num text-gray-400">-- / 20</span>
+                </div>
+                <div class="flex items-center justify-between bg-dark-950 px-2.5 py-1 rounded border border-gray-800/70">
+                  <span class="text-gray-300">2. 10 EMA Pullback</span>
+                  <span id="ck-chain-pullback" class="font-bold font-num text-gray-400">-- / 15</span>
+                </div>
+                <div class="flex items-center justify-between bg-dark-950 px-2.5 py-1 rounded border border-gray-800/70">
+                  <span class="text-gray-300">3. RSI Bölgesi</span>
+                  <span id="ck-chain-rsi" class="font-bold font-num text-gray-400">-- / 15</span>
+                </div>
+                <div class="flex items-center justify-between bg-dark-950 px-2.5 py-1 rounded border border-gray-800/70">
+                  <span class="text-gray-300">4. Order Block (OB)</span>
+                  <span id="ck-chain-ob" class="font-bold font-num text-gray-400">-- / 25</span>
+                </div>
+                <div class="flex items-center justify-between bg-dark-950 px-2.5 py-1 rounded border border-gray-800/70">
+                  <span class="text-gray-300">5. FVG Dengesizliği</span>
+                  <span id="ck-chain-fvg" class="font-bold font-num text-gray-400">-- / 15</span>
+                </div>
+                <div class="flex items-center justify-between bg-dark-950 px-2.5 py-1 rounded border border-gray-800/70">
+                  <span class="text-gray-300">6. Displacement (Kopuş)</span>
+                  <span id="ck-chain-disp" class="font-bold font-num text-gray-400">-- / 10</span>
+                </div>
+              </div>
+              <div id="ck-chain-cap-note" class="hidden text-[10px] text-amber-400 bg-amber-950/40 border border-amber-800/60 rounded px-2 py-1 mt-1.5"></div>
+            </div>
+
+            <div class="pt-2 border-t border-gray-800/80 flex items-center justify-between text-[10px] text-gray-400 mt-2">
+              <span id="ck-chain-verdict" class="truncate">Zincir verisi bekleniyor...</span>
+              <span class="text-blue-400 font-num shrink-0 ml-2">Tek Zincir</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Grafik Altı Satır 2: Aktif POI & FVG Havuzu + Canlı Olay Logları -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- 3. Kart: Aktif POI & FVG Havuzu -->
+          <div id="cockpit-poi-card" class="bg-dark-900 border border-gray-800 rounded p-3 flex flex-col justify-between shadow-xl">
+            <div>
+              <div class="flex items-center justify-between pb-2 mb-2 border-b border-gray-800">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-xs font-bold text-gray-200">🎯 Aktif POI & FVG Havuzu</span>
+                  <span class="text-[10px] text-gray-400">(Extreme OB & FVG CE)</span>
+                </div>
+                <span id="poi-count" class="text-xs font-bold font-num text-blue-400 bg-blue-950 border border-blue-800 px-2 py-0.5 rounded">0 Seviye</span>
+              </div>
+
+              <div id="poi-list" class="space-y-1.5 max-h-52 overflow-y-auto text-[11px] font-num pr-1">
+                <div class="text-gray-400 text-center py-4">Seviyeler taranıyor...</div>
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-gray-800/80 flex items-center justify-between text-[10px] text-gray-500">
+              <span>Grafik üzerindeki aktif kurumsal bölgeler</span>
+              <span class="text-blue-400">Canlı Senkron</span>
+            </div>
+          </div>
+
+          <!-- 4. Kart: Canlı Olay Logları -->
+          <div id="cockpit-logs-card" class="bg-dark-900 border border-gray-800 rounded p-3 flex flex-col justify-between shadow-xl">
+            <div>
+              <div class="flex items-center justify-between pb-2 mb-2 border-b border-gray-800">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-xs font-bold text-gray-200">📜 Canlı Olay Logları</span>
+                  <span class="text-[10px] text-gray-400">(WebSocket & FSM Akışı)</span>
+                </div>
+                <span class="text-[10px] font-bold text-emerald-400 bg-emerald-950 border border-emerald-800 px-1.5 py-0.5 rounded flex items-center gap-1">
+                  <span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> CANLI
+                </span>
+              </div>
+
+              <div id="event-logs" class="text-[11px] space-y-1 font-num text-gray-400 h-52 overflow-y-auto bg-dark-950 p-2 rounded border border-gray-800">
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-gray-800/80 flex items-center justify-between text-[10px] text-gray-500">
+              <span>Son 20 sistem ve işlem olayı</span>
+              <button onclick="document.getElementById('event-logs').innerHTML=''" class="text-[10px] text-gray-400 hover:text-white transition">Temizle</button>
+            </div>
+          </div>
         </div>
       </div>
 
-      <!-- Active Trades & Position Card (1 col) -->
-      <div class="bg-dark-900 border border-gray-800 rounded p-3 flex flex-col shadow-xl">
+      <!-- Sağ Alan (1 Col): Algoritmik Pozisyon & Kurulum (Yukarıdan aşağı sadece etkin emirler, altında alan yok) -->
+      <div id="cockpit-positions-panel" class="bg-dark-900 border border-gray-800 rounded p-3 flex flex-col shadow-xl">
         <div class="flex items-center justify-between border-b border-gray-800 pb-2 mb-3">
           <h3 class="text-xs font-bold uppercase tracking-wider text-gray-300">Algoritmik Pozisyon & Kurulum</h3>
           <span class="text-[11px] text-emerald-400 bg-emerald-950 border border-emerald-800 px-2 py-0.5 rounded font-bold">12-72h Swing</span>
@@ -232,103 +384,6 @@
             <div class="text-blue-400 font-bold mb-1">Açık İşlem Yok</div>
             <div class="text-[11px] text-gray-400">Piyasa taranıyor, onaylanan kurulum bekleniyor.</div>
           </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Zaman Dilimi Grafiği Altı: 3'lü Analiz, POI ve Olay Logları Grid'i -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-      <!-- 1. Kolon: Seçili Parite Teknik Analiz & Fırsat Radarı -->
-      <div id="cockpit-radar-card" class="bg-dark-900 border border-gray-800 rounded p-3 flex flex-col justify-between shadow-xl">
-        <div>
-          <div class="flex items-center justify-between pb-2 mb-2 border-b border-gray-800">
-            <div class="flex items-center gap-2">
-              <span class="text-xs font-bold text-gray-200">⚡ Teknik Analiz & Fırsat Radarı</span>
-              <span id="ck-radar-symbol" class="text-[11px] font-bold text-blue-400 font-num">EURUSD</span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <span id="ck-radar-setup" class="text-[10px] font-bold px-1.5 py-0.5 rounded border bg-gray-800 text-gray-400 border-gray-700">BEKLENİYOR</span>
-              <span id="ck-radar-score" class="text-xs font-black font-num text-gray-300">--/100</span>
-            </div>
-          </div>
-
-          <!-- Canlı Göstergeler Metrik Çubuğu -->
-          <div class="grid grid-cols-4 gap-2 text-center my-2">
-            <div class="bg-dark-950 p-1.5 rounded border border-gray-800/80">
-              <div class="text-[9px] text-gray-500 uppercase">RSI (14)</div>
-              <div id="ck-radar-rsi" class="text-xs font-bold font-num text-gray-200 mt-0.5">--</div>
-            </div>
-            <div class="bg-dark-950 p-1.5 rounded border border-gray-800/80">
-              <div class="text-[9px] text-gray-500 uppercase">10 EMA</div>
-              <div id="ck-radar-ema10" class="text-xs font-bold font-num text-gray-200 mt-0.5">--</div>
-            </div>
-            <div class="bg-dark-950 p-1.5 rounded border border-gray-800/80">
-              <div class="text-[9px] text-gray-500 uppercase">50 SMA</div>
-              <div id="ck-radar-sma50" class="text-xs font-bold font-num text-gray-200 mt-0.5">--</div>
-            </div>
-            <div class="bg-dark-950 p-1.5 rounded border border-gray-800/80">
-              <div class="text-[9px] text-gray-500 uppercase">14 ATR</div>
-              <div id="ck-radar-atr" class="text-xs font-bold font-num text-gray-200 mt-0.5">--</div>
-            </div>
-          </div>
-
-          <!-- Algoritma Karar & Gerekçe Metni -->
-          <div class="my-2">
-            <div class="text-[10px] text-gray-400 uppercase font-bold mb-1">Strateji & Setup Gerekçesi</div>
-            <p id="ck-radar-reason" class="text-[11px] text-gray-300 leading-snug bg-dark-950 p-2.5 rounded border border-gray-800/70 min-h-[58px]">
-              Parite analiz verileri taranıyor...
-            </p>
-          </div>
-        </div>
-
-        <div class="pt-2 border-t border-gray-800/80 flex items-center justify-between text-[10px] text-gray-400">
-          <span id="ck-radar-smc-counts" class="font-num">OB: -- | FVG: --</span>
-          <span id="ck-radar-lastscan" class="font-num">Son Tarama: --</span>
-        </div>
-      </div>
-
-      <!-- 2. Kolon: Aktif POI & FVG Havuzu -->
-      <div id="cockpit-poi-card" class="bg-dark-900 border border-gray-800 rounded p-3 flex flex-col justify-between shadow-xl">
-        <div>
-          <div class="flex items-center justify-between pb-2 mb-2 border-b border-gray-800">
-            <div class="flex items-center gap-1.5">
-              <span class="text-xs font-bold text-gray-200">🎯 Aktif POI & FVG Havuzu</span>
-              <span class="text-[10px] text-gray-400">(Extreme OB & FVG CE)</span>
-            </div>
-            <span id="poi-count" class="text-xs font-bold font-num text-blue-400 bg-blue-950 border border-blue-800 px-2 py-0.5 rounded">0 Seviye</span>
-          </div>
-
-          <div id="poi-list" class="space-y-1.5 max-h-52 overflow-y-auto text-[11px] font-num pr-1">
-            <div class="text-gray-400 text-center py-4">Seviyeler taranıyor...</div>
-          </div>
-        </div>
-
-        <div class="pt-2 border-t border-gray-800/80 flex items-center justify-between text-[10px] text-gray-500">
-          <span>Grafik üzerindeki aktif kurumsal bölgeler</span>
-          <span class="text-blue-400">Canlı Senkron</span>
-        </div>
-      </div>
-
-      <!-- 3. Kolon: Canlı Olay Logları -->
-      <div id="cockpit-logs-card" class="bg-dark-900 border border-gray-800 rounded p-3 flex flex-col justify-between shadow-xl">
-        <div>
-          <div class="flex items-center justify-between pb-2 mb-2 border-b border-gray-800">
-            <div class="flex items-center gap-1.5">
-              <span class="text-xs font-bold text-gray-200">📜 Canlı Olay Logları</span>
-              <span class="text-[10px] text-gray-400">(WebSocket & FSM Akışı)</span>
-            </div>
-            <span class="text-[10px] font-bold text-emerald-400 bg-emerald-950 border border-emerald-800 px-1.5 py-0.5 rounded flex items-center gap-1">
-              <span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> CANLI
-            </span>
-          </div>
-
-          <div id="event-logs" class="text-[11px] space-y-1 font-num text-gray-400 h-52 overflow-y-auto bg-dark-950 p-2 rounded border border-gray-800">
-          </div>
-        </div>
-
-        <div class="pt-2 border-t border-gray-800/80 flex items-center justify-between text-[10px] text-gray-500">
-          <span>Son 20 sistem ve işlem olayı</span>
-          <button onclick="document.getElementById('event-logs').innerHTML=''" class="text-[10px] text-gray-400 hover:text-white transition">Temizle</button>
         </div>
       </div>
     </div>
@@ -2761,6 +2816,85 @@
         const t = new Date(cand.updated_at).toLocaleTimeString();
         lastScanEl.innerText = `Son Tarama: ${t}`;
       }
+      renderCockpitChainCard(sym);
+    }
+
+    function renderCockpitChainCard(symbol) {
+      const sym = symbol || currentSymbol;
+      const cand = cachedRadarData[sym] || (sym === 'NAS100' ? cachedRadarData['USTEC'] : null);
+
+      const symEl = document.getElementById('ck-chain-symbol');
+      const totalEl = document.getElementById('ck-chain-total-score');
+      const capEl = document.getElementById('ck-chain-cap-note');
+      const verdictEl = document.getElementById('ck-chain-verdict');
+
+      if (symEl) symEl.innerText = sym;
+
+      const rows = [
+        ['ck-chain-trend', 'trend', 20],
+        ['ck-chain-pullback', 'pullback', 15],
+        ['ck-chain-rsi', 'rsi', 15],
+        ['ck-chain-ob', 'order_block', 25],
+        ['ck-chain-fvg', 'fvg', 15],
+        ['ck-chain-disp', 'displacement', 10],
+      ];
+
+      if (!cand) {
+        if (totalEl) {
+          totalEl.innerText = '--/100';
+          totalEl.className = 'text-xs font-black font-num text-gray-400';
+        }
+        rows.forEach(([id, , maxW]) => {
+          const el = document.getElementById(id);
+          if (el) {
+            el.innerText = `-- / ${maxW}`;
+            el.className = 'font-bold font-num text-gray-400';
+          }
+        });
+        if (capEl) capEl.classList.add('hidden');
+        if (verdictEl) verdictEl.innerText = `${sym} için tarama bekleniyor...`;
+        return;
+      }
+
+      const bd = cand.score_breakdown || {};
+      let rawSum = 0;
+      rows.forEach(([id, key, maxW]) => {
+        const val = Number(bd[key] ?? 0);
+        rawSum += val;
+        const el = document.getElementById(id);
+        if (el) {
+          el.innerText = `${val} / ${maxW}`;
+          el.className = val > 0
+            ? 'font-bold font-num text-emerald-400'
+            : 'font-bold font-num text-gray-500';
+        }
+      });
+
+      if (totalEl) {
+        totalEl.innerText = `${cand.score}/100`;
+        totalEl.className = cand.score >= 75
+          ? 'text-xs font-black font-num text-emerald-400'
+          : (cand.score >= 50 ? 'text-xs font-black font-num text-blue-400' : 'text-xs font-black font-num text-gray-400');
+      }
+
+      if (capEl) {
+        if (rawSum > cand.score) {
+          capEl.innerText = `⚠ RSI aşırı bölge tavanı uygulandı (ham ${rawSum} → ${cand.score})`;
+          capEl.classList.remove('hidden');
+        } else {
+          capEl.classList.add('hidden');
+        }
+      }
+
+      if (verdictEl) {
+        if (cand.score >= 75 && (cand.setup === 'BUY' || cand.setup === 'SELL')) {
+          verdictEl.innerText = `Giriş eşiği geçildi (${cand.setup} · ${cand.score}/100)`;
+          verdictEl.className = 'truncate text-emerald-400 font-semibold';
+        } else {
+          verdictEl.innerText = `Eşik altı (${cand.score}/75) · Kurulum bekleniyor`;
+          verdictEl.className = 'truncate text-gray-400';
+        }
+      }
     }
 
     function goToCockpitSymbol(symbol) {
@@ -3226,6 +3360,8 @@
         if (chartTitleEl) chartTitleEl.innerText = currentSymbol;
         const ckRadarSymEl = document.getElementById('ck-radar-symbol');
         if (ckRadarSymEl) ckRadarSymEl.innerText = currentSymbol;
+        const ckChainSymEl = document.getElementById('ck-chain-symbol');
+        if (ckChainSymEl) ckChainSymEl.innerText = currentSymbol;
         updateSidebarActiveState();
       }
 

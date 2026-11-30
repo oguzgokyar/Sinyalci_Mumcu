@@ -39,6 +39,8 @@ class ScreenerCandidate(BaseModel):
     ob_top: Optional[float] = None
     ob_bottom: Optional[float] = None
     ob_created_at: Optional[str] = None
+    # Bölüm bazlı canlı puan kırılımı (Kokpit Karar Zinciri kartı için)
+    score_breakdown: Dict[str, int] = Field(default_factory=dict)
 
 
 def calculate_technicals(closes: List[float]) -> Dict[str, float]:
@@ -91,7 +93,8 @@ def score_bars(ticker: str, bars: List[OHLCVBar], timeframe: TimeFrame = TimeFra
             ema10=0.0,
             sma50=0.0,
             timeframe=timeframe.value,
-            updated_at=now_iso
+            updated_at=now_iso,
+            score_breakdown={k: 0 for k in SCORE_WEIGHTS},
         )
 
     closes = [b.close for b in bars]
@@ -112,6 +115,7 @@ def score_bars(ticker: str, bars: List[OHLCVBar], timeframe: TimeFrame = TimeFra
     has_disp = bool(disp_df["is_displacement"].tail(3).any()) if "is_displacement" in disp_df.columns else False
 
     score = 0
+    breakdown = {k: 0 for k in SCORE_WEIGHTS}
     reasons = []
     setup = "NONE"
 
@@ -122,24 +126,30 @@ def score_bars(ticker: str, bars: List[OHLCVBar], timeframe: TimeFrame = TimeFra
 
     if is_bullish:
         score += SCORE_WEIGHTS["trend"]
+        breakdown["trend"] = SCORE_WEIGHTS["trend"]
         reasons.append("Fiyat 50 SMA üstünde (Boğa Trendi)")
         if dist_ema10 <= 0.8:
             score += SCORE_WEIGHTS["pullback"]
+            breakdown["pullback"] = SCORE_WEIGHTS["pullback"]
             reasons.append("10 EMA ortalamasına geri çekildi (Pullback Destek)")
         if 35.0 <= rsi <= 60.0:
             score += SCORE_WEIGHTS["rsi"]
+            breakdown["rsi"] = SCORE_WEIGHTS["rsi"]
             reasons.append(f"RSI toparlanma bölgesinde ({rsi})")
         elif rsi > 70.0:
             reasons.append(f"RSI aşırı alımda ({rsi}) - Giriş temkinli")
             score = min(score, 45)
     elif is_bearish:
         score += SCORE_WEIGHTS["trend"]
+        breakdown["trend"] = SCORE_WEIGHTS["trend"]
         reasons.append("Fiyat 50 SMA altında (Ayı Trendi)")
         if dist_ema10 <= 0.8:
             score += SCORE_WEIGHTS["pullback"]
+            breakdown["pullback"] = SCORE_WEIGHTS["pullback"]
             reasons.append("10 EMA direncine tepki verdi (Pullback Direnç)")
         if 40.0 <= rsi <= 65.0:
             score += SCORE_WEIGHTS["rsi"]
+            breakdown["rsi"] = SCORE_WEIGHTS["rsi"]
             reasons.append(f"RSI tepki/satış bölgesinde ({rsi})")
         elif rsi < 30.0:
             reasons.append(f"RSI aşırı satımda ({rsi}) - Düşüş tükenişi")
@@ -160,12 +170,14 @@ def score_bars(ticker: str, bars: List[OHLCVBar], timeframe: TimeFrame = TimeFra
                 ob_tapped = True
                 tapped_ob = recent_ob
                 score += SCORE_WEIGHTS["order_block"]
+                breakdown["order_block"] = SCORE_WEIGHTS["order_block"]
                 reasons.append(f"H1 Boğa Order Block ({recent_ob.bottom:.4f}-{recent_ob.top:.4f}) test edildi")
         elif recent_ob.direction == Direction.BEARISH and is_bearish:
             if bars[-1].high >= recent_ob.bottom and bars[-1].close <= recent_ob.top:
                 ob_tapped = True
                 tapped_ob = recent_ob
                 score += SCORE_WEIGHTS["order_block"]
+                breakdown["order_block"] = SCORE_WEIGHTS["order_block"]
                 reasons.append(f"H1 Ayı Order Block ({recent_ob.bottom:.4f}-{recent_ob.top:.4f}) test edildi")
 
     # FVG Imbalance kontrolü
@@ -173,14 +185,17 @@ def score_bars(ticker: str, bars: List[OHLCVBar], timeframe: TimeFrame = TimeFra
         recent_fvg = active_fvgs[-1]
         if recent_fvg.direction == Direction.BULLISH and is_bullish:
             score += SCORE_WEIGHTS["fvg"]
+            breakdown["fvg"] = SCORE_WEIGHTS["fvg"]
             reasons.append("Boğa FVG Dengesizliği desteği mevcut")
         elif recent_fvg.direction == Direction.BEARISH and is_bearish:
             score += SCORE_WEIGHTS["fvg"]
+            breakdown["fvg"] = SCORE_WEIGHTS["fvg"]
             reasons.append("Ayı FVG Dengesizliği direnci mevcut")
 
     # Displacement (Kopuş) kontrolü
     if has_disp:
         score += SCORE_WEIGHTS["displacement"]
+        breakdown["displacement"] = SCORE_WEIGHTS["displacement"]
         reasons.append("Güçlü Kurumsal Mum Kopuşu (Displacement) onaylandı")
 
     # Final Karar & Normalizasyon
@@ -208,6 +223,7 @@ def score_bars(ticker: str, bars: List[OHLCVBar], timeframe: TimeFrame = TimeFra
         ob_top=tapped_ob.top if tapped_ob else None,
         ob_bottom=tapped_ob.bottom if tapped_ob else None,
         ob_created_at=tapped_ob.created_at.isoformat() if tapped_ob else None,
+        score_breakdown=breakdown,
     )
 
     return candidate

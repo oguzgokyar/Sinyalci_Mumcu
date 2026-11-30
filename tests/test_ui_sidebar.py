@@ -180,3 +180,41 @@ def test_cockpit_and_operations_positions_full_height_without_footer_or_scroll()
     assert "max-h-" not in op_pos_classes, (
         "#op-positions-container üzerinde sabit max-h kısıtı olmamalıdır."
     )
+
+
+def test_cockpit_layout_positions_only_right_and_chain_card_beside_radar():
+    content = UI_INDEX_PATH.read_text(encoding="utf-8")
+
+    cockpit_match = re.search(
+        r'<div\s+id="tab-cockpit"[^>]*>(.*?)<div\s+id="tab-operations"',
+        content,
+        re.DOTALL,
+    )
+    assert cockpit_match is not None
+    cockpit = cockpit_match.group(1)
+
+    # Sağ pozisyon paneli en sonda (altında başka kart yok)
+    pos_idx = cockpit.index('id="cockpit-positions-panel"')
+    assert pos_idx > cockpit.index('id="cockpit-radar-card"')
+    assert pos_idx > cockpit.index('id="cockpit-chain-card"')
+    assert pos_idx > cockpit.index('id="cockpit-poi-card"')
+    assert pos_idx > cockpit.index('id="cockpit-logs-card"')
+
+    # Radar ve Karar Zinciri aynı satırda, POI onların altında
+    assert cockpit.index('id="cockpit-radar-card"') < cockpit.index('id="cockpit-chain-card"')
+    assert cockpit.index('id="cockpit-chain-card"') < cockpit.index('id="cockpit-poi-card"')
+
+    # Karar Zinciri Kartı bölüm puanı alanları ve JS render fonksiyonu
+    for elem_id in (
+        "ck-chain-symbol",
+        "ck-chain-total-score",
+        "ck-chain-trend",
+        "ck-chain-pullback",
+        "ck-chain-rsi",
+        "ck-chain-ob",
+        "ck-chain-fvg",
+        "ck-chain-disp",
+    ):
+        assert f'id="{elem_id}"' in cockpit, f"{elem_id} Karar Zinciri kartında bulunmalıdır."
+
+    assert "function renderCockpitChainCard" in content

@@ -42,3 +42,15 @@ def test_score_bars_no_io(monkeypatch):
 def test_score_bars_insufficient_data():
     c = se.score_bars("XAUUSD", load_bars("XAUUSD")[:10], TimeFrame.H1, now=datetime(2026, 11, 27, tzinfo=timezone.utc))
     assert c.score == 0 and c.setup == "NONE"
+
+
+def test_score_bars_populates_score_breakdown():
+    c = se.score_bars(
+        "XAUUSD",
+        load_bars("XAUUSD")[:50],
+        TimeFrame.H1,
+        now=datetime(2026, 11, 27, tzinfo=timezone.utc),
+    )
+    assert set(c.score_breakdown.keys()) == set(se.SCORE_WEIGHTS.keys())
+    for k, max_w in se.SCORE_WEIGHTS.items():
+        assert 0 <= c.score_breakdown[k] <= max_w

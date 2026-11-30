@@ -8,8 +8,8 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
 # Uygulama Fazı ve Test Doğrulama Raporu
 
 - durum:: tamamlandi
-- toplam_test:: 485_passed
-- son_guncelleme:: 2026-11-30_kokpit_ve_islemler_tam_yukseklik (master 485 passed) + exp/permanent-edge (528 passed)
+- toplam_test:: 487_passed
+- son_guncelleme:: 2026-11-30_kokpit_duzen_karar_zinciri (master 487 passed) + exp/permanent-edge (528 passed)
 - kod_kapsami:: tum_moduller_tdd_ile_dogrulandi
 - dal_smc_v2:: 515_passed (dal `smc-v2`, birleştirilmedi; +40 `test_smc_v2.py`, `test_score_symbol.py`, H4 portu, zincir giriş/R bandı testleri; `golden_cycle.json` değişmedi)
 - dal_exp_permanent_edge:: 528_passed (dal `exp/permanent-edge`, birleştirilmedi; +45 `test_market_tf.py`, `test_lot_and_atr_sl.py`, `test_chain_ab_flags.py`, `test_sweep_reversal.py`, `test_sweep_integration.py`)
@@ -47,7 +47,9 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
    - TradingView Lightweight Charts grafikli, 6 sekmeli (Kokpit, İşlemler, Strateji, Ayarlar, Bilgi Bankası, Backtest Lab) Web Arayüzü (`ui/index.html`, `ui/bt.js`).
 
 ## 2. Test Sonuçları
-toplam_test:: 485_passed
+toplam_test:: 487_passed
+
+> 30.11 Kokpit sağ pozisyon kolonu & Karar Zinciri Puan Kartı (`master`): +2 test (485 → 487) — `tests/core/test_score_bars.py::test_score_bars_populates_score_breakdown` (`score_breakdown` 6 bölüm puanı) ve `tests/test_ui_sidebar.py::test_cockpit_layout_positions_only_right_and_chain_card_beside_radar` (sağ kolon yalnızca `#cockpit-positions-panel`, sol 2 kolonda Radar + Karar Zinciri yan yana, POI + Loglar alt satırda). Bkz. [[04_Gelisme_ve_Hafiza/Etkin_Pariteler_Kenar_Cubugu_ve_Kokpit_Grid_2026-11-27]].
 
 > 30.11 Kokpit & İşlemler açık emirler tam yükseklik (`master`): +1 test (484 → 485) — `tests/test_ui_sidebar.py::test_cockpit_and_operations_positions_full_height_without_footer_or_scroll` (`Algoritmik Pozisyon & Kurulum` alt bilgi alanı kaldırıldı; `#op-positions-container` scroll kısıtı kaldırıldı). Bkz. [[04_Gelisme_ve_Hafiza/Etkin_Pariteler_Kenar_Cubugu_ve_Kokpit_Grid_2026-11-27]].
 
