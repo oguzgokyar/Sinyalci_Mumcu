@@ -218,3 +218,6 @@ def test_cockpit_layout_positions_only_right_and_chain_card_beside_radar():
         assert f'id="{elem_id}"' in cockpit, f"{elem_id} Karar Zinciri kartında bulunmalıdır."
 
     assert "function renderCockpitChainCard" in content
+    assert "Sweep+CHoCH Algo Platformu" in content
+    assert "Sweep+CHoCH • 1:2R" in content
+    assert "YAPISAL SL" in content

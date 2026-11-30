@@ -62,5 +62,8 @@ def test_knowledge_reflects_live_chain(client):
     d = client.get("/api/v1/knowledge").json()
     text = str(d)
     assert "CatBoost" not in text
+    assert "CISD" not in text
     assert "TP1'de Tam Kapanış" in text
+    assert "Sweep + CHoCH" in text
+    assert "Yapısal SL" in text
 

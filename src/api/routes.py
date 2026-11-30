@@ -542,9 +542,9 @@ def get_knowledge_base():
                         "rule": "Büyük oyuncular pozisyon açabilmek için perakende yatırımcıların stop emirlerini süpürür. Fiyat eski tepeyi fitille kırıp altına kapanırsa likidite süpürülmüş demektir."
                     },
                     {
-                        "term": "CISD (Change in State of Delivery)",
-                        "definition": "Fiyat bir POI'ye dokunduktan sonra, son karşıt mum serisinin gövdeyle yukarı veya aşağı kırılmasıyla kurumsal teslimat yönünün anlık değişmesidir.",
-                        "rule": "Klasik trend kırılımlarından (CHoCH) çok daha erken ve düşük riskli giriş imkanı sağlar."
+                        "term": "Sweep + CHoCH (Likidite Süpürme & Yapı Kırılımı)",
+                        "definition": "Fiyat eski bir swing tepe/dibinin likiditesini fitille süpürdükten sonra karşı yönde gövde kapanışıyla yapı kırılımı (CHoCH) ve bacak FVG oluşturduğunda aktif kurulum üretilir.",
+                        "rule": "Kapanmış H1 mumlarıyla değerlendirilir; bacak FVG ≥ 0,3 ATR ve stop mesafesi 1,0–4,5 ATR bandında olmalıdır."
                     },
                     {
                         "term": "SMT Divergence (Smart Money Tool)",
@@ -582,6 +582,11 @@ def get_knowledge_base():
                         "term": "1:2.0R TP1'de Tam Kapanış",
                         "definition": "Hedef risk mesafesinin 2 katıdır (2.0R). Fiyat TP1'e ulaştığında pozisyon %100 kapanır.",
                         "rule": "SL/TP kontrolü 2 saniyede bir canlı mid fiyatla değerlendirilir; aynı mumda SL önceliklidir."
+                    },
+                    {
+                        "term": "Yapısal SL & %1 Dinamik Risk Lotu",
+                        "definition": "Stop Loss sabit puan yerine sweep fitili + 0,25 ATR arkasına yerleştirilir; lot büyüklüğü ise bu SL mesafesine göre işlem başı riski sabit %1'de tutacak şekilde hesaplanır.",
+                        "rule": "SL mesafesi 1,0–4,5 ATR bandı dışındaysa kurulum reddedilir (R_BAND)."
                     }
                 ]
             },

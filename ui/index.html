@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sinyalci Mumcu — 12-72h Swing Algo Platformu</title>
+  <title>Sinyalci Mumcu — Sweep+CHoCH Algo Platformu</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="/static/lightweight-charts.js"></script>
   <script>
@@ -245,11 +245,11 @@
                   <div id="ck-radar-rsi" class="text-xs font-bold font-num text-gray-200 mt-0.5">--</div>
                 </div>
                 <div class="bg-dark-950 p-1.5 rounded border border-gray-800/80">
-                  <div class="text-[9px] text-gray-500 uppercase">10 EMA</div>
+                  <div id="ck-radar-lbl-ema10" class="text-[9px] text-gray-500 uppercase">10 EMA</div>
                   <div id="ck-radar-ema10" class="text-xs font-bold font-num text-gray-200 mt-0.5">--</div>
                 </div>
                 <div class="bg-dark-950 p-1.5 rounded border border-gray-800/80">
-                  <div class="text-[9px] text-gray-500 uppercase">50 SMA</div>
+                  <div id="ck-radar-lbl-sma50" class="text-[9px] text-gray-500 uppercase">50 SMA</div>
                   <div id="ck-radar-sma50" class="text-xs font-bold font-num text-gray-200 mt-0.5">--</div>
                 </div>
                 <div class="bg-dark-950 p-1.5 rounded border border-gray-800/80">
@@ -496,7 +496,7 @@
               <button id="op-sigtab-closed" onclick="switchOpSignalsTab('closed')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white">Kapanan / Geçmiş (<span id="op-sig-closed-count">0</span>)</button>
             </div>
           </div>
-          <span class="text-[10px] text-emerald-400 font-num">A+ Kurumsal Confluence</span>
+          <span class="text-[10px] text-emerald-400 font-num">Sweep+CHoCH • 1:2R</span>
         </div>
 
         <div id="op-signals-container" class="space-y-2.5 overflow-y-auto max-h-[380px] text-xs pr-1">
@@ -2806,9 +2806,22 @@
       const isNas = sym.includes('NAS') || sym.includes('USTEC');
       const decimals = (isGold || isNas) ? 2 : 5;
 
+      const lblEma = document.getElementById('ck-radar-lbl-ema10');
+      const lblSma = document.getElementById('ck-radar-lbl-sma50');
       if (rsiEl) rsiEl.innerText = cand.rsi !== undefined ? Number(cand.rsi).toFixed(1) : '--';
-      if (ema10El) ema10El.innerText = cand.ema10 !== undefined ? Number(cand.ema10).toFixed(decimals) : '--';
-      if (sma50El) sma50El.innerText = cand.sma50 !== undefined ? Number(cand.sma50).toFixed(decimals) : '--';
+      if (cand.strategy_core === 'sweep_reversal') {
+        if (lblEma) lblEma.innerText = 'YAPISAL SL';
+        if (lblSma) lblSma.innerText = 'SL / ATR';
+        if (ema10El) ema10El.innerText = cand.structural_sl ? Number(cand.structural_sl).toFixed(decimals) : '--';
+        if (sma50El) sma50El.innerText = (cand.structural_sl && cand.atr14 > 0)
+          ? (Math.abs(cand.price - cand.structural_sl) / cand.atr14).toFixed(2) + 'x'
+          : '--';
+      } else {
+        if (lblEma) lblEma.innerText = '10 EMA';
+        if (lblSma) lblSma.innerText = '50 SMA';
+        if (ema10El) ema10El.innerText = cand.ema10 !== undefined ? Number(cand.ema10).toFixed(decimals) : '--';
+        if (sma50El) sma50El.innerText = cand.sma50 !== undefined ? Number(cand.sma50).toFixed(decimals) : '--';
+      }
       if (atrEl) atrEl.innerText = cand.atr14 !== undefined ? Number(cand.atr14).toFixed(decimals) : '--';
       if (reasonEl) reasonEl.innerText = cand.reason || 'SMC göstergeleri aktif izleniyor.';
       if (smcCountsEl) smcCountsEl.innerText = `OB: ${cand.obs_count ?? 0} | FVG: ${cand.fvgs_count ?? 0}`;
