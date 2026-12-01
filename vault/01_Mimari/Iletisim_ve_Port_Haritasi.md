@@ -24,6 +24,7 @@ tags: [domain, traefik, ssl, portlar, ag]
 - **Sağlık Kontrolü:** `https://fvg.atolyehanem.com/api/v1/health`
 - **Strateji ve Risk Yapılandırması:** `https://fvg.atolyehanem.com/api/v1/strategy`
 - **Açık Pozisyonlar:** `https://fvg.atolyehanem.com/api/v1/positions`
+- **Kokpit Analiz Merkezi:** `GET /api/v1/cockpit/analytics?day=YYYY-MM-DD&symbol=SYM` (`Canlı Durum` / `Analizler` alt sekmeleri — bkz. [[04_Gelisme_ve_Hafiza/Kokpit_Analizler_Sekmesi_2026-12-01]])
 - **Canlı WebSocket Akışı:** `wss://fvg.atolyehanem.com/ws`
 - **Acil Durdurma:** `POST https://fvg.atolyehanem.com/api/v1/control/panic_close`
 
