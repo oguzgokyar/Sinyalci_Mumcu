@@ -261,6 +261,26 @@ class DatabaseManager:
                 "SELECT COUNT(*) FROM trades WHERE entry_time >= ? AND entry_time < ?", (start_iso, end_iso)
             ).fetchone()[0]
 
+    def get_trades_opened_between(self, start_iso: str, end_iso: str) -> List[Dict[str, Any]]:
+        """[start, end) aralığında açılmış tüm işlemler."""
+        with sqlite3.connect(self.sqlite_path) as conn:
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute(
+                "SELECT * FROM trades WHERE entry_time >= ? AND entry_time < ? ORDER BY id",
+                (start_iso, end_iso),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def get_signals_between(self, start_iso: str, end_iso: str) -> List[Dict[str, Any]]:
+        """[start, end) aralığında oluşturulmuş tüm sinyaller."""
+        with sqlite3.connect(self.sqlite_path) as conn:
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute(
+                "SELECT * FROM signals WHERE created_at >= ? AND created_at < ? ORDER BY id",
+                (start_iso, end_iso),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
     def count_symbol_trades_opened_since(self, symbol: str, since_iso: str) -> int:
         with sqlite3.connect(self.sqlite_path) as conn:
             return int(conn.execute(

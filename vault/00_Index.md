@@ -67,6 +67,7 @@ tags: [index, mimari, smc, forex, emtia]
 - [[04_Gelisme_ve_Hafiza/Tam_Sistem_Analizi_ve_Puanlama_2026-11-26]] — Katman bazında eksikler (veri, karar, filtre, yürütme, risk, backtest lookahead) ve mevcut/gelişmiş sistem puanlaması.
 - [[04_Gelisme_ve_Hafiza/Lab_Beklenti_ve_Karar_Dogrulama_2026-11-26]] — Lab rev2 kritik eksikleri (G1–G9), gerçekçi doğruluk beklentisi ve kararların A/B backtest protokolü.
 - [[04_Gelisme_ve_Hafiza/Durum_Analizi_BT_Lab_ve_SMC_Plani_2026-11-28]] — Backtest Lab sonrası durum: BASE −0,065R (8346 işlem), E02/E03/E08/E10 geçersiz ön kayıt, taban net/brüt tutarsızlığı, SMC planı rev3 ve güncel puan.
+- [[04_Gelisme_ve_Hafiza/Kokpit_Analizler_Sekmesi_2026-12-01]] — Canlı Kokpit alt sekmeleri (`Canlı Durum` + `Analizler`), `GET /api/v1/cockpit/analytics`, Sweep+CHoCH BSL/SSL teşhisi, piyasa karakteri, Run 35 beklenti kıyası ve takvimli gün otopsisi.
 - [[04_Gelisme_ve_Hafiza/Uygulama_Fazi_ve_Test_Raporu]] — Güncel test sayısı, TDD doğrulama ve modüler bileşen raporu.
 - [[04_Gelisme_ve_Hafiza/5_Buyuk_Otorite_Metodoloji_Matrisi]] — ICT, Photon, Phantom, MentFX ve TTrades metodolojilerinin karşılaştırmalı analizi.
 - [[04_Gelisme_ve_Hafiza/Quant_ve_Topluluk_Tuzaklari]] — r/algotrading verileri (%48-52 placebo oranı), lookahead bias, geciken OB'ler ve spread patlamaları.
