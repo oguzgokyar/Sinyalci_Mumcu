@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from src.common.types import Direction, TimeFrame
 from src.storage.db_manager import DatabaseManager
+from src.storage.event_logger import AuditLogger, ScanDiffTracker
 from src.execution.screener_engine import ScreenerEngine, ScreenerCandidate
 from src.ml.news_guard import NewsGuard
 from src.ml.news_service import NewsService
@@ -255,6 +256,9 @@ class AutopilotEngine:
         self.journal = JournalWriter()
         self._cycle_ctx: Dict[str, Any] = {}
         self.pipeline_stats = chain.PipelineStats()
+        self.audit_logger = AuditLogger(db=self.db, clock=self.clock)
+        self._scan_tracker = ScanDiffTracker()
+        self._last_locked_state: Optional[bool] = None
 
         self._load_config()
 
@@ -442,7 +446,14 @@ class AutopilotEngine:
         self.initial_balance = initial_balance
         self.db.set_kv("paper_initial_balance", str(initial_balance))
         # Tüm açık işlemleri canlı fiyat ve gerçek PnL ile kapat
-        self.close_all("WALLET_RESET")
+        res = self.close_all("WALLET_RESET")
+        self.audit_logger.log(
+            "SYSTEM",
+            "WALLET_RESET",
+            f"Sanal kasa ${initial_balance:,.2f} olarak sıfırlandı ({res['closed']} açık işlem kapatıldı)",
+            source="manual",
+            details={"initial_balance": initial_balance, **res},
+        )
 
     def close_all(self, reason: str) -> Dict[str, Any]:
         """Tüm açık işlemleri canlı mid fiyat ve gerçek PnL ile kapatır (acil kapatma / kasa sıfırlama).
@@ -459,18 +470,48 @@ class AutopilotEngine:
                     sym, t["direction"], t["entry_price"], price, t["stop_loss"], t["take_profit"], t["lot_size"]
                 )
                 ok = self.db.close_trade(t["id"], exit_price=price, pnl=round(pnl, 2), exit_reason=reason)
+                exit_px, real_pnl, real_reason = price, round(pnl, 2), reason
             else:
                 noprice += 1
+                real_reason = f"{reason}_NOPRICE"
                 ok = self.db.close_trade(t["id"], exit_price=t["entry_price"], pnl=0.0,
-                                         exit_reason=f"{reason}_NOPRICE")
+                                         exit_reason=real_reason)
+                exit_px, real_pnl = t["entry_price"], 0.0
             if ok:
                 closed += 1
                 self.set_symbol_cooldown(sym)
+                self.audit_logger.log(
+                    "TRADE",
+                    "TRADE_CLOSED",
+                    f"{sym} #{t['id']} kapandı ({real_reason}) @ {exit_px} · PnL: {real_pnl:+.2f} $",
+                    severity="WARN" if real_pnl < 0 else "INFO",
+                    symbol=sym,
+                    signal_uid=t.get("signal_uid"),
+                    trade_id=t["id"],
+                    source="manual",
+                    details={"reason": real_reason, "exit_price": exit_px, "pnl": real_pnl},
+                )
+        if reason == "PANIC_CLOSE":
+            self.audit_logger.log(
+                "RISK",
+                "PANIC_CLOSE",
+                f"Acil kapatma (PANIC_CLOSE): {closed} pozisyon kapatıldı (fiyatsız: {noprice})",
+                severity="WARN",
+                source="manual",
+                details={"closed": closed, "noprice": noprice},
+            )
         return {"closed": closed, "noprice": noprice}
 
     def toggle_autopilot(self, enabled: bool) -> bool:
         self.enabled = enabled
         self.db.set_kv("autopilot_enabled", "true" if enabled else "false")
+        self.audit_logger.log(
+            "SYSTEM",
+            "AUTOPILOT_TOGGLED",
+            f"Otopilot {'AÇIK' if enabled else 'KAPALI'} durumuna getirildi",
+            source="api",
+            details={"enabled": bool(enabled)},
+        )
         return self.enabled
 
     def get_watchlist(self) -> List[str]:
@@ -722,8 +763,20 @@ class AutopilotEngine:
         lot = target["lot_size"]
 
         pnl, _, _, _, _, _ = calculate_trade_metrics(sym, direction, entry, curr_price, sl, tp, lot)
-        self.db.close_trade(trade_id, exit_price=curr_price, pnl=round(pnl, 2), exit_reason="MANUAL_CLOSE")
+        closed_ok = self.db.close_trade(trade_id, exit_price=curr_price, pnl=round(pnl, 2), exit_reason="MANUAL_CLOSE")
         self.set_symbol_cooldown(sym)
+        if closed_ok:
+            self.audit_logger.log(
+                "TRADE",
+                "TRADE_CLOSED",
+                f"{sym} #{trade_id} elle kapatıldı @ {curr_price} · PnL: {round(pnl, 2):+.2f} $",
+                severity="WARN" if pnl < 0 else "INFO",
+                symbol=sym,
+                signal_uid=target.get("signal_uid"),
+                trade_id=trade_id,
+                source="manual",
+                details={"reason": "MANUAL_CLOSE", "exit_price": curr_price, "pnl": round(pnl, 2)},
+            )
         return {"status": "ok", "trade_id": trade_id, "pnl": round(pnl, 2), "exit_price": curr_price}
 
     def update_daily_ledger(self, now: Optional[datetime] = None) -> Optional[Dict[str, Any]]:
@@ -800,7 +853,8 @@ class AutopilotEngine:
         return None
 
     def open_paper_trade(self, symbol: str, direction: str, price: float, sl: float, tp: float,
-                         signal_uid: str, signal_id: int, lot_override: Optional[float] = None) -> int:
+                         signal_uid: str, signal_id: int, lot_override: Optional[float] = None,
+                         source: str = "autopilot") -> int:
         """Zincirin tek emir noktası: otopilot ve elle uygulama paper işlemi buradan açar."""
         if lot_override is not None:
             lot = lot_override
@@ -813,18 +867,44 @@ class AutopilotEngine:
                                         take_profit=tp, lot_size=lot, fsm_state="IN_POSITION",
                                         signal_uid=signal_uid)
         self.db.update_signal_status(signal_id, "EXECUTED")
+        self.audit_logger.log(
+            "TRADE",
+            "TRADE_OPENED",
+            f"{symbol} {direction} {lot} lot açıldı @ {price} (SL {sl} / TP {tp})",
+            symbol=symbol,
+            signal_uid=signal_uid,
+            trade_id=trade_id,
+            source=source,
+            details={"direction": direction, "entry": price, "sl": sl, "tp": tp, "lot": lot},
+        )
         return trade_id
 
-    async def run_cycle(self) -> Dict[str, Any]:
+    async def run_cycle(self, manual: bool = False) -> Dict[str, Any]:
         """Tek seferde yalnızca bir döngü çalışır; çakışan çağrı beklemeden 'busy' döner."""
         if not hasattr(self, "_cycle_lock"):
             self._cycle_lock = asyncio.Lock()
         if self._cycle_lock.locked():
+            if manual:
+                self.audit_logger.log(
+                    "SCAN",
+                    "MANUAL_SCAN",
+                    "Şimdi Tara atlandı: arka plan döngüsü şu an çalışıyor (busy)",
+                    severity="WARN",
+                    source="manual",
+                    details={"status": "busy"},
+                )
             return {"status": "busy", "timestamp": self.clock.now().isoformat()}
         async with self._cycle_lock:
             result = await self._run_cycle_impl()
             self._write_journal(result)
             self._record_pipeline(result)
+            self._scan_tracker.record_cycle(
+                self.audit_logger,
+                (self._cycle_ctx or {}).get("candidates", []),
+                result,
+                self.clock.now(),
+                manual=manual,
+            )
             return result
 
     def _write_journal(self, result: Dict[str, Any]) -> None:
@@ -931,6 +1011,19 @@ class AutopilotEngine:
         expired_signals = self._sweep_active_signals(candidates, now_dt)
 
         locked = summary.daily_circuit_breaker_active
+        if self._last_locked_state is None:
+            self._last_locked_state = locked
+        elif self._last_locked_state != locked:
+            self._last_locked_state = locked
+            self.audit_logger.log(
+                "RISK",
+                "CIRCUIT_LOCKED" if locked else "CIRCUIT_CLEARED",
+                "Günlük zarar devre kesici kilitlendi — yeni işlem açılışı durduruldu"
+                if locked else "Günlük zarar devre kesici kilidi açıldı",
+                severity="WARN" if locked else "INFO",
+                source="autopilot",
+                details={"daily_net_pnl": summary.daily_net_pnl, "limit_usd": summary.daily_loss_limit_usd},
+            )
         if locked and not summary.generate_signals_when_locked:
             print("Autopilot new execution suspended: Daily Circuit Breaker is ACTIVE!")
             return {
@@ -1015,7 +1108,22 @@ class AutopilotEngine:
                 signal_uid=signal_uid, expires_at=expires_at
             )
             # record_signal geçerli ACTIVE sinyali yeniden döndürebilir: işlem o sinyalin uid'ine bağlanır
-            signal_uid = (self.db.get_signal(sig_id) or {}).get("signal_uid") or signal_uid
+            sig_row = self.db.get_signal(sig_id) or {}
+            signal_uid = sig_row.get("signal_uid") or signal_uid
+            if sig_row.get("created_at") == now_dt.isoformat() or sig_row.get("signal_uid") == signal_uid:
+                # Yalnız gerçekten yeni oluşturulan sinyali logla (mükerrer ACTIVE dönüşlerde şişmesin)
+                if not any(s.get("signal_uid") == signal_uid for s in signals_created):
+                    existing_created = sig_row.get("created_at")
+                    if existing_created and existing_created >= now_dt.isoformat():
+                        self.audit_logger.log(
+                            "SIGNAL",
+                            "SIGNAL_CREATED",
+                            f"{cand.ticker} {direction} sinyali üretildi (skor {cand.score}/100) @ {price}",
+                            symbol=cand.ticker,
+                            signal_uid=signal_uid,
+                            source="autopilot",
+                            details={"direction": direction, "score": cand.score, "entry": price, "sl": sl, "tp1": tp1, "reason": cand.reason},
+                        )
             signals_created.append({"signal_uid": signal_uid, "symbol": cand.ticker, "direction": direction})
             # 6. Risk kilitleri — tarama ~20 sn sürer: işlem açmadan hemen önce kilidi taze veriyle yeniden kontrol et
             code = self.risk_lock_block(cand.ticker, open_symbols, open_count, locked)
@@ -1097,6 +1205,16 @@ class AutopilotEngine:
             if not verdict.valid:
                 self.db.expire_signal(sig["id"], verdict.reason)
                 expired.append({"id": sig["id"], "symbol": sym, "reason": verdict.reason})
+                self.audit_logger.log(
+                    "SIGNAL",
+                    "SIGNAL_EXPIRED",
+                    f"{sym} sinyali düştü ({verdict.reason})",
+                    severity="WARN",
+                    symbol=sym,
+                    signal_uid=sig.get("signal_uid"),
+                    source="autopilot",
+                    details={"signal_id": sig["id"], "reason": verdict.reason, "drift_r": verdict.drift_r},
+                )
         return expired
 
     def _manage_open_trades(self) -> List[Dict[str, Any]]:
@@ -1127,9 +1245,21 @@ class AutopilotEngine:
 
             pnl, _, _, _, _, _ = calculate_trade_metrics(sym, direction, entry, exit_price, sl, tp, lot)
             if self.db.close_trade(t["id"], exit_price=exit_price, pnl=round(pnl, 2), exit_reason=reason):
-                closed.append({"id": t["id"], "symbol": sym, "reason": reason, "pnl": round(pnl, 2)})
+                closed_pnl = round(pnl, 2)
+                closed.append({"id": t["id"], "symbol": sym, "reason": reason, "pnl": closed_pnl})
                 # Otomatik kapanışlar da elle kapanışla aynı yeniden giriş bekleme süresini başlatır
                 self.set_symbol_cooldown(sym)
+                self.audit_logger.log(
+                    "TRADE",
+                    "TRADE_CLOSED",
+                    f"{sym} #{t['id']} kapandı ({reason}) @ {exit_price} · PnL: {closed_pnl:+.2f} $",
+                    severity="WARN" if closed_pnl < 0 else "INFO",
+                    symbol=sym,
+                    signal_uid=t.get("signal_uid"),
+                    trade_id=t["id"],
+                    source="position_mgr",
+                    details={"reason": reason, "exit_price": exit_price, "pnl": closed_pnl},
+                )
 
         return closed
 

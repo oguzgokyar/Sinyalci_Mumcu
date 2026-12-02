@@ -166,6 +166,7 @@ class BacktestRunner:
                               clock=self.clock, price_source=self.prices, uid_fn=uid,
                               rollover_fn=lambda dt: is_in_rollover_window(dt))
         eng.journal = _NullJournal()
+        eng.audit_logger.enabled = False
         self.exp_cfg = eng.exp_cfg
         self.screener.exp_cfg = eng.exp_cfg
         self.screener.closed_only = bool(eng.exp_cfg.closed_only)

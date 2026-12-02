@@ -70,3 +70,9 @@ Zinciri değiştiren her iş `src/execution/strategy_changelog.json` dosyasını
 - FVG yalnızca "var mı" diye bakılıyor; fiyatın FVG içinde olması aranmıyor.
 - Yön SMA50'den geliyor, yapıdan (BOS/CHoCH) değil.
 - SL sabit pip; giriş bölgeye temasla değil, anlık fiyattan.
+
+## Faz 0 güncellemeleri (30.11)
+- `OHLCVBar.is_open` ve `fetch_biquote_bars(..., closed_only=False)`: oluşan vs kapanmış mum ayrımı eklendi.
+- `CircuitBreakerConfig.include_open_stop_risk`: açık pozisyon SL riskini günlük devre kesici hesabına ekler (canlıda aktif); UI/API merge korumalı.
+- `/api/v1/knowledge`: eski CatBoost/kısmi-BE anlatımı kaldırılıp tek karar zinciri + TP1 tam kapanışa hizalandı.
+- Canlı durum: otopilot duraklatıldı (`autopilot_enabled=false`), `block_weekly_open=true`, canlı tarama aktif. Deney kolları izole `exp/permanent-edge` dalında ölçüldü ([[04_Gelisme_ve_Hafiza/Kalici_Cozum_Ablasyon_ve_Sweep_CHoCH_2026-11-30]]).

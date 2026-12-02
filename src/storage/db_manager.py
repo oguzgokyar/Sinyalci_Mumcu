@@ -147,6 +147,26 @@ class DatabaseManager:
                     updated_at TEXT NOT NULL
                 );
             """)
+            conn.executescript("""
+                CREATE TABLE IF NOT EXISTS audit_events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    ts TEXT NOT NULL,
+                    category TEXT NOT NULL,
+                    event_type TEXT NOT NULL,
+                    severity TEXT NOT NULL DEFAULT 'INFO',
+                    symbol TEXT,
+                    signal_uid TEXT,
+                    trade_id INTEGER,
+                    source TEXT NOT NULL DEFAULT 'autopilot',
+                    summary TEXT NOT NULL,
+                    details_json TEXT
+                );
+                CREATE INDEX IF NOT EXISTS idx_audit_ts ON audit_events(ts DESC);
+                CREATE INDEX IF NOT EXISTS idx_audit_cat_ts ON audit_events(category, ts DESC);
+                CREATE INDEX IF NOT EXISTS idx_audit_symbol ON audit_events(symbol);
+                CREATE INDEX IF NOT EXISTS idx_audit_uid ON audit_events(signal_uid);
+                CREATE INDEX IF NOT EXISTS idx_audit_trade ON audit_events(trade_id);
+            """)
             conn.commit()
 
     def _init_duckdb(self):
@@ -594,3 +614,134 @@ class DatabaseManager:
                 return pl.DataFrame(rows, schema=cols, orient="row")
             finally:
                 conn.close()
+
+    # ==========================
+    # İşlem / Sinyal / Tarama Loglama
+    # ==========================
+
+    def insert_audit_event(
+        self,
+        category: str,
+        event_type: str,
+        summary: str,
+        *,
+        severity: str = "INFO",
+        symbol: Optional[str] = None,
+        signal_uid: Optional[str] = None,
+        trade_id: Optional[int] = None,
+        source: str = "autopilot",
+        details: Optional[Dict[str, Any]] = None,
+        ts: Optional[str] = None,
+    ) -> int:
+        ts_val = ts or self.clock.now().isoformat()
+        sym_val = symbol.strip().upper() if symbol else None
+        payload = json.dumps(details, ensure_ascii=False, default=str) if details is not None else None
+        with sqlite3.connect(self.sqlite_path, timeout=10.0) as conn:
+            cur = conn.execute(
+                """
+                INSERT INTO audit_events (
+                    ts, category, event_type, severity, symbol, signal_uid, trade_id, source, summary, details_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    ts_val,
+                    category.upper(),
+                    event_type.upper(),
+                    severity.upper(),
+                    sym_val,
+                    signal_uid,
+                    trade_id,
+                    source,
+                    summary,
+                    payload,
+                ),
+            )
+            conn.commit()
+            return cur.lastrowid or 0
+
+    @staticmethod
+    def _decode_audit_row(row: sqlite3.Row) -> Dict[str, Any]:
+        d = dict(row)
+        raw = d.pop("details_json", None)
+        try:
+            d["details"] = json.loads(raw) if raw else {}
+        except Exception:
+            d["details"] = {}
+        return d
+
+    def query_audit_events(
+        self,
+        *,
+        category: Optional[str] = None,
+        symbol: Optional[str] = None,
+        event_type: Optional[str] = None,
+        severity: Optional[str] = None,
+        signal_uid: Optional[str] = None,
+        trade_id: Optional[int] = None,
+        q: Optional[str] = None,
+        since: Optional[str] = None,
+        until: Optional[str] = None,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> Dict[str, Any]:
+        where = ["1=1"]
+        args: List[Any] = []
+        if category and category.upper() != "ALL":
+            where.append("category = ?")
+            args.append(category.upper())
+        if symbol and symbol.upper() != "ALL":
+            where.append("symbol = ?")
+            args.append(symbol.strip().upper())
+        if event_type:
+            where.append("event_type = ?")
+            args.append(event_type.strip().upper())
+        if severity:
+            where.append("severity = ?")
+            args.append(severity.strip().upper())
+        if signal_uid:
+            where.append("signal_uid = ?")
+            args.append(signal_uid.strip())
+        if trade_id is not None:
+            where.append("trade_id = ?")
+            args.append(int(trade_id))
+        if since:
+            where.append("ts >= ?")
+            args.append(since)
+        if until:
+            where.append("ts <= ?")
+            args.append(until)
+        if q:
+            like = f"%{q.strip()}%"
+            where.append("(summary LIKE ? OR COALESCE(symbol,'') LIKE ? OR COALESCE(signal_uid,'') LIKE ? OR event_type LIKE ?)")
+            args.extend([like, like, like, like])
+
+        where_sql = " AND ".join(where)
+        lim = max(1, min(int(limit), 500))
+        off = max(0, int(offset))
+        with sqlite3.connect(self.sqlite_path, timeout=10.0) as conn:
+            conn.row_factory = sqlite3.Row
+            total = int(conn.execute(f"SELECT COUNT(*) FROM audit_events WHERE {where_sql}", args).fetchone()[0])
+            rows = conn.execute(
+                f"SELECT * FROM audit_events WHERE {where_sql} ORDER BY id DESC LIMIT ? OFFSET ?",
+                (*args, lim, off),
+            ).fetchall()
+        return {"total": total, "items": [self._decode_audit_row(r) for r in rows]}
+
+    def get_signal_timeline(self, signal_uid: str) -> List[Dict[str, Any]]:
+        with sqlite3.connect(self.sqlite_path, timeout=10.0) as conn:
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute(
+                "SELECT * FROM audit_events WHERE signal_uid = ? ORDER BY id ASC",
+                (signal_uid.strip(),),
+            ).fetchall()
+        return [self._decode_audit_row(r) for r in rows]
+
+    def prune_audit_events(self, scan_days: int = 30, default_days: int = 180) -> int:
+        now = self.clock.now()
+        scan_cut = (now - timedelta(days=scan_days)).isoformat()
+        def_cut = (now - timedelta(days=default_days)).isoformat()
+        with sqlite3.connect(self.sqlite_path, timeout=10.0) as conn:
+            cur1 = conn.execute("DELETE FROM audit_events WHERE category = 'SCAN' AND ts < ?", (scan_cut,))
+            cur2 = conn.execute("DELETE FROM audit_events WHERE category != 'SCAN' AND ts < ?", (def_cut,))
+            conn.commit()
+            return int((cur1.rowcount or 0) + (cur2.rowcount or 0))

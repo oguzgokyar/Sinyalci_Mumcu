@@ -221,6 +221,11 @@ def update_market_calendar(body: Dict[str, Any] = Body(...)):
     except ValidationError as e:
         raise HTTPException(422, e.errors(include_url=False, include_context=False))
     saved = autopilot_engine.save_market_calendar_config(cfg)
+    autopilot_engine.audit_logger.log(
+        "SYSTEM", "CALENDAR_UPDATED",
+        f"Piyasa takvimi kalkanı güncellendi (aktif: {saved.enabled})",
+        source="api", details=saved.model_dump(),
+    )
     return {"status": "ok", "message": "Piyasa takvimi kalkanı kaydedildi ve canlı motora uygulandı.",
             "config": saved.model_dump()}
 
@@ -235,6 +240,11 @@ def update_circuit_breaker(body: Dict[str, Any] = Body(...)):
     except ValidationError as e:
         raise HTTPException(422, e.errors(include_url=False, include_context=False))
     saved = autopilot_engine.save_circuit_breaker_config(cfg)
+    autopilot_engine.audit_logger.log(
+        "SYSTEM", "CIRCUIT_CONFIG_UPDATED",
+        f"Devre kesici ayarları güncellendi (aktif: {saved.enabled}, gün: {saved.day_boundary})",
+        source="api", details=saved.model_dump(),
+    )
     return {"status": "ok", "message": "Devre kesici ayarları kaydedildi ve canlı motora uygulandı.",
             "config": saved.model_dump()}
 
@@ -243,6 +253,11 @@ def update_circuit_breaker(body: Dict[str, Any] = Body(...)):
 def override_circuit_breaker_today(req: Dict[str, bool] = Body(default={"active": True})):
     """Bugünkü kilidi elle açar (active=true) veya geri alır (active=false). Ertesi gün kendiliğinden biter."""
     saved = autopilot_engine.override_circuit_breaker_today(bool(req.get("active", True)))
+    autopilot_engine.audit_logger.log(
+        "RISK", "CIRCUIT_OVERRIDE",
+        "Bugünkü devre kesici kilidi elle açıldı" if saved.override_day else "Bugünkü kilit açma geri alındı",
+        severity="WARN", source="manual", details=saved.model_dump(),
+    )
     return {"status": "ok", "config": saved.model_dump()}
 
 
@@ -257,7 +272,7 @@ def toggle_autopilot(req: Dict[str, bool] = Body(...)):
 @router.post("/autopilot/scan-now")
 async def trigger_autopilot_scan():
     """Triggers an immediate screener and autopilot cycle."""
-    result = await autopilot_engine.run_cycle()
+    result = await autopilot_engine.run_cycle(manual=True)
     return result
 
 
@@ -327,6 +342,11 @@ def get_signal_lifecycle_config():
 def update_signal_lifecycle_config(cfg: SignalLifecycleConfig):
     """Kaydeder (DB KV) ve çalışan otopilot motoruna anında uygular."""
     saved = autopilot_engine.save_signal_lifecycle_config(cfg)
+    autopilot_engine.audit_logger.log(
+        "SYSTEM", "SIGNAL_LIFECYCLE_UPDATED",
+        f"Sinyal yaşam döngüsü güncellendi (aktif: {saved.enabled}, varsayılan TTL: {saved.default_ttl_min} dk)",
+        source="api", details=saved.model_dump(),
+    )
     return {"status": "ok", "message": "Sinyal yaşam döngüsü ayarları kaydedildi ve canlı motora uygulandı.",
             "config": saved.model_dump()}
 
@@ -357,6 +377,12 @@ def execute_signal(signal_id: int, force: bool = Query(False)):
                                          autopilot_engine._is_locked_now(), manual=True), None)
     if code:
         lbl = chain.label(code)
+        autopilot_engine.audit_logger.log(
+            "RISK", "MANUAL_EXECUTE_BLOCKED",
+            f"{sym} elle sinyal uygulaması engellendi: {lbl}",
+            severity="WARN", symbol=sym, signal_uid=target.get("signal_uid"), source="manual",
+            details={"code": code, "detail": detail},
+        )
         return {"status": "error", "code": code, "label": lbl, "detail": detail,
                 "message": f"{lbl}{' (' + detail + ')' if detail else ''}"}
 
@@ -375,12 +401,25 @@ def execute_signal(signal_id: int, force: bool = Query(False)):
                         "drift_r": verdict.drift_r, "live_price": live}
             if cfg.manual_execute_policy == "reject":
                 db.expire_signal(signal_id, verdict.reason)
+                autopilot_engine.audit_logger.log(
+                    "SIGNAL", "SIGNAL_EXPIRED",
+                    f"{sym} elle uygulamada reddedildi ({label})",
+                    severity="WARN", symbol=sym, signal_uid=target.get("signal_uid"), source="manual",
+                    details={"reason": verdict.reason, "drift_r": verdict.drift_r, "live_price": live},
+                )
                 return {"status": "error", "code": "SIGNAL_INVALID", "reason": verdict.reason,
                         "label": label, "drift_r": verdict.drift_r, "live_price": live}
 
     sig_uid = target.get("signal_uid") or f"#SIG-{target['symbol'][:3]}-EXEC"
     trade_id = autopilot_engine.open_paper_trade(target["symbol"], target["direction"], live,
-                                                 target["stop_loss"], target["take_profit_1"], sig_uid, signal_id)
+                                                 target["stop_loss"], target["take_profit_1"], sig_uid, signal_id,
+                                                 source="manual")
+    autopilot_engine.audit_logger.log(
+        "SIGNAL", "SIGNAL_EXECUTED",
+        f"{target['symbol']} sinyali elle işleme dönüştürüldü (Trade #{trade_id} @ {live})",
+        symbol=target["symbol"], signal_uid=sig_uid, trade_id=trade_id, source="manual",
+        details={"entry_price": live, "force": force},
+    )
     return {"status": "ok", "trade_id": trade_id, "signal_id": signal_id, "signal_uid": sig_uid,
             "entry_price": live}
 
@@ -388,7 +427,16 @@ def execute_signal(signal_id: int, force: bool = Query(False)):
 @router.post("/signals/{signal_id}/dismiss")
 def dismiss_signal(signal_id: int):
     """Dismisses / cancels an active signal."""
+    target = db.get_signal(signal_id)
     db.update_signal_status(signal_id, "CANCELLED")
+    autopilot_engine.audit_logger.log(
+        "SIGNAL", "SIGNAL_CANCELLED",
+        f"Sinyal #{signal_id} pas geçildi",
+        symbol=target.get("symbol") if target else None,
+        signal_uid=target.get("signal_uid") if target else None,
+        source="manual",
+        details={"signal_id": signal_id},
+    )
     return {"status": "ok", "signal_id": signal_id, "action": "CANCELLED"}
 
 
@@ -404,6 +452,11 @@ def set_strategy_watchlist(req: Dict[str, Any] = Body(...)):
     """Updates the active watchlist symbols."""
     symbols = req.get("symbols", [])
     updated = autopilot_engine.set_watchlist(symbols)
+    autopilot_engine.audit_logger.log(
+        "SYSTEM", "WATCHLIST_UPDATED",
+        f"İzleme listesi güncellendi: {', '.join(updated)}",
+        source="api", details={"symbols": updated},
+    )
     return {"status": "ok", "symbols": updated}
 
 
@@ -414,6 +467,11 @@ def add_symbol_to_watchlist(req: Dict[str, str] = Body(...)):
     if not symbol:
         return {"status": "error", "message": "Symbol cannot be empty"}
     updated = autopilot_engine.add_to_watchlist(symbol)
+    autopilot_engine.audit_logger.log(
+        "SYSTEM", "WATCHLIST_UPDATED",
+        f"İzleme listesine eklendi: {symbol}",
+        symbol=symbol, source="api", details={"symbols": updated, "added": symbol},
+    )
     return {"status": "ok", "symbols": updated, "added": symbol}
 
 
@@ -422,6 +480,11 @@ def remove_symbol_from_watchlist(req: Dict[str, str] = Body(...)):
     """Removes a symbol from watchlist."""
     symbol = req.get("symbol", "").strip().upper()
     updated = autopilot_engine.remove_from_watchlist(symbol)
+    autopilot_engine.audit_logger.log(
+        "SYSTEM", "WATCHLIST_UPDATED",
+        f"İzleme listesinden kaldırıldı: {symbol}",
+        symbol=symbol, source="api", details={"symbols": updated, "removed": symbol},
+    )
     return {"status": "ok", "symbols": updated, "removed": symbol}
 
 
@@ -496,6 +559,12 @@ def update_settings(payload: AppSettings):
     """Saves settings and applies zero-downtime hot-reload."""
     saved = SettingsManager.save_settings(payload)
     news_service.apply_blackout_minutes(saved.shields.news_blackout_before_min, saved.shields.news_blackout_after_min)
+    autopilot_engine.audit_logger.log(
+        "SYSTEM", "SETTINGS_UPDATED",
+        f"Uygulama ayarları güncellendi (haber karartma {saved.shields.news_blackout_before_min}/{saved.shields.news_blackout_after_min} dk)",
+        source="api",
+        details={"blackout_before": saved.shields.news_blackout_before_min, "blackout_after": saved.shields.news_blackout_after_min},
+    )
     return {
         "status": "ok",
         "message": "Ayarlar başarıyla kaydedildi ve canlı sisteme uygulandı.",
@@ -680,3 +749,64 @@ def get_smt_matrix():
             {"primary": "XAUUSD", "benchmark": "US10Y", "type": "INVERSE"}
         ]
     }
+
+
+# ==========================================
+# 6. İŞLEM / SİNYAL / TARAMA DENETİM LOGLARI
+# ==========================================
+
+@router.get("/logs")
+def get_audit_logs(
+    category: Optional[str] = Query(None),
+    symbol: Optional[str] = Query(None),
+    event_type: Optional[str] = Query(None),
+    severity: Optional[str] = Query(None),
+    signal_uid: Optional[str] = Query(None),
+    q: Optional[str] = Query(None),
+    since: Optional[str] = Query(None),
+    until: Optional[str] = Query(None),
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+):
+    return autopilot_engine.db.query_audit_events(
+        category=category, symbol=symbol, event_type=event_type, severity=severity,
+        signal_uid=signal_uid, q=q, since=since, until=until, limit=limit, offset=offset,
+    )
+
+
+@router.get("/logs/timeline/{signal_uid}")
+def get_audit_signal_timeline(signal_uid: str):
+    return {"signal_uid": signal_uid, "items": autopilot_engine.db.get_signal_timeline(signal_uid)}
+
+
+@router.get("/logs/export")
+def export_audit_logs(
+    format: str = Query("csv"),
+    category: Optional[str] = Query(None),
+    symbol: Optional[str] = Query(None),
+    q: Optional[str] = Query(None),
+    limit: int = Query(500, ge=1, le=500),
+):
+    import csv
+    import io
+    import json as _json
+    from fastapi.responses import Response
+
+    data = autopilot_engine.db.query_audit_events(category=category, symbol=symbol, q=q, limit=limit)
+    items = data["items"]
+    if format.lower() == "json":
+        return Response(content=_json.dumps(items, ensure_ascii=False, indent=2), media_type="application/json")
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["id", "ts", "category", "event_type", "severity", "symbol", "signal_uid", "trade_id", "source", "summary"])
+    for r in items:
+        writer.writerow([
+            r["id"], r["ts"], r["category"], r["event_type"], r["severity"],
+            r.get("symbol") or "", r.get("signal_uid") or "", r.get("trade_id") or "",
+            r.get("source") or "", r["summary"],
+        ])
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="sinyalci_logs.csv"'},
+    )

@@ -535,15 +535,33 @@
 
       <!-- Sağ / Üretilen Sinyaller Masası (2 Cols) -->
       <div class="lg:col-span-2 bg-dark-900 border border-gray-800 rounded p-3 flex flex-col shadow-xl">
-        <div class="flex items-center justify-between pb-2 mb-2 border-b border-gray-800">
-          <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-gray-800">
+          <div class="flex flex-wrap items-center gap-2">
             <span class="text-xs font-bold text-gray-200">📢 Üretilen Sinyaller</span>
             <div class="flex gap-1 text-[11px]">
               <button id="op-sigtab-active" onclick="switchOpSignalsTab('active')" class="px-2 py-0.5 rounded font-bold bg-blue-600 text-white">Etkin Sinyaller (<span id="op-sig-active-count">0</span>)</button>
               <button id="op-sigtab-closed" onclick="switchOpSignalsTab('closed')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white">Kapanan / Geçmiş (<span id="op-sig-closed-count">0</span>)</button>
+              <button id="op-sigtab-logs" onclick="switchOpSignalsTab('logs')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white">Loglar (<span id="op-sig-logs-count">0</span>)</button>
             </div>
           </div>
           <span class="text-[10px] text-emerald-400 font-num">Sweep+CHoCH • 1:2R</span>
+        </div>
+
+        <div id="op-logs-toolbar" class="hidden flex flex-wrap items-center gap-1.5 pb-2 mb-2 border-b border-gray-800/80 text-[11px]">
+          <select id="op-logs-cat" onchange="loadOperationLogs()" class="bg-dark-950 border border-gray-800 rounded px-2 py-1 text-gray-200">
+            <option value="ALL">Tüm Kategoriler</option>
+            <option value="SCAN">Taramalar</option>
+            <option value="SIGNAL">Sinyaller</option>
+            <option value="TRADE">İşlemler</option>
+            <option value="RISK">Risk &amp; Kalkan</option>
+            <option value="SYSTEM">Sistem</option>
+          </select>
+          <select id="op-logs-sym" onchange="loadOperationLogs()" class="bg-dark-950 border border-gray-800 rounded px-2 py-1 text-gray-200">
+            <option value="ALL">Tüm Pariteler</option>
+          </select>
+          <input id="op-logs-search" type="text" placeholder="Ara (sembol, UID, neden)..." oninput="debouncedLoadOpLogs()" class="flex-1 min-w-[140px] bg-dark-950 border border-gray-800 rounded px-2 py-1 text-gray-200" />
+          <button type="button" onclick="loadOperationLogs()" class="px-2 py-1 rounded bg-dark-950 hover:bg-gray-800 border border-gray-800 text-gray-300">Yenile</button>
+          <a href="/api/v1/logs/export?format=csv" target="_blank" class="px-2 py-1 rounded bg-dark-950 hover:bg-gray-800 border border-gray-800 text-blue-400">CSV İndir</a>
         </div>
 
         <div id="op-signals-container" class="space-y-2.5 overflow-y-auto max-h-[380px] text-xs pr-1">
@@ -934,6 +952,7 @@
             <div class="flex items-center gap-2">
               <span class="font-bold text-gray-200 text-sm">1. Broker & İnfaz Köprüsü</span>
               <span class="text-[10px] text-gray-400 font-mono bg-dark-950 px-2 py-0.5 rounded border border-gray-800">MT5 / cTrader / Paper</span>
+              <span class="text-[10px] text-amber-300 bg-amber-950/60 border border-amber-800/70 px-1.5 py-0.5 rounded">Pasif (Paper Modu)</span>
             </div>
           </div>
           <div class="flex items-center gap-2">
@@ -1031,6 +1050,7 @@
             <div class="flex items-center gap-2">
               <span class="font-bold text-gray-200 text-sm">3. Yapay Zeka & LLM Sağlayıcı</span>
               <span class="text-[10px] text-gray-400 font-mono bg-dark-950 px-2 py-0.5 rounded border border-gray-800">OpenRouter / Gemini / Groq</span>
+              <span class="text-[10px] text-amber-300 bg-amber-950/60 border border-amber-800/70 px-1.5 py-0.5 rounded">Pasif (Zincire Bağlı Değil)</span>
             </div>
           </div>
           <div class="flex items-center gap-2">
@@ -1074,6 +1094,7 @@
             <div class="flex items-center gap-2">
               <span class="font-bold text-gray-200 text-sm">4. Bildirimler & Piyasa Kalkanları</span>
               <span class="text-[10px] text-gray-400 font-mono bg-dark-950 px-2 py-0.5 rounded border border-gray-800">Telegram / News Blackout</span>
+              <span class="text-[10px] text-emerald-300 bg-emerald-950/60 border border-emerald-800/70 px-1.5 py-0.5 rounded">Haber Karartma Aktif</span>
             </div>
           </div>
           <div class="flex items-center gap-2">
@@ -1803,10 +1824,16 @@
           } else if (msg.event === 'signals_tick') {
             const d = msg.data || {};
             if (d.signals_expired) logEvent(`${d.signals_expired} sinyal yaşam döngüsü kuralıyla düştü.`);
-            if (activeTab === 'operations') loadSignals(currentOpSignalTab);
+            if (activeTab === 'operations') {
+              if (currentOpSignalTab === 'logs') loadOperationLogs();
+              else loadSignals(currentOpSignalTab);
+            }
             if (activeTab === 'cockpit' && window.activeCockpitSubtab === 'analytics' && window.isCockpitAnalyticsViewingToday && window.isCockpitAnalyticsViewingToday() && window.loadCockpitAnalytics) {
               loadCockpitAnalytics();
             }
+          } else if (msg.event === 'audit_event') {
+            if (typeof prependAuditLogRow === 'function') prependAuditLogRow(msg.data);
+            if (activeTab === 'operations' && currentOpSignalTab === 'logs') loadOperationLogs();
           }
         } catch(e) {}
       };
@@ -1875,12 +1902,17 @@
 
         // Feeds
         document.getElementById('set-primary-feed').value = cachedSettings.feeds?.primary_provider || 'BIQUOTE';
+        if (document.getElementById('set-twelvedata-key')) document.getElementById('set-twelvedata-key').value = cachedSettings.feeds?.twelvedata_api_key || '';
+        if (document.getElementById('set-finnhub-key')) document.getElementById('set-finnhub-key').value = cachedSettings.feeds?.finnhub_api_key || '';
 
         // LLM
         document.getElementById('set-llm-provider').value = cachedSettings.llm?.provider || 'openrouter';
         document.getElementById('set-llm-model').value = cachedSettings.llm?.model_name || 'google/gemini-2.0-flash-exp:free';
+        if (document.getElementById('set-llm-key')) document.getElementById('set-llm-key').value = cachedSettings.llm?.api_key || '';
 
-        // Shields
+        // Shields & Telegram
+        if (document.getElementById('set-tg-token')) document.getElementById('set-tg-token').value = cachedSettings.notifications?.telegram_bot_token || '';
+        if (document.getElementById('set-tg-chat')) document.getElementById('set-tg-chat').value = cachedSettings.notifications?.telegram_chat_id || '';
         document.getElementById('set-news-before').value = cachedSettings.shields?.news_blackout_before_min || 45;
         document.getElementById('set-news-after').value = cachedSettings.shields?.news_blackout_after_min || 15;
       } catch (e) {
@@ -1905,6 +1937,10 @@
         if (passVal && !passVal.includes('••••')) cachedSettings.broker.password = passVal;
 
         cachedSettings.feeds.primary_provider = document.getElementById('set-primary-feed').value;
+        const tdKey = document.getElementById('set-twelvedata-key')?.value;
+        if (tdKey && !tdKey.includes('••••')) cachedSettings.feeds.twelvedata_api_key = tdKey;
+        const fhKey = document.getElementById('set-finnhub-key')?.value;
+        if (fhKey && !fhKey.includes('••••')) cachedSettings.feeds.finnhub_api_key = fhKey;
         
         cachedSettings.llm.provider = document.getElementById('set-llm-provider').value;
         cachedSettings.llm.model_name = document.getElementById('set-llm-model').value;
@@ -2200,11 +2236,13 @@
     let currentOpSignalTab = 'active';
 
     async function loadOperationsData() {
+      const sigTab = currentOpSignalTab === 'logs' ? 'active' : currentOpSignalTab;
       await Promise.all([
         loadOperationsSummary(),
         loadRadarCards(),
         loadOpenPositions(),
-        loadSignals(currentOpSignalTab)
+        loadSignals(sigTab),
+        currentOpSignalTab === 'logs' ? loadOperationLogs() : refreshOperationLogsCount()
       ]);
     }
 
@@ -2509,6 +2547,8 @@
         document.getElementById('nav-signals-badge').innerText = actCount;
         document.getElementById('op-active-signals-count').innerText = actCount;
 
+        if (currentOpSignalTab === 'logs') return;
+
         if (sigs.length === 0) {
           container.innerHTML = `
             <div class="p-6 text-center text-gray-400 bg-dark-950 rounded border border-gray-800/60">
@@ -2610,18 +2650,165 @@
       }
     }
 
+    let opLogsTimer = null;
+
+    function escAuditHtml(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function debouncedLoadOpLogs() {
+      clearTimeout(opLogsTimer);
+      opLogsTimer = setTimeout(loadOperationLogs, 250);
+    }
+
+    function populateOpLogsSymbols() {
+      const sel = document.getElementById('op-logs-sym');
+      if (!sel) return;
+      const cur = sel.value || 'ALL';
+      const syms = Array.isArray(currentWatchlist) ? currentWatchlist : [];
+      sel.innerHTML = '<option value="ALL">Tüm Pariteler</option>' +
+        syms.map(s => `<option value="${escAuditHtml(s)}">${escAuditHtml(s)}</option>`).join('');
+      sel.value = [...sel.options].some(o => o.value === cur) ? cur : 'ALL';
+    }
+
+    function fmtLogTsi(iso) {
+      if (!iso) return '--';
+      return new Date(iso).toLocaleString('tr-TR', {
+        timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit'
+      });
+    }
+
+    function auditBadgeClass(cat, sev) {
+      if (sev === 'ERROR') return 'bg-red-950 text-red-300 border-red-800';
+      if (sev === 'WARN' || cat === 'RISK') return 'bg-amber-950 text-amber-300 border-amber-800';
+      if (cat === 'TRADE') return 'bg-emerald-950 text-emerald-300 border-emerald-800';
+      if (cat === 'SIGNAL') return 'bg-purple-950 text-purple-300 border-purple-800';
+      if (cat === 'SCAN') return 'bg-blue-950 text-blue-300 border-blue-800';
+      return 'bg-gray-900 text-gray-300 border-gray-700';
+    }
+
+    function prependAuditLogRow(ev) {
+      const logs = document.getElementById('event-logs');
+      if (!logs || !ev) return;
+      const div = document.createElement('div');
+      const sym = ev.symbol ? `[${ev.symbol}] ` : '';
+      div.className = ev.severity === 'WARN' ? 'text-amber-300' : (ev.category === 'TRADE' ? 'text-emerald-300' : '');
+      div.innerText = `[${fmtLogTsi(ev.ts)}] ${sym}${ev.summary}`;
+      logs.prepend(div);
+      while (logs.children.length > 30) logs.removeChild(logs.lastChild);
+    }
+
+    async function loadInitialCockpitLogs() {
+      try {
+        const res = await fetch('/api/v1/logs?limit=25');
+        const d = await res.json();
+        const logs = document.getElementById('event-logs');
+        if (!logs || !Array.isArray(d.items)) return;
+        if (d.items.length > 0) logs.innerHTML = '';
+        [...d.items].reverse().forEach(ev => prependAuditLogRow(ev));
+      } catch (e) {}
+    }
+
+    async function refreshOperationLogsCount() {
+      try {
+        const res = await fetch('/api/v1/logs?limit=1');
+        const d = await res.json();
+        const el = document.getElementById('op-sig-logs-count');
+        if (el && d.total !== undefined) el.innerText = d.total;
+      } catch (e) {}
+    }
+
+    async function loadOperationLogs() {
+      const container = document.getElementById('op-signals-container');
+      if (!container || currentOpSignalTab !== 'logs') return;
+      populateOpLogsSymbols();
+      const cat = document.getElementById('op-logs-cat')?.value || 'ALL';
+      const sym = document.getElementById('op-logs-sym')?.value || 'ALL';
+      const q = document.getElementById('op-logs-search')?.value?.trim() || '';
+      const params = new URLSearchParams({ limit: '100' });
+      if (cat !== 'ALL') params.set('category', cat);
+      if (sym !== 'ALL') params.set('symbol', sym);
+      if (q) params.set('q', q);
+
+      try {
+        const res = await fetch(`/api/v1/logs?${params.toString()}`);
+        const d = await res.json();
+        const countEl = document.getElementById('op-sig-logs-count');
+        if (countEl) countEl.innerText = d.total ?? (d.items || []).length;
+
+        const items = d.items || [];
+        if (items.length === 0) {
+          container.innerHTML = `<div class="p-6 text-center text-gray-400 bg-dark-950 rounded border border-gray-800/60">Bu filtrede log kaydı bulunamadı.</div>`;
+          return;
+        }
+        container.innerHTML = items.map(ev => {
+          const badge = auditBadgeClass(ev.category, ev.severity);
+          const uidBtn = ev.signal_uid
+            ? `<button type="button" onclick="showSignalTimeline('${escAuditHtml(ev.signal_uid)}')" class="text-[10px] font-mono bg-dark-900 hover:bg-gray-800 text-blue-400 px-1.5 py-0.5 rounded border border-gray-800">${escAuditHtml(ev.signal_uid)}</button>`
+            : '';
+          const detStr = ev.details && Object.keys(ev.details).length
+            ? `<details class="mt-1"><summary class="text-[10px] text-gray-500 cursor-pointer hover:text-gray-300">Detay</summary><pre class="text-[10px] text-gray-400 bg-dark-900 p-1.5 rounded mt-1 overflow-x-auto font-mono">${escAuditHtml(JSON.stringify(ev.details, null, 2))}</pre></details>`
+            : '';
+          return `
+            <div class="bg-dark-950 border border-gray-800 rounded p-2.5 text-xs space-y-1">
+              <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[10px] font-bold px-1.5 py-0.5 rounded border ${badge}">${escAuditHtml(ev.category)}</span>
+                  <span class="text-[10px] font-mono text-gray-400">${escAuditHtml(ev.event_type)}</span>
+                  ${ev.symbol ? `<span class="font-bold text-gray-100 font-num">${escAuditHtml(ev.symbol)}</span>` : ''}
+                  ${uidBtn}
+                </div>
+                <span class="text-[10px] text-gray-400 font-num">${fmtLogTsi(ev.ts)} TSİ</span>
+              </div>
+              <div class="text-gray-200">${escAuditHtml(ev.summary)}</div>
+              ${detStr}
+            </div>`;
+        }).join('');
+      } catch (e) {
+        console.error('Loglar yüklenemedi:', e);
+      }
+    }
+
+    async function showSignalTimeline(signalUid) {
+      const container = document.getElementById('op-signals-container');
+      if (!container) return;
+      try {
+        const res = await fetch(`/api/v1/logs/timeline/${encodeURIComponent(signalUid)}`);
+        const d = await res.json();
+        const rows = (d.items || []).map(ev =>
+          `<div class="flex justify-between gap-2 text-[11px] py-1 border-b border-gray-800/60">
+             <span><strong class="text-blue-300 font-mono">${escAuditHtml(ev.event_type)}</strong> — ${escAuditHtml(ev.summary)}</span>
+             <span class="text-gray-400 font-num shrink-0">${fmtLogTsi(ev.ts)}</span>
+           </div>`
+        ).join('') || '<div class="text-gray-500 text-xs">Zaman çizelgesi kaydı yok.</div>';
+        const box = document.createElement('div');
+        box.className = 'bg-blue-950/30 border border-blue-800 rounded p-2.5 mb-2 space-y-1';
+        box.innerHTML = `<div class="flex justify-between items-center text-xs font-bold text-blue-300">
+          <span>Sinyal Yaşam Çizelgesi: ${escAuditHtml(signalUid)}</span>
+          <button onclick="this.closest('div').parentElement.remove()" class="text-gray-400 hover:text-white">✕</button>
+        </div>${rows}`;
+        container.prepend(box);
+      } catch (e) {}
+    }
+
     function switchOpSignalsTab(tab) {
       currentOpSignalTab = tab;
-      const actBtn = document.getElementById('op-sigtab-active');
-      const cloBtn = document.getElementById('op-sigtab-closed');
-      if (tab === 'active') {
-        actBtn.className = "px-2 py-0.5 rounded font-bold bg-blue-600 text-white";
-        cloBtn.className = "px-2 py-0.5 rounded text-gray-400 hover:text-white";
-      } else {
-        cloBtn.className = "px-2 py-0.5 rounded font-bold bg-blue-600 text-white";
-        actBtn.className = "px-2 py-0.5 rounded text-gray-400 hover:text-white";
-      }
-      loadSignals(tab);
+      const tabs = {
+        active: document.getElementById('op-sigtab-active'),
+        closed: document.getElementById('op-sigtab-closed'),
+        logs: document.getElementById('op-sigtab-logs'),
+      };
+      Object.entries(tabs).forEach(([k, el]) => {
+        if (!el) return;
+        el.className = k === tab
+          ? "px-2 py-0.5 rounded font-bold bg-blue-600 text-white"
+          : "px-2 py-0.5 rounded text-gray-400 hover:text-white";
+      });
+      const toolbar = document.getElementById('op-logs-toolbar');
+      if (toolbar) toolbar.classList.toggle('hidden', tab !== 'logs');
+      if (tab === 'logs') loadOperationLogs();
+      else loadSignals(tab);
     }
 
     async function toggleOpAutopilot() {
@@ -2648,7 +2835,13 @@
       try {
         const res = await fetch('/api/v1/autopilot/scan-now', { method: 'POST' });
         const d = await res.json();
-        logEvent(`Şimdi Tara tamamlandı: ${d.candidates_scanned} parite tarandı, ${d.signals_created} sinyal üretildi.`);
+        if (d.status === 'busy') {
+          logEvent('Şimdi Tara atlandı: arka plan tarama döngüsü şu an çalışıyor.');
+        } else if (d.status === 'circuit_breaker_active' && d.signals_created === undefined) {
+          logEvent(d.message || 'Günlük devre kesici kilitli; açık işlemler izlenmeye devam ediyor.');
+        } else {
+          logEvent(`Şimdi Tara tamamlandı: ${d.candidates_scanned ?? 0} parite tarandı, ${d.signals_created ?? 0} sinyal üretildi.`);
+        }
         await loadOperationsData();
       } catch (e) {
         alert("Tarama hatası: " + e);
@@ -3492,6 +3685,7 @@
       fetchLiveMarketData(true);
       fetchPositions();
       connectWS();
+      await loadInitialCockpitLogs();
       loadOperationsData();
       if (window.loadCockpitAnalytics) loadCockpitAnalytics();
 

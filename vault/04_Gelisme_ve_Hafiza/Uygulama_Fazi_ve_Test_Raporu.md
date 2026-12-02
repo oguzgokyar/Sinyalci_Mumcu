@@ -8,8 +8,8 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
 # Uygulama Fazı ve Test Doğrulama Raporu
 
 - durum:: tamamlandi
-- toplam_test:: 533_passed
-- son_guncelleme:: 2026-11-30_sweep_choch_tam_gecis (master 533 passed)
+- toplam_test:: 549_passed
+- son_guncelleme:: 2026-12-01_kokpit_canli_durum_ve_analizler_sekmeleri (master 549 passed)
 - kod_kapsami:: tum_moduller_tdd_ile_dogrulandi
 - dal_smc_v2:: 515_passed (dal `smc-v2`, birleştirilmedi; +40 `test_smc_v2.py`, `test_score_symbol.py`, H4 portu, zincir giriş/R bandı testleri; `golden_cycle.json` değişmedi)
 - dal_exp_permanent_edge:: 528_passed (dal `exp/permanent-edge`, birleştirilmedi; +45 `test_market_tf.py`, `test_lot_and_atr_sl.py`, `test_chain_ab_flags.py`, `test_sweep_reversal.py`, `test_sweep_integration.py`)
@@ -47,7 +47,11 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
    - TradingView Lightweight Charts grafikli, 6 sekmeli (Kokpit, İşlemler, Strateji, Ayarlar, Bilgi Bankası, Backtest Lab) Web Arayüzü (`ui/index.html`, `ui/bt.js`).
 
 ## 2. Test Sonuçları
-toplam_test:: 533_passed
+toplam_test:: 549_passed
+
+> 01.12 Canlı Kokpit alt sekmeleri (`Canlı Durum` + `Analizler`, `master`, +4 test, 545 → 549 passed): `src/storage/db_manager.py` (`get_trades_opened_between`, `get_signals_between`), `src/execution/cockpit_analytics.py` (`build_cockpit_analytics`), `src/api/routes.py` (`GET /api/v1/cockpit/analytics`), `ui/cockpit_analytics.js` ve `ui/index.html` (`<!-- Metric Cards -->` korundu, `#cockpit-subtab-live` + `#cockpit-subtab-analytics` + chart gizli sekme resize koruması). Testler: `tests/test_cockpit_analytics.py` (4). Bkz. [[04_Gelisme_ve_Hafiza/Kokpit_Analizler_Sekmesi_2026-12-01]].
+
+> 30.11 İşlem Loglama Mimarisi, "Üretilen Sinyaller → Loglar" sekmesi & Ayar/Bağlantı doğrulaması (`master`, +12 test, 533 → 545 passed): `src/storage/db_manager.py` (`audit_events` tablosu + indeksler + filtreli sorgu + timeline + pruning), `src/storage/event_logger.py` (`AuditLogger` + akıllı `ScanDiffTracker`), `AutopilotEngine` / `routes.py` / `main.py` (`audit_event` WS yayını, `/api/v1/logs`, `/logs/timeline/{uid}`, `/logs/export`), `ui/index.html` (`#op-sigtab-logs`, `#op-logs-toolbar`, Kokpit kalıcı loglar, `Şimdi Tara` `busy` düzeltmesi, `#tab-settings` pasif rozetler + eksik form bağları) ve `SettingsManager.test_connection` gerçek doğrulamaları. Testler: `test_audit_logging.py` (6), `test_audit_api.py` (2), `test_ui_audit_panel.py` (2), `test_settings_connection.py` (2). Bkz. [[04_Gelisme_ve_Hafiza/Sistem_Kontrol_ve_Loglama_Mimarisi_2026-11-30]].
 
 > 30.11 Yeni mimariye tam geçiş (`master` ← `exp/permanent-edge`, 533 passed): `Sweep + CHoCH` (`r_min_atr=1.0`, `r_max_atr=4.5`), yapısal SL, `%1` risk bazlı dinamik lot ve `closed_only=True` canlıya alındı (`chain_experiment_config` + `reentry_cooldown_min=15.0`); `ScreenerCandidate.strategy_core` + `score_breakdown`, `decision_chain.stages_with_rules` (`notes=[]`), `strategy_changelog.json` ve Kokpit `#cockpit-chain-card` (`ui/index.html`) güncellendi (`tests/test_decision_chain.py::test_stages_with_rules_sweep_reversal_closes_legacy_notes`). Bkz. [[04_Gelisme_ve_Hafiza/Kalici_Cozum_Ablasyon_ve_Sweep_CHoCH_2026-11-30]].
 

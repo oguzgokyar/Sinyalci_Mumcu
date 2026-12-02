@@ -66,6 +66,7 @@ async def background_market_ticker():
             if tick_count % 30 == 1:
                 try:
                     await asyncio.to_thread(autopilot_engine.update_daily_ledger)
+                    await asyncio.to_thread(autopilot_engine.db.prune_audit_events)
                 except Exception as e:
                     print(f"Daily ledger update error: {e}")
             if tick_count % 15 == 0:
@@ -108,10 +109,20 @@ async def background_market_ticker():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    loop = asyncio.get_running_loop()
+
+    def _emit_audit_ws(row: dict):
+        try:
+            loop.call_soon_threadsafe(lambda r=row: asyncio.create_task(ws_hub.broadcast("audit_event", r)))
+        except RuntimeError:
+            pass
+
+    autopilot_engine.audit_logger.on_event = _emit_audit_ws
     # Start live WebSocket feed & calendar worker
     await live_engine.start()
     task = asyncio.create_task(background_market_ticker())
     yield
+    autopilot_engine.audit_logger.on_event = None
     task.cancel()
     try:
         await task

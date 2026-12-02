@@ -104,3 +104,21 @@ Kârlı işlem puanı: 10 → 8 (zarar artık yüksek güvenle ölçüldü) → 
 | Net beklenti | −0,065R | −0,05…+0,03R |
 | Yıllık toplam R | ≈ −150R | −30…+20R |
 | Kapıyı geçen model olasılığı | — | ~%15–25 |
+
+## SMC v2 uygulama planı (28.11 23:40, onay bekliyor)
+- Plan: `.hermes/plans/2026-11-28_234001-smc-v2-tek-zincir.md` (rev4'ün yerine geçen uygulanabilir plan; `legacy|smc` seçici yok).
+- Kurulum (ön kayıtlı): H4 son kırılım yönü → H1 aynı yönde en son kırılım (≤48 mum) → bacağın OB'si (zorunlu) → OB'ye en yakın FVG (≥0,3 ATR) → canlı fiyat FVG içinde, ilk dönüş → SL = OB uzak kenarı ∓ 0,1 ATR, R bandı 0,5–3 ATR, TP 2R; lot risk bazlı (%1).
+- Yalnızca kapanmış mumlar; önek (lookahead) testi taslakta 40/40 geçti; değerlendirme ~0,8 ms.
+- `score_bars` + SMA/EMA/RSI + `structure_engine`/`fvg_engine`/`SetupScorer` silinir (INVARIANT 8).
+- Lab: `HistoricalMarket.bars_h4`, günlük v2, `bt.py compare-runs 18 <id>`; kapı G1 (Δ üst GA ≥ 0, maliyet/R ve işlem/gün < BASE), G2 (rastgeleye göre alt GA > 0 = kenar).
+- Commit'ler: `907c1de` (önceki oturum UI + notlar), `8d12b28` (tek zincir + Strateji + P0).
+
+- 29.11 ön ölçüm: [[04_Gelisme_ve_Hafiza/Kiyas_Mevcut_Zincir_vs_SMC_v2_2026-11-29]] — v2 işlem başına belirsiz (Δ −0,041R [−0,173; +0,088]); toplam kayıp/düşüş ~10 kat az.
+
+## Çoklu pipeline değerlendirmesi (29.11, karar bekliyor)
+Soru: biri geliştirilip test edilirken diğeri canlı otopilotta çalışsın.
+- M1 Sürümlü tek zincir: canlı = `master`, geliştirme = `smc-v2` dalı + Lab; kapıdan geçen sürüm canlının yerine geçer. INVARIANT 8 ile tam uyumlu (şu anki plan).
+- M2 Test örneği (staging): ayrı worktree + ayrı port (:8001) + ayrı `SINYALCI_SQLITE_PATH/DUCKDB_PATH/SETTINGS_FILE/JOURNAL_DIR`, kendi paper kasası; canlı veriyle ileri test. Her örnekte tek zincir; INVARIANT 8 "örnek başına tek zincir, emir yetkisi tek örnekte" diye netleştirilmeli.
+- M3 Aynı süreçte gölge zincir / M4 iki zincirin aynı kasada emir açması: INVARIANT 8 ihlali → önerilmez.
+- Kaynak: 2 çekirdek, ~780 MB boş RAM; canlı uvicorn ~100 MB; sunucuda eski kopyalar da çalışıyor (`/opt/data/Sinyalciv2`, `/opt/data/Sinyalci_Forex` dashboard'ları).
+- İstatistik: v2 ~0,5 işlem/gün → 3 ayda ~45 işlem; ileri test kenar kanıtlamaz, uygulama/parite doğrular. Kanıt Lab'den.
