@@ -77,6 +77,10 @@ REASONS: Dict[str, Tuple[str, str]] = {
 # Sweep+CHoCH çekirdeğinin kurulum adımı kodları (sweep_reversal.evaluate → reason başı)
 SWEEP_SETUP_CODES = ("NO_DATA", "NO_ZONE", "WAIT_ZONE", "R_BAND")
 
+SWEEP_SETUP_PLAIN = ("Fiyatın önceki bir dip/tepedeki stopları süpürüp geri kapanması (Sweep) ve ardından "
+                     "ters yöndeki son yapının kapanışla kırılması (CHoCH) aranır. Kurulum hazırsa puan 85 olur; "
+                     "75'in altı işlem açmaz.")
+
 
 def stage_of(code: str) -> str:
     return REASONS.get(code, ("shields", code))[0]
@@ -251,11 +255,11 @@ def stages_with_rules(p: Dict[str, Any]) -> List[Dict[str, Any]]:
     )
     signal_rule = (
         (f"SL yapısal (sweep fitili + 0,25 ATR arkası, R bandı {p.get('r_min_atr', 1.0):g}–{p.get('r_max_atr', 4.5):g} ATR) · "
-         f"hedef {p['tp_r']:g}R · sinyal ömrü {p['signal_ttl_min']} dk")
+         f"hedef {p['tp_r']:g}R · sinyal ömrü {_ttl_text(p)}")
         if is_struct_sl else
         (f"SL sabit: FX {round(sl['FX'] * 10000, 1):g} pip, JPY {round(sl['JPY'] * 100, 1):g} pip, "
          f"XAU {sl['XAU']:g} $, NAS {sl['NAS']:g} puan · hedef {p['tp_r']:g}R · "
-         f"sinyal ömrü {p['signal_ttl_min']} dk")
+         f"sinyal ömrü {_ttl_text(p)}")
     )
     lot_txt = f"Lot dinamik (işlem başı %{p['risk_pct']:g} risk / SL)" if is_risk_lot else f"İşlem başı risk %{p['risk_pct']:g}"
 
@@ -270,8 +274,17 @@ def stages_with_rules(p: Dict[str, Any]) -> List[Dict[str, Any]]:
         "order": "Paper işlem (gerçek hesap bağlı değil)",
     }
     return [{**s, "rule": rules[s["id"]],
+             "plain": SWEEP_SETUP_PLAIN if (is_sweep and s["id"] == "setup") else s["plain"],
              "notes": [] if (is_sweep and is_struct_sl) else STAGE_NOTES.get(s["id"], [])}
             for s in STAGES]
+
+
+def _ttl_text(p: Dict[str, Any]) -> str:
+    """Varsayılan sinyal ömrü + ondan farklı sembol ömürleri: '60 dk (NAS100 15 dk, XAUUSD 15 dk, ...)'."""
+    base = p["signal_ttl_min"]
+    by = {k: v for k, v in sorted((p.get("signal_ttl_by_symbol") or {}).items()) if v != base}
+    extra = ", ".join(f"{k} {v:g} dk" for k, v in by.items())
+    return f"{base:g} dk" + (f" ({extra})" if extra else "")
 
 
 def recent_decisions(signals: List[Dict[str, Any]], trades: List[Dict[str, Any]],

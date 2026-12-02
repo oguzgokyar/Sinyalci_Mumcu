@@ -1007,6 +1007,7 @@ class AutopilotEngine:
             "risk_pct": self.risk_pct,
             "daily_dd_limit_pct": self.daily_drawdown_limit_pct,
             "signal_ttl_min": self.signal_cfg.default_ttl_min,
+            "signal_ttl_by_symbol": dict(self.signal_cfg.ttl_min_by_symbol),
             "autopilot_enabled": self.enabled,
         }
 

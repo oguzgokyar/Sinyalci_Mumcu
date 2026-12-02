@@ -141,3 +141,21 @@ def test_saving_chain_config_clears_lock(tmp_path):
 def test_missing_chain_config_is_not_an_error(tmp_path):
     eng, _ = _make(tmp_path)
     assert eng.exp_cfg_error is None and eng.exp_cfg.strategy_core == "legacy"
+
+
+# ---------- 8) Strateji sayfası metinleri ----------
+
+def test_sweep_setup_plain_text_and_symbol_ttl(tmp_path):
+    eng, _ = _make(tmp_path)
+    eng.save_chain_experiment_config(SWEEP_CFG)
+    eng.signal_cfg = eng.signal_cfg.model_copy(update={"default_ttl_min": 60,
+                                                       "ttl_min_by_symbol": {"XAUUSD": 15, "EURUSD": 60}})
+    st = {s["id"]: s for s in chain.stages_with_rules(eng.chain_params())}
+    assert "CHoCH" in st["setup"]["plain"] and "RSI" not in st["setup"]["plain"]
+    assert "sinyal ömrü 60 dk (XAUUSD 15 dk)" in st["signal"]["rule"]
+
+
+def test_legacy_setup_plain_text_kept(tmp_path):
+    eng, _ = _make(tmp_path)
+    st = {s["id"]: s for s in chain.stages_with_rules(eng.chain_params())}
+    assert st["setup"]["plain"] == next(s for s in chain.STAGES if s["id"] == "setup")["plain"]
