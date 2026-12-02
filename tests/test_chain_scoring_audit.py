@@ -94,3 +94,23 @@ def test_base_code_legacy_unchanged():
 def test_sweep_insufficient_bars_trace_is_no_data():
     c = se.score_bars("EURUSD", _flat_bars(30), now=NOW, exp_cfg=SWEEP_CFG, live_price=1.081)
     assert c.price > 0 and chain.base_code(c) == "NO_DATA"
+
+
+# ---------- 4) sinyal bölge anahtarını taşır ----------
+
+def test_signal_stores_zone_key(tmp_path):
+    eng, db = _make(tmp_path)
+    eng.toggle_autopilot(False)
+    c = _c("GBPUSD", ob_top=1.3110, ob_bottom=1.3090, ob_created_at="2026-11-25T08:00:00+00:00")
+    eng.screener.next_candidates = [c]
+    asyncio.run(eng.run_cycle())
+    sig = db.get_signals(limit=1)[0]
+    assert sig["zone_key"] == AutopilotEngine.zone_key(c)
+
+
+def test_zone_used_by_key(tmp_path):
+    eng, _ = _make(tmp_path)
+    key = "GBPUSD|BUY|2026-11-25T08:00:00+00:00|1.311|1.309"
+    assert eng.zone_used_by_key(key) is False and eng.zone_used_by_key(None) is False
+    eng._mark_zone_traded(key)
+    assert eng.zone_used_by_key(key) is True

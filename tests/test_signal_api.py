@@ -220,3 +220,43 @@ def test_manual_execute_works_when_autopilot_off(api):
     sid = _sig(db)
     prices["GBPUSD"] = 1.3101
     assert client.post(f"/api/v1/signals/{sid}/execute").json()["status"] == "ok"
+
+
+# ---------- Elle uygulama: bölge başına tek işlem (otopilotla aynı ZONE_USED kuralı) ----------
+
+ZKEY = "GBPUSD|BUY|2026-11-25T08:00:00+00:00|1.311|1.309"
+
+
+def _zone_sig(db):
+    exp = (datetime.now(timezone.utc) + timedelta(minutes=30)).isoformat()
+    return db.record_signal(symbol="GBPUSD", direction="BUY", entry_price=1.3100, stop_loss=1.3080,
+                            take_profit_1=1.3140, take_profit_2=1.3180, score=85, reason="t",
+                            expires_at=exp, zone_key=ZKEY)
+
+
+def test_manual_execute_blocks_used_zone(api):
+    client, db, engine, prices = api
+    sid = _zone_sig(db)
+    engine._mark_zone_traded(ZKEY)
+    prices["GBPUSD"] = 1.3101
+    r = client.post(f"/api/v1/signals/{sid}/execute").json()
+    assert r["status"] == "error" and r["code"] == "ZONE_USED"
+    assert db.get_open_trades() == []
+    assert db.get_signal(sid)["status"] == "ACTIVE"
+
+
+def test_manual_execute_marks_zone_traded(api):
+    client, db, engine, prices = api
+    sid = _zone_sig(db)
+    prices["GBPUSD"] = 1.3101
+    r = client.post(f"/api/v1/signals/{sid}/execute").json()
+    assert r["status"] == "ok"
+    assert ZKEY in engine.traded_zones
+
+
+def test_manual_execute_without_zone_key_still_works(api):
+    client, db, engine, prices = api
+    sid = _sig(db)
+    prices["GBPUSD"] = 1.3101
+    assert client.post(f"/api/v1/signals/{sid}/execute").json()["status"] == "ok"
+    assert engine.traded_zones == {} or all("GBPUSD" not in k for k in engine.traded_zones)

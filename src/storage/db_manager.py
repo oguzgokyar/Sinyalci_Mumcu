@@ -94,6 +94,7 @@ class DatabaseManager:
                 "ALTER TABLE signals ADD COLUMN expires_at TEXT;",
                 "ALTER TABLE signals ADD COLUMN invalidation_reason TEXT;",
                 "ALTER TABLE signals ADD COLUMN setup_miss_count INTEGER NOT NULL DEFAULT 0;",
+                "ALTER TABLE signals ADD COLUMN zone_key TEXT;",
             ):
                 try:
                     conn.execute(ddl)
@@ -409,7 +410,8 @@ class DatabaseManager:
         timeframe: str = "H1",
         ml_prob: float = 0.0,
         signal_uid: Optional[str] = None,
-        expires_at: Optional[str] = None
+        expires_at: Optional[str] = None,
+        zone_key: Optional[str] = None,
     ) -> int:
         now_dt = self.clock.now()
         now_str = now_dt.isoformat()
@@ -436,10 +438,10 @@ class DatabaseManager:
                 INSERT INTO signals (
                     symbol, timeframe, direction, entry_price, stop_loss,
                     take_profit_1, take_profit_2, score, ml_prob, reason, status, created_at, signal_uid,
-                    expires_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?)
+                    expires_at, zone_key
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?, ?)
             """, (symbol, timeframe, direction, entry_price, stop_loss,
-                  take_profit_1, take_profit_2, score, ml_prob, reason, now_str, signal_uid, expires_at))
+                  take_profit_1, take_profit_2, score, ml_prob, reason, now_str, signal_uid, expires_at, zone_key))
             conn.commit()
             return cursor.lastrowid or 0
 

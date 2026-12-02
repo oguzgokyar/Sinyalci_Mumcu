@@ -2,6 +2,7 @@ import asyncio
 import json
 import uuid
 from datetime import datetime, timezone, timedelta
+from types import SimpleNamespace
 from typing import List, Dict, Any, Optional, Tuple
 from pydantic import BaseModel, Field
 
@@ -379,6 +380,18 @@ class AutopilotEngine:
                 if chain.zones_overlap(cur_span, (bot_s, top_s)) >= ratio:
                     return True
         return False
+
+    def zone_used_by_key(self, zkey: Optional[str]) -> bool:
+        """Sinyalde saklı bölge anahtarıyla ZONE_USED kontrolü (elle uygulama; otopilotla aynı kural)."""
+        if not zkey:
+            return False
+        parts = zkey.split("|")
+        try:
+            top, bottom = float(parts[3]), float(parts[4])
+        except (IndexError, ValueError):
+            return zkey in self.traded_zones
+        probe = SimpleNamespace(ticker=parts[0], setup=parts[1], ob_top=top, ob_bottom=bottom)
+        return self._is_zone_used(probe, zkey)
 
     def save_chain_experiment_config(self, cfg: ChainExperimentConfig) -> ChainExperimentConfig:
         self.db.set_kv(CHAIN_EXP_KV_KEY, cfg.model_dump_json())
@@ -1105,7 +1118,7 @@ class AutopilotEngine:
                 symbol=cand.ticker, direction=direction, entry_price=price, stop_loss=sl,
                 take_profit_1=tp1, take_profit_2=tp2, score=cand.score, reason=cand.reason,
                 timeframe=cand.timeframe, ml_prob=round(cand.score / 100.0, 2),
-                signal_uid=signal_uid, expires_at=expires_at
+                signal_uid=signal_uid, expires_at=expires_at, zone_key=zkey
             )
             # record_signal geçerli ACTIVE sinyali yeniden döndürebilir: işlem o sinyalin uid'ine bağlanır
             sig_row = self.db.get_signal(sig_id) or {}

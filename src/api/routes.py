@@ -371,6 +371,9 @@ def execute_signal(signal_id: int, force: bool = Query(False)):
     from src.execution import decision_chain as chain
     sym = target["symbol"].upper()
     shield = autopilot_engine.entry_shield_block(sym, autopilot_engine.clock.now())
+    zkey = target.get("zone_key")
+    if not shield and autopilot_engine.zone_used_by_key(zkey):
+        shield = ("ZONE_USED", None)
     open_trades = autopilot_engine.db.get_open_trades()
     code, detail = shield if shield else (
         autopilot_engine.risk_lock_block(sym, {t["symbol"] for t in open_trades}, len(open_trades),
@@ -414,6 +417,8 @@ def execute_signal(signal_id: int, force: bool = Query(False)):
     trade_id = autopilot_engine.open_paper_trade(target["symbol"], target["direction"], live,
                                                  target["stop_loss"], target["take_profit_1"], sig_uid, signal_id,
                                                  source="manual")
+    if zkey:
+        autopilot_engine._mark_zone_traded(zkey)
     autopilot_engine.audit_logger.log(
         "SIGNAL", "SIGNAL_EXECUTED",
         f"{target['symbol']} sinyali elle işleme dönüştürüldü (Trade #{trade_id} @ {live})",
