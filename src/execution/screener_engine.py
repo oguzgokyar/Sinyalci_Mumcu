@@ -16,6 +16,8 @@ from src.ml.setup_scorer import SetupFeatures
 # Zincirin kurulum puanı ağırlıkları (Strateji sayfası buradan okur; tek kaynak)
 SCORE_WEIGHTS = {"trend": 20, "pullback": 15, "rsi": 15, "order_block": 25, "fvg": 15, "displacement": 10}
 DIRECTION_MIN_SCORE = 60  # bu puanın altında yön (BUY/SELL) verilmez
+# Sweep+CHoCH çekirdeğinin aşama puanları (toplam 85 = giriş hazır; MIN_SIGNAL_SCORE 75)
+SWEEP_WEIGHTS = {"sweep_choch": 40, "confirm": 20, "r_band": 25}
 
 
 class ScreenerCandidate(BaseModel):
@@ -101,12 +103,13 @@ def score_bars(ticker: str, bars: List[OHLCVBar], timeframe: TimeFrame = TimeFra
         p = sr.Params(r_min_atr=exp_cfg.r_min_atr, r_max_atr=exp_cfg.r_max_atr)
         ev = sr.evaluate(c_bars, live_price=px, params=p, entry_mode=exp_cfg.entry_mode)
         ok = ev.code is None and ev.direction in ("BUY", "SELL")
-        score = 85 if ok else (40 if ev.code in ("WAIT_ZONE", "R_BAND") else (20 if ev.code == "NO_ZONE" else 0))
+        # Puan = kırılımın toplamı (tek kaynak): NO_DATA/NO_ZONE 0, WAIT_ZONE 40, R_BAND 60, hazır 85
         bd = {
-            "sweep_choch": 40 if ev.code not in ("NO_DATA", "NO_ZONE") else 0,
-            "confirm": 20 if ev.code not in ("NO_DATA", "NO_ZONE", "WAIT_ZONE") else 0,
-            "r_band": 25 if ev.code is None else 0,
+            "sweep_choch": SWEEP_WEIGHTS["sweep_choch"] if ev.code in (None, "WAIT_ZONE", "R_BAND") else 0,
+            "confirm": SWEEP_WEIGHTS["confirm"] if ev.code in (None, "R_BAND") else 0,
+            "r_band": SWEEP_WEIGHTS["r_band"] if ev.code is None else 0,
         }
+        score = sum(bd.values())
         dec = 2 if ("XAU" in ticker.upper() or "NAS" in ticker.upper() or "TEC" in ticker.upper()) else 5
         return ScreenerCandidate(
             ticker=ticker.upper(),

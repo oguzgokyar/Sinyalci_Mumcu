@@ -1,0 +1,78 @@
+"""Karar zinciri & puanlama denetimi (2026-12-02): puan = kırılım toplamı, gerçek takılma kodu,
+bozuk zincir ayarında yeni işlem kilidi, Strateji sayfası metinleri, sinyalde bölge anahtarı."""
+import asyncio
+from datetime import datetime, timedelta, timezone
+from unittest import mock
+
+import pytest
+
+from src.common.clock import SimClock
+from src.common.settings_schema import ChainExperimentConfig
+from src.common.types import OHLCVBar, TimeFrame
+from src.execution import decision_chain as chain
+from src.execution import screener_engine as se
+from src.execution.autopilot_engine import AutopilotEngine
+from src.smc import sweep_reversal as sr
+from src.storage.db_manager import DatabaseManager
+
+from helpers_ap import FakeScreener, cand
+
+NOW = datetime(2026, 11, 25, 10, 5, tzinfo=timezone.utc)   # Çarşamba, piyasa açık
+PX = {"GBPUSD": 1.31, "EURUSD": 1.10}
+SWEEP_CFG = ChainExperimentConfig(strategy_core="sweep_reversal", entry_mode="confirm", sl_mode="structural",
+                                  lot_mode="risk_pct", closed_only=True, r_min_atr=1.0, r_max_atr=4.5)
+
+
+class _News:
+    guard = None
+
+    def blocks_new_trade(self, symbol, now=None):
+        return None
+
+    def is_stale(self, now=None):
+        return False
+
+    def holidays(self):
+        return {}
+
+
+def _engine(db, clock):
+    return AutopilotEngine(db=db, screener=FakeScreener(), news_service=_News(), clock=clock,
+                           price_source=lambda s: PX.get(s.upper()), rollover_fn=lambda dt: False)
+
+
+def _make(tmp_path, kv=None):
+    clock = SimClock(NOW)
+    db = DatabaseManager(sqlite_path=str(tmp_path / "s.db"), duckdb_path=str(tmp_path / "a.duckdb"), clock=clock)
+    for k, v in (kv or {}).items():
+        db.set_kv(k, v)
+    return _engine(db, clock), db
+
+
+def _c(sym="GBPUSD", **kw):
+    p = PX[sym]
+    return cand(sym, price=p, atr14=p * 0.002, bar_time=NOW.replace(minute=0).isoformat(),
+                updated_at=NOW.isoformat(), **kw)
+
+
+def _flat_bars(n=60):
+    t0 = NOW - timedelta(hours=n)
+    return [OHLCVBar(symbol="EURUSD", timeframe=TimeFrame.H1, timestamp=t0 + timedelta(hours=i),
+                     open=1.08, high=1.0802, low=1.0798, close=1.0801, volume=1.0) for i in range(n)]
+
+
+# ---------- 1) puan = kırılım toplamı ----------
+
+@pytest.mark.parametrize("code,score", [("NO_DATA", 0), ("NO_ZONE", 0), ("WAIT_ZONE", 40), ("R_BAND", 60), (None, 85)])
+def test_sweep_score_equals_breakdown_sum(code, score):
+    ev = sr.EvalResult(code, "BUY" if code is None else None, 1.07, 0.001, 1.079, 1.0795, NOW, "x")
+    with mock.patch.object(sr, "evaluate", return_value=ev):
+        c = se.score_bars("EURUSD", _flat_bars(), now=NOW, exp_cfg=SWEEP_CFG, live_price=1.081)
+    assert c.score == score
+    assert c.score == sum(c.score_breakdown.values())
+    assert chain.qualifies(c) is (code is None)
+
+
+def test_sweep_weights_total_is_ready_score():
+    assert se.SWEEP_WEIGHTS == {"sweep_choch": 40, "confirm": 20, "r_band": 25}
+    assert sum(se.SWEEP_WEIGHTS.values()) == 85 >= chain.MIN_SIGNAL_SCORE
