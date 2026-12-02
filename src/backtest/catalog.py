@@ -59,6 +59,8 @@ CATALOG = [
      "flag": "chain_experiment_config", "b_kv": _exp(strategy_core="sweep_reversal", entry_mode="confirm", sl_mode="structural", lot_mode="risk_pct", closed_only=True)},
     {"code": "P3B", "title": "Sweep + CHoCH dönüşü (FVG geri çekilme)", "kind": "performance",
      "flag": "chain_experiment_config", "b_kv": _exp(strategy_core="sweep_reversal", entry_mode="retest", sl_mode="structural", lot_mode="risk_pct", closed_only=True)},
+    {"code": "E19", "title": "Sweep+CHoCH R bandı 3,0–5,0 ATR (canlı 1,0–4,5)", "kind": "performance",
+     "flag": "chain_experiment_config", "b_kv": _exp(strategy_core="sweep_reversal", entry_mode="confirm", sl_mode="structural", lot_mode="risk_pct", closed_only=True, r_min_atr=3.0, r_max_atr=5.0)},
 ]
 
 
