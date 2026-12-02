@@ -42,6 +42,22 @@ def _telegram(text: str) -> None:
         print("Telegram:", json.loads(r.read()).get("ok"))
 
 
+def _live_exp_cfg():
+    """state.exp_cfg taşımayan eski günlükler için canlı zincir ayarı (salt okunur; yoksa/bozuksa None)."""
+    import sqlite3
+    from src.common.settings_schema import ChainExperimentConfig
+    db_path = os.environ.get("SINYALCI_SQLITE_PATH") or str(ROOT / "data" / "sinyalci.db")
+    try:
+        con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        try:
+            row = con.execute("SELECT value FROM system_kv WHERE key = 'chain_experiment_config'").fetchone()
+        finally:
+            con.close()
+        return ChainExperimentConfig.model_validate_json(row[0]) if row and row[0] else None
+    except Exception:
+        return None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--day", default=(datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%d"))
@@ -52,12 +68,12 @@ def main():
     if not f.exists():
         rep = {"file": str(f), "ok": False, "error": "günlük dosyası yok", "records": 0, "candidates": 0, "mismatches": []}
     else:
-        rep = check_file(f)
+        rep = check_file(f, exp_cfg=_live_exp_cfg())
     rep["day"], rep["checked_at"] = a.day, datetime.now(timezone.utc).isoformat()
     out = journal_dir() / f"check_{a.day}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(rep, ensure_ascii=False, indent=1, default=str))
-    print(json.dumps({k: rep[k] for k in ("day", "ok", "records", "candidates")} | {"mismatch": len(rep["mismatches"])},
+    print(json.dumps({k: rep.get(k) for k in ("day", "ok", "records", "candidates", "skipped_no_cfg")} | {"mismatch": len(rep["mismatches"])},
                      ensure_ascii=False))
     if not rep["ok"] and a.telegram and not a.no_telegram:
         first = rep["mismatches"][0] if rep["mismatches"] else {}

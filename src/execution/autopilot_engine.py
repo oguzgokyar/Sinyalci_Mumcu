@@ -945,6 +945,7 @@ class AutopilotEngine:
                     "zones": len(getattr(self, "traded_zones", {}) or {}),
                     "locked": result.get("status") == "circuit_breaker_active",
                     "enabled": self.enabled,
+                    "exp_cfg": self.exp_cfg.model_dump() if getattr(self, "exp_cfg", None) else None,
                 },
                 "result": result,
             }

@@ -7,8 +7,9 @@ import gzip
 import json
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
+from src.common.settings_schema import ChainExperimentConfig
 from src.common.types import OHLCVBar, TimeFrame
 from src.execution.screener_engine import score_bars
 
@@ -36,16 +37,29 @@ def _diff(a: Dict[str, Any], b: Dict[str, Any]) -> List[str]:
     return out
 
 
-def check_file(path: Path) -> Dict[str, Any]:
+def _record_cfg(rec: Dict[str, Any], default: Optional[ChainExperimentConfig]) -> Optional[ChainExperimentConfig]:
+    """Kaydın kendi zincir ayarı (state.exp_cfg); yoksa/bozuksa çağıranın verdiği varsayılan."""
+    raw = (rec.get("state") or {}).get("exp_cfg")
+    if raw:
+        try:
+            return ChainExperimentConfig.model_validate(raw)
+        except Exception:
+            return default
+    return default
+
+
+def check_file(path: Path, exp_cfg: Optional[ChainExperimentConfig] = None) -> Dict[str, Any]:
+    """exp_cfg: state.exp_cfg taşımayan (eski) kayıtlar için zincir ayarı. Sweep adayı ayarsız yeniden puanlanmaz."""
     closed: Dict[str, List[Dict[str, Any]]] = {}
     records = n_cand = 0
     mismatches: List[Dict[str, Any]] = []
-    missing = 0
+    missing = no_cfg = 0
     with gzip.open(path, "rt", encoding="utf-8") as f:
         for line in f:
             rec = json.loads(line)
             records += 1
             now = datetime.fromisoformat(rec["ts"])
+            cfg = _record_cfg(rec, exp_cfg)
             for sym, be in (rec.get("bars") or {}).items():
                 if "closed" in be:
                     closed[sym] = be["closed"]
@@ -55,12 +69,18 @@ def check_file(path: Path) -> Dict[str, Any]:
                 if be is None or sym not in closed:
                     missing += 1
                     continue
+                is_sweep = c.get("strategy_core") == "sweep_reversal"
+                if is_sweep and (cfg is None or cfg.strategy_core != "sweep_reversal"):
+                    no_cfg += 1
+                    continue
                 rows = closed[sym] + ([be["forming"]] if be.get("forming") else [])
                 n_cand += 1
-                got = score_bars(sym, _bars(sym, rows), now=now).model_dump()
+                # Sweep çekirdeği R bandını canlı REST fiyatıyla ölçer; aday o fiyatı `price` alanında taşır
+                got = score_bars(sym, _bars(sym, rows), now=now, exp_cfg=cfg,
+                                 live_price=c.get("price") if is_sweep else None).model_dump()
                 fields = _diff(c, got)
                 if fields:
                     mismatches.append({"ts": rec["ts"], "symbol": sym, "fields": fields,
                                        "live": {k: c.get(k) for k in fields}, "replay": {k: got.get(k) for k in fields}})
     return {"file": str(path), "records": records, "candidates": n_cand, "missing_bars": missing,
-            "mismatches": mismatches, "ok": not mismatches and n_cand > 0}
+            "skipped_no_cfg": no_cfg, "mismatches": mismatches, "ok": not mismatches and n_cand > 0}

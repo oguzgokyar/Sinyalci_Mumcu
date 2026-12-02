@@ -55,3 +55,51 @@ def test_entry_gate_runtime_fields_are_not_scoring_mismatches():
     replay = {"score": 80, "setup": "BUY", "drift_atr": None, "feed_stale": False, "updated_at": "y"}
     assert _diff(live, replay) == []
     assert _diff(dict(live, score=75), replay) == ["score"]
+
+
+# ---------- Sweep+CHoCH çekirdeği: kayıt kendi zincir ayarını taşır ----------
+
+def _write_sweep(tmp_path, monkeypatch, with_state_cfg=True, tamper=False):
+    from datetime import timedelta
+    from src.common.settings_schema import ChainExperimentConfig
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from test_sweep_integration import _closed_bars
+
+    monkeypatch.setenv("SINYALCI_JOURNAL_DIR", str(tmp_path))
+    cfg = ChainExperimentConfig(strategy_core="sweep_reversal", entry_mode="confirm", sl_mode="structural",
+                                lot_mode="risk_pct", closed_only=True, r_min_atr=0.5, r_max_atr=5.0)
+    bars = _closed_bars()
+    now = bars[-1].timestamp + timedelta(hours=1)
+    c = score_bars("EURUSD", bars, now=now, exp_cfg=cfg, live_price=1.010).model_dump()
+    assert c["setup"] == "BUY" and c["score"] == 85
+    if tamper:
+        c["structural_sl"] = 0.9
+    rows = [{"t": b.timestamp.isoformat(), "o": b.open, "h": b.high, "l": b.low, "c": b.close, "v": b.volume}
+            for b in bars]
+    jw = JournalWriter()
+    state = {"exp_cfg": cfg.model_dump()} if with_state_cfg else {}
+    return jw.write({"ts": now.isoformat(), "candidates": [c], "bars": {"EURUSD": jw.bars_entry("EURUSD", rows[:-1], rows[-1])},
+                     "prices": {}, "state": state, "result": {}}, now=now), cfg
+
+
+def test_journal_replay_sweep_uses_record_cfg(tmp_path, monkeypatch):
+    from src.backtest.journal_check import check_file
+    path, _ = _write_sweep(tmp_path, monkeypatch)
+    rep = check_file(path)
+    assert rep["candidates"] == 1 and rep["mismatches"] == [] and rep["ok"]
+
+
+def test_journal_replay_sweep_detects_divergence(tmp_path, monkeypatch):
+    from src.backtest.journal_check import check_file
+    path, _ = _write_sweep(tmp_path, monkeypatch, tamper=True)
+    rep = check_file(path)
+    assert not rep["ok"] and rep["mismatches"][0]["fields"] == ["structural_sl"]
+
+
+def test_journal_replay_sweep_without_cfg_is_skipped_not_mismatched(tmp_path, monkeypatch):
+    from src.backtest.journal_check import check_file
+    path, cfg = _write_sweep(tmp_path, monkeypatch, with_state_cfg=False)
+    rep = check_file(path)
+    assert rep["skipped_no_cfg"] == 1 and rep["candidates"] == 0 and rep["mismatches"] == [] and not rep["ok"]
+    rep2 = check_file(path, exp_cfg=cfg)          # eski günlük: canlı ayarla yeniden puanlanır
+    assert rep2["ok"] and rep2["candidates"] == 1
