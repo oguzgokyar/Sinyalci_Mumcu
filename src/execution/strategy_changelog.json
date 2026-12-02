@@ -1,5 +1,13 @@
 [
   {
+    "date": "2026-12-02",
+    "kind": "zincir",
+    "title": "Sweep+CHoCH puanı = kırılım toplamı; takılma nedenleri ve elle uygulama paritesi",
+    "what": "Kurulum yok 0, bölge bekleniyor 40, R bandı dışı 60, giriş hazır 85 (40+20+25). Huni artık NO_ZONE / WAIT_ZONE / R_BAND kodlarını gösteriyor. Elle uygulanan sinyal aynı bölge kuralına (ZONE_USED) tabi. Zincir ayarı okunamazsa yeni işlem CONFIG_INVALID ile kilitlenir.",
+    "why": "Denetim (02.12): radar puanı ile kırılım toplamı tutmuyordu (NO_ZONE 20≠0, R_BAND 40≠60); tüm elemeler eski 'puan 60 altı' etiketiyle görünüyordu; bozuk ayar sessizce eski stratejiye dönüyordu. Giriş kararı değişmedi: yalnız 85 puanlı aday işlem açar.",
+    "evidence": "vault/04_Gelisme_ve_Hafiza/Karar_Zinciri_Puanlama_Denetimi_2026-12-02.md"
+  },
+  {
     "date": "2026-11-30",
     "kind": "zincir",
     "title": "Sweep + CHoCH, yapısal SL ve %1 risk lot canlıya alındı",

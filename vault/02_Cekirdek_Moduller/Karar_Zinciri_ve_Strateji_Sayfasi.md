@@ -15,10 +15,10 @@ tags: [karar_zinciri, strateji, otopilot, invariant8, ui]
 
 ## Tek zincir
 Otopilot, elle uygulama (`POST /signals/{id}/execute`) ve Backtest Lab aynı fonksiyonları kullanır:
-- `entry_shield_block(symbol, now)` → COOLDOWN · haber (NEWS_BLACKOUT / NEWS_FEED_STALE) · takvim (MARKET_CLOSED, HOLIDAY, ROLLOVER…)
+- `entry_shield_block(symbol, now)` → CONFIG_INVALID · COOLDOWN · haber (NEWS_BLACKOUT / NEWS_FEED_STALE) · takvim (MARKET_CLOSED, HOLIDAY, ROLLOVER…)
 - `risk_lock_block(symbol, open_symbols, open_count, locked, manual=False)` → AUTOPILOT_OFF · SYMBOL_OPEN · CIRCUIT · MAX_POSITIONS. Sıra sabittir.
   - Elle uygulamada `manual=True`: otopilot anahtarı aranmaz, diğer kilitler aynıdır.
-  - ZONE_USED elle uygulamada aranmaz: sinyal bölge anahtarı saklamıyor ve sinyal zaten tek kullanımlık.
+  - ZONE_USED elle uygulamada da aranır (02.12): sinyal `zone_key` kolonunu taşır; `zone_used_by_key()` kontrol eder, işlem açılınca `_mark_zone_traded()` bölgeyi işaretler. Eski (`zone_key` NULL) sinyallerde kontrol atlanır.
 - `open_paper_trade(...)` → tek emir noktası (lot `decision_chain.lot_size`).
 
 Kaldırılanlar (28.11):
@@ -30,8 +30,8 @@ Kaldırılanlar (28.11):
 | # | Adım | Eleme kodları |
 |---|---|---|
 | 1 | Piyasa verisi | NO_DATA |
-| 2 | Kurulum puanı | NO_DIRECTION (< 60), LOW_SCORE (< 75) |
-| 3 | Kalkanlar | CIRCUIT_LOCKED, COOLDOWN, NEWS_*, takvim kodları, ZONE_USED, NO_LIVE_PRICE, FEED_STALE, FEED_DRIFT |
+| 2 | Kurulum puanı | Sweep çekirdeği: NO_DATA, NO_ZONE, WAIT_ZONE, R_BAND (`reason` başından). Legacy: NO_DIRECTION (< 60), LOW_SCORE (< 75) |
+| 3 | Kalkanlar | CONFIG_INVALID, CIRCUIT_LOCKED, COOLDOWN, NEWS_*, takvim kodları, ZONE_USED, NO_LIVE_PRICE, FEED_STALE, FEED_DRIFT |
 | 4 | Sinyal | — (sabit SL `fixed_sl_distance`, TP 2R) |
 | 5 | Risk kilitleri | AUTOPILOT_OFF, SYMBOL_OPEN, CIRCUIT, MAX_POSITIONS |
 | 6 | Emir | OPENED |
@@ -76,3 +76,20 @@ Zinciri değiştiren her iş `src/execution/strategy_changelog.json` dosyasını
 - `CircuitBreakerConfig.include_open_stop_risk`: açık pozisyon SL riskini günlük devre kesici hesabına ekler (canlıda aktif); UI/API merge korumalı.
 - `/api/v1/knowledge`: eski CatBoost/kısmi-BE anlatımı kaldırılıp tek karar zinciri + TP1 tam kapanışa hizalandı.
 - Canlı durum: otopilot duraklatıldı (`autopilot_enabled=false`), `block_weekly_open=true`, canlı tarama aktif. Deney kolları izole `exp/permanent-edge` dalında ölçüldü ([[04_Gelisme_ve_Hafiza/Kalici_Cozum_Ablasyon_ve_Sweep_CHoCH_2026-11-30]]).
+
+## Sweep+CHoCH puanlaması ve denetim düzeltmeleri (02.12)
+Puan = `score_breakdown` toplamı (`screener_engine.SWEEP_WEIGHTS = {sweep_choch: 40, confirm: 20, r_band: 25}`):
+
+| `sweep_reversal.evaluate` kodu | Kırılım | Puan | İz kodu |
+|---|---|---|---|
+| NO_DATA (< 40 kapanmış mum) | 0+0+0 | 0 | NO_DATA |
+| NO_ZONE (Sweep+CHoCH+FVG yok) | 0+0+0 | 0 | NO_ZONE |
+| WAIT_ZONE (kurulum var, CHoCH eski / FVG bekleniyor) | 40+0+0 | 40 | WAIT_ZONE |
+| R_BAND (onaylı, stop 1–4,5 ATR dışında) | 40+20+0 | 60 | R_BAND |
+| Hazır | 40+20+25 | 85 | (kalkanlara geçer) |
+
+- Giriş kararı değişmedi: `qualifies()` yalnız 85'te doğru.
+- Zincir ayarı (`chain_experiment_config`) okunamazsa `exp_cfg_error` dolar ve `entry_shield_block` → `CONFIG_INVALID` (otopilot + elle uygulama); tarama ve SL/TP sürer, ayar kaydedilince kilit kalkar. Boş KV hâlâ `legacy` (Backtest Lab BASE).
+- Karar günlüğü her kayda `state.exp_cfg` yazar; V5 (`journal_check.check_file(path, exp_cfg=None)`) sweep adaylarını o ayarla ve adayın `price` (REST) fiyatıyla yeniden puanlar; eski günlüklerde `bt_journal_check.py` canlı KV'yi kullanır, ayarsız sweep adayı `skipped_no_cfg`.
+- Strateji sayfası: sweep çekirdeğinde kurulum adımı açıklaması `SWEEP_SETUP_PLAIN`; sinyal ömrü sembol bazlı (`chain_params.signal_ttl_by_symbol`).
+- Bkz. [[04_Gelisme_ve_Hafiza/Karar_Zinciri_Puanlama_Denetimi_2026-12-02]].

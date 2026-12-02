@@ -73,6 +73,7 @@ tags: [index, mimari, smc, forex, emtia]
 - [[04_Gelisme_ve_Hafiza/Kalici_Cozum_Ablasyon_ve_Sweep_CHoCH_2026-11-30]] — Faz 0 canlı korumaları (`is_open`, `E12` açık risk devre kesicisi, `/knowledge` senkronu) ve 12 kol 3,5 yıllık Lab ablasyonu (`P3A_WIDER_5M`: +0,061R, +$15.264, WF %100, `belirsiz`; `E02_CLEAN`/`P3B`/`E07`/`P4_META_ML` elendi).
 - [[04_Gelisme_ve_Hafiza/Sistem_Kontrol_ve_Loglama_Mimarisi_2026-11-30]] — 30.11 canlı sistem kontrolü (`Şimdi Tara`, 5 parite taraması, `#tab-settings` ölü/kopuk alanlar) ve `audit_events` tabanlı İşlem Loglama Mimarisi analizi.
 - [[04_Gelisme_ve_Hafiza/Kokpit_Analizler_Sekmesi_2026-12-01]] — Canlı Kokpit alt sekmeleri (`Canlı Durum` + `Analizler`), `GET /api/v1/cockpit/analytics`, Sweep+CHoCH BSL/SSL teşhisi, piyasa karakteri, Run 35 beklenti kıyası ve takvimli gün otopsisi.
+- [[04_Gelisme_ve_Hafiza/Karar_Zinciri_Puanlama_Denetimi_2026-12-02]] — Karar zinciri & puanlama denetimi: puan = kırılım toplamı (0/40/60/85), gerçek takılma kodları, elle uygulamada ZONE_USED, V5 doğru zincir ayarıyla, bozuk ayarda CONFIG_INVALID kilidi.
 - [[04_Gelisme_ve_Hafiza/Uygulama_Fazi_ve_Test_Raporu]] — Güncel test sayısı, TDD doğrulama ve modüler bileşen raporu.
 - [[04_Gelisme_ve_Hafiza/5_Buyuk_Otorite_Metodoloji_Matrisi]] — ICT, Photon, Phantom, MentFX ve TTrades metodolojilerinin karşılaştırmalı analizi.
 - [[04_Gelisme_ve_Hafiza/Quant_ve_Topluluk_Tuzaklari]] — r/algotrading verileri (%48-52 placebo oranı), lookahead bias, geciken OB'ler ve spread patlamaları.
