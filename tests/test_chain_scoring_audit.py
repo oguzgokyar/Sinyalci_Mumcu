@@ -76,3 +76,21 @@ def test_sweep_score_equals_breakdown_sum(code, score):
 def test_sweep_weights_total_is_ready_score():
     assert se.SWEEP_WEIGHTS == {"sweep_choch": 40, "confirm": 20, "r_band": 25}
     assert sum(se.SWEEP_WEIGHTS.values()) == 85 >= chain.MIN_SIGNAL_SCORE
+
+
+# ---------- 2) takılma kodu ----------
+
+@pytest.mark.parametrize("head", ["NO_DATA", "NO_ZONE", "WAIT_ZONE", "R_BAND"])
+def test_base_code_uses_sweep_reason_code(head):
+    c = cand(setup="NONE", score=0, reason=f"{head}: açıklama", strategy_core="sweep_reversal")
+    assert chain.base_code(c) == head
+
+
+def test_base_code_legacy_unchanged():
+    assert chain.base_code(cand(setup="NONE", score=55, reason="NO_ZONE: x")) == "NO_DIRECTION"
+    assert chain.base_code(cand(setup="NONE", score=0, reason="garip", strategy_core="sweep_reversal")) == "NO_DIRECTION"
+
+
+def test_sweep_insufficient_bars_trace_is_no_data():
+    c = se.score_bars("EURUSD", _flat_bars(30), now=NOW, exp_cfg=SWEEP_CFG, live_price=1.081)
+    assert c.price > 0 and chain.base_code(c) == "NO_DATA"

@@ -73,6 +73,9 @@ REASONS: Dict[str, Tuple[str, str]] = {
     "OPENED": ("order", "İşlem açıldı"),
 }
 
+# Sweep+CHoCH çekirdeğinin kurulum adımı kodları (sweep_reversal.evaluate → reason başı)
+SWEEP_SETUP_CODES = ("NO_DATA", "NO_ZONE", "WAIT_ZONE", "R_BAND")
+
 
 def stage_of(code: str) -> str:
     return REASONS.get(code, ("shields", code))[0]
@@ -87,9 +90,16 @@ def qualifies(cand) -> bool:
 
 
 def base_code(cand) -> str:
-    """Puan/yön/veri yüzünden elenen adayın nedeni (qualifies False iken)."""
+    """Puan/yön/veri yüzünden elenen adayın nedeni (qualifies False iken).
+
+    Sweep+CHoCH çekirdeği nedenini `reason` başına yazar ("NO_ZONE: ..."); o kod aynen kullanılır.
+    """
     if not cand.price or cand.price <= 0:
         return "NO_DATA"
+    if getattr(cand, "strategy_core", "legacy") == "sweep_reversal":
+        head = (cand.reason or "").split(":", 1)[0].strip()
+        if head in SWEEP_SETUP_CODES:
+            return head
     if cand.setup not in ("BUY", "SELL"):
         return "NO_DIRECTION"
     return "LOW_SCORE"
