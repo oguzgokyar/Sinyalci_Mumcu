@@ -114,3 +114,30 @@ def test_zone_used_by_key(tmp_path):
     assert eng.zone_used_by_key(key) is False and eng.zone_used_by_key(None) is False
     eng._mark_zone_traded(key)
     assert eng.zone_used_by_key(key) is True
+
+
+# ---------- 5) bozuk zincir ayarı ----------
+
+def test_corrupt_chain_config_blocks_new_entries(tmp_path):
+    eng, db = _make(tmp_path, kv={"chain_experiment_config": "{bozuk"})
+    assert eng.exp_cfg_error and "chain_experiment_config" in eng.exp_cfg_error
+    code, _ = eng.entry_shield_block("GBPUSD", NOW)
+    assert code == "CONFIG_INVALID"
+    eng.screener.next_candidates = [_c("GBPUSD")]
+    res = asyncio.run(eng.run_cycle())
+    assert res["trades_opened"] == 0
+    assert res["trace"][0]["code"] == "CONFIG_INVALID"
+    assert {"symbol": "GBPUSD", "reason": "CONFIG_INVALID",
+            "detail": eng.exp_cfg_error} in res["blocked"]
+
+
+def test_saving_chain_config_clears_lock(tmp_path):
+    eng, db = _make(tmp_path, kv={"chain_experiment_config": "{bozuk"})
+    eng.save_chain_experiment_config(SWEEP_CFG)
+    assert eng.exp_cfg_error is None
+    assert eng.entry_shield_block("GBPUSD", NOW) is None
+
+
+def test_missing_chain_config_is_not_an_error(tmp_path):
+    eng, _ = _make(tmp_path)
+    assert eng.exp_cfg_error is None and eng.exp_cfg.strategy_core == "legacy"

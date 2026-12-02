@@ -50,6 +50,7 @@ REASONS: Dict[str, Tuple[str, str]] = {
     "WAIT_ZONE": ("setup", "Fiyat giriş bölgesini bekliyor"),
     "R_BAND": ("setup", "Stop mesafesi izin verilen ATR bandı dışında"),
     "CIRCUIT_LOCKED": ("shields", "Günlük zarar kilidi: sinyal üretimi kapalı"),
+    "CONFIG_INVALID": ("shields", "Strateji ayarı okunamadı: yeni işlem kapalı"),
     "COOLDOWN": ("shields", "Yeni kapanan işlem sonrası bekleme süresi"),
     "FRIDAY_BLOCK": ("shields", "Cuma gün içi filtresi"),
     "SESSION_HOUR": ("shields", "Seans saat filtresi"),

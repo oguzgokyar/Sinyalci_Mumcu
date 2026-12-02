@@ -341,10 +341,14 @@ class AutopilotEngine:
         except Exception:
             self.calendar_cfg = MarketCalendarGuardConfig()
         raw_exp = self.db.get_kv(CHAIN_EXP_KV_KEY, "")
+        self.exp_cfg_error: Optional[str] = None
         try:
             self.exp_cfg = ChainExperimentConfig.model_validate_json(raw_exp) if raw_exp else ChainExperimentConfig()
-        except Exception:
+        except Exception as e:
+            # Bozuk ayar sessizce eski stratejiye dönmesin: yeni işlem CONFIG_INVALID ile kilitlenir
             self.exp_cfg = ChainExperimentConfig()
+            self.exp_cfg_error = f"{CHAIN_EXP_KV_KEY} okunamadı: {type(e).__name__}"
+            print(f"UYARI: {self.exp_cfg_error} — yeni işlem açılışı kilitlendi")
         if hasattr(self, "screener") and hasattr(self.screener, "exp_cfg"):
             self.screener.exp_cfg = self.exp_cfg
         if self.signal_cfg.enabled:
@@ -396,6 +400,7 @@ class AutopilotEngine:
     def save_chain_experiment_config(self, cfg: ChainExperimentConfig) -> ChainExperimentConfig:
         self.db.set_kv(CHAIN_EXP_KV_KEY, cfg.model_dump_json())
         self.exp_cfg = cfg
+        self.exp_cfg_error = None
         if hasattr(self, "screener") and hasattr(self.screener, "exp_cfg"):
             self.screener.exp_cfg = cfg
         return cfg
@@ -831,6 +836,9 @@ class AutopilotEngine:
     # ---------- Tek karar zinciri (INVARIANT 8): otopilot ve elle uygulama aynı kapıları kullanır ----------
     def entry_shield_block(self, symbol: str, now: datetime) -> Optional[Tuple[str, Optional[str]]]:
         """Yeni işlem kalkanları: bekleme süresi, haber, piyasa takvimi, deney zaman/sıklık filtreleri."""
+        cfg_err = getattr(self, "exp_cfg_error", None)
+        if cfg_err:
+            return "CONFIG_INVALID", cfg_err
         if self.is_in_cooldown(symbol, now):
             return "COOLDOWN", None
         news = self.news_service.blocks_new_trade(symbol, now=now)
