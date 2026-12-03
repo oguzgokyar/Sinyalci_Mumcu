@@ -74,6 +74,7 @@ tags: [index, mimari, smc, forex, emtia]
 - [[04_Gelisme_ve_Hafiza/Sistem_Kontrol_ve_Loglama_Mimarisi_2026-11-30]] — 30.11 canlı sistem kontrolü (`Şimdi Tara`, 5 parite taraması, `#tab-settings` ölü/kopuk alanlar) ve `audit_events` tabanlı İşlem Loglama Mimarisi analizi.
 - [[04_Gelisme_ve_Hafiza/Kokpit_Analizler_Sekmesi_2026-12-01]] — Canlı Kokpit alt sekmeleri (`Canlı Durum` + `Analizler`), `GET /api/v1/cockpit/analytics`, Sweep+CHoCH BSL/SSL teşhisi, piyasa karakteri, Run 35 beklenti kıyası ve takvimli gün otopsisi.
 - [[04_Gelisme_ve_Hafiza/Karar_Zinciri_Puanlama_Denetimi_2026-12-02]] — Karar zinciri & puanlama denetimi: puan = kırılım toplamı (0/40/60/85), gerçek takılma kodları, elle uygulamada ZONE_USED, V5 doğru zincir ayarıyla, bozuk ayarda CONFIG_INVALID kilidi.
+- [[04_Gelisme_ve_Hafiza/BT_E19_2026-12-03]] — E19 Lab A/B: R bandı 3,0–5,0 ATR vs canlı 1,0–4,5 (5 dk, 2023-01→2026-08): +0,104R vs +0,061R, Δ +0,043R [−0,023; +0,110] **belirsiz**, WF %62, max DD 20,0R → 14,2R; in-sample.
 - [[04_Gelisme_ve_Hafiza/Uygulama_Fazi_ve_Test_Raporu]] — Güncel test sayısı, TDD doğrulama ve modüler bileşen raporu.
 - [[04_Gelisme_ve_Hafiza/5_Buyuk_Otorite_Metodoloji_Matrisi]] — ICT, Photon, Phantom, MentFX ve TTrades metodolojilerinin karşılaştırmalı analizi.
 - [[04_Gelisme_ve_Hafiza/Quant_ve_Topluluk_Tuzaklari]] — r/algotrading verileri (%48-52 placebo oranı), lookahead bias, geciken OB'ler ve spread patlamaları.
