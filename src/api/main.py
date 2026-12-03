@@ -119,6 +119,7 @@ async def lifespan(app: FastAPI):
 
     autopilot_engine.audit_logger.on_event = _emit_audit_ws
     # Start live WebSocket feed & calendar worker
+    live_engine.ws_client.add_symbols(autopilot_engine.get_watchlist())
     await live_engine.start()
     task = asyncio.create_task(background_market_ticker())
     yield

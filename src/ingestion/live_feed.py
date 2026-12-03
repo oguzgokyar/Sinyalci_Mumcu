@@ -11,7 +11,7 @@ from src.smc.smt_engine import detect_smt_divergence, fetch_yahoo_macro_bars
 from src.ml.regime_hmm import MarketRegimeHMM, MarketRegime
 from src.ml.setup_scorer import SetupScorer, SetupFeatures
 from src.ml.news_guard import NewsGuard, EconomicEvent, ImpactLevel
-from src.ingestion.biquote_ws import BiquoteWebSocketClient
+from src.ingestion.biquote_ws import BiquoteWebSocketClient, DEFAULT_SYMBOLS
 from src.ml.calendar_sync import CalendarSyncWorker
 
 
@@ -151,8 +151,12 @@ class LiveMarketEngine:
 
         # Real-time WebSocket Client for tick push
         self.symbol_spreads: Dict[str, float] = {}
+        init_symbols = list(DEFAULT_SYMBOLS)
+        prim_api = SYMBOL_ALIAS_MAP.get(primary_symbol.upper(), primary_symbol.upper())
+        if prim_api and prim_api not in init_symbols:
+            init_symbols.append(prim_api)
         self.ws_client = BiquoteWebSocketClient(
-            symbols=["EURUSD", "GBPUSD", "XAUUSD", "DXY", "UKOIL", "XAGUSD", "USDJPY"],
+            symbols=init_symbols,
             on_tick=self.on_ws_tick
         )
 
@@ -174,6 +178,11 @@ class LiveMarketEngine:
         sym = tick.get("symbol", "").upper()
         spread_pips = tick.get("spread_pips", 0.0)
         self.symbol_spreads[sym] = spread_pips
+        for alias_k, alias_v in SYMBOL_ALIAS_MAP.items():
+            if sym == alias_v:
+                self.symbol_spreads[alias_k] = spread_pips
+            elif sym == alias_k:
+                self.symbol_spreads[alias_v] = spread_pips
 
         norm_sym = SYMBOL_ALIAS_MAP.get(sym, sym)
         norm_prim = SYMBOL_ALIAS_MAP.get(self.primary_symbol.upper(), self.primary_symbol.upper())
@@ -326,7 +335,8 @@ class LiveMarketEngine:
             for b in bars
         ]
         
-        latest_tick = self.ws_client.get_latest_tick(self.primary_symbol) or {}
+        latest_tick = self.ws_client.get_latest_tick(self.primary_symbol, max_age_seconds=15.0) or {}
+        has_fresh_ws = bool(latest_tick)
         tick_price = latest_tick.get("mid") or latest_tick.get("bid")
         current_price = tick_price or self.fast_current_price or (bars[-1].close if bars else 0.0)
         in_news_blackout = self.news_guard.is_in_blackout(self.primary_symbol)
@@ -343,7 +353,13 @@ class LiveMarketEngine:
                     cal_block = {"code": b.code, "detail": b.detail}
             except Exception:
                 cal_block = None
-        spread_pips = self.symbol_spreads.get(self.primary_symbol) or latest_tick.get("spread_pips", 0.0)
+        prim_u = self.primary_symbol.upper()
+        prim_api = SYMBOL_ALIAS_MAP.get(prim_u, prim_u)
+        spread_pips = (
+            latest_tick.get("spread_pips")
+            if latest_tick.get("spread_pips") is not None
+            else self.symbol_spreads.get(prim_u, self.symbol_spreads.get(prim_api, 0.0))
+        )
 
         upcoming_news = self.news_guard.get_upcoming_events(self.primary_symbol, hours_ahead=12)
 
@@ -352,8 +368,9 @@ class LiveMarketEngine:
             "timeframe": timeframe.value,
             "current_price": current_price,
             "feed": {
-                "source": "Biquote SignalR WS" if self.ws_client.is_connected else "Biquote REST",
+                "source": "Biquote SignalR WS" if has_fresh_ws else "Biquote REST",
                 "is_ws_connected": self.ws_client.is_connected,
+                "has_fresh_tick": has_fresh_ws,
                 "spread_pips": spread_pips,
                 "bid": latest_tick.get("bid", current_price),
                 "ask": latest_tick.get("ask", current_price),

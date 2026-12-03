@@ -457,6 +457,7 @@ def set_strategy_watchlist(req: Dict[str, Any] = Body(...)):
     """Updates the active watchlist symbols."""
     symbols = req.get("symbols", [])
     updated = autopilot_engine.set_watchlist(symbols)
+    live_engine.ws_client.add_symbols(updated)
     autopilot_engine.audit_logger.log(
         "SYSTEM", "WATCHLIST_UPDATED",
         f"İzleme listesi güncellendi: {', '.join(updated)}",
@@ -472,6 +473,7 @@ def add_symbol_to_watchlist(req: Dict[str, str] = Body(...)):
     if not symbol:
         return {"status": "error", "message": "Symbol cannot be empty"}
     updated = autopilot_engine.add_to_watchlist(symbol)
+    live_engine.ws_client.add_symbols([symbol])
     autopilot_engine.audit_logger.log(
         "SYSTEM", "WATCHLIST_UPDATED",
         f"İzleme listesine eklendi: {symbol}",
@@ -506,6 +508,7 @@ async def get_market_state(symbol: Optional[str] = Query(None), timeframe: str =
         live_engine.fast_current_price = None
         live_engine.cached_bars.clear()
         live_engine.benchmark_symbol = "DXY"
+        await live_engine.ws_client.ensure_subscribed([sym])
         await live_engine.update_all_timeframes()
 
     return live_engine.get_market_state(tf)
@@ -519,6 +522,7 @@ async def change_symbol(symbol: str = Query("EURUSD")):
     live_engine.fast_current_price = None
     live_engine.cached_bars.clear()
     live_engine.benchmark_symbol = benchmark
+    await live_engine.ws_client.ensure_subscribed([sym])
     await live_engine.update_all_timeframes()
     return {"status": "ok", "symbol": sym, "benchmark": benchmark}
 

@@ -58,10 +58,61 @@ class BiquoteWebSocketClient:
         self.last_tick_time: Optional[datetime] = None
         self.reconnect_delay = 3.0
         self.task: Optional[asyncio.Task] = None
+        self._ws: Optional[Any] = None
+        self._loop: Optional[asyncio.AbstractEventLoop] = None
 
         # Real-time state cache: symbol -> latest tick info
         self.latest_ticks: Dict[str, Dict[str, Any]] = {}
         self.total_ticks_received = 0
+
+    def add_symbols(self, symbols: List[str]) -> List[str]:
+        """Yeni sembolleri abonelik listesine ekler; WS bağlıysa anında Subscribe gönderir."""
+        added: List[str] = []
+        for raw in symbols or []:
+            s = str(raw).strip().upper()
+            if not s:
+                continue
+            target = SYMBOL_ALIAS_MAP.get(s, s)
+            if target not in self.symbols:
+                self.symbols.append(target)
+                added.append(target)
+        if added and self.is_connected and self._ws is not None:
+            try:
+                loop = asyncio.get_running_loop()
+                loop.create_task(self._send_subscribe(added))
+            except RuntimeError:
+                if self._loop and self._loop.is_running():
+                    asyncio.run_coroutine_threadsafe(self._send_subscribe(added), self._loop)
+        return added
+
+    async def ensure_subscribed(self, symbols: List[str]) -> List[str]:
+        """Async bağlamda yeni sembolleri abonelik listesine ekler ve bağlıysa Subscribe gönderir."""
+        added: List[str] = []
+        for raw in symbols or []:
+            s = str(raw).strip().upper()
+            if not s:
+                continue
+            target = SYMBOL_ALIAS_MAP.get(s, s)
+            if target not in self.symbols:
+                self.symbols.append(target)
+                added.append(target)
+        if added and self.is_connected and self._ws is not None:
+            await self._send_subscribe(added)
+        return added
+
+    async def _send_subscribe(self, symbols: List[str]) -> None:
+        if not symbols or not self.is_connected or self._ws is None:
+            return
+        unique_syms = list(dict.fromkeys(symbols))
+        payload = {
+            "type": 1,
+            "target": "Subscribe",
+            "arguments": [unique_syms],
+        }
+        try:
+            await self._ws.send(json.dumps(payload) + "\x1e")
+        except Exception as e:
+            logger.warning(f"Dynamic WS subscribe failed for {unique_syms}: {e}")
 
     def _negotiate(self) -> str:
         """Performs SignalR handshake negotiation over HTTP POST."""
@@ -123,6 +174,8 @@ class BiquoteWebSocketClient:
                     close_timeout=5,
                     user_agent_header="SinyalciMumcu/1.0"
                 ) as ws:
+                    self._ws = ws
+                    self._loop = asyncio.get_running_loop()
                     self.is_connected = True
                     logger.info("Connected to Biquote.io SignalR WebSocket")
                     ping_task = asyncio.create_task(self._ping_loop(ws))
@@ -168,6 +221,8 @@ class BiquoteWebSocketClient:
                 logger.warning(f"Biquote WebSocket disconnected: {e}. Reconnecting in {self.reconnect_delay}s...")
                 await asyncio.sleep(self.reconnect_delay)
             finally:
+                self._ws = None
+                self.is_connected = False
                 if ping_task:
                     ping_task.cancel()
 
