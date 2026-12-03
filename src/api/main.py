@@ -14,6 +14,31 @@ from src.backtest.recorder import record_biquote
 ws_hub = WebSocketHub()
 
 
+def collect_watchlist_ticks(engine, watchlist, max_age_seconds: float = 15.0):
+    """Primary dışındaki izleme listesi sembolleri için taze WS tick özetlerini toplar."""
+    ws = getattr(engine, "ws_client", None)
+    if not ws:
+        return []
+    prim = (getattr(engine, "primary_symbol", "") or "").upper()
+    out = []
+    for raw_sym in watchlist or []:
+        sym = str(raw_sym).strip().upper()
+        if not sym or sym == prim:
+            continue
+        tick = ws.get_latest_tick(sym, max_age_seconds=max_age_seconds)
+        if not tick:
+            continue
+        px = tick.get("mid") or tick.get("bid")
+        if px and float(px) > 0:
+            out.append({
+                "symbol": sym,
+                "current_price": float(px),
+                "spread_pips": tick.get("spread_pips", 0.0),
+                "updated_at": tick.get("timestamp"),
+            })
+    return out
+
+
 async def background_market_ticker():
     """Continuously fetches live market data and runs periodic autopilot cycles."""
     # Initial load
@@ -42,6 +67,8 @@ async def background_market_ticker():
                 "setup_prob": state["setup_prob"],
                 "updated_at": state["updated_at"]
             })
+            for wt in collect_watchlist_ticks(live_engine, autopilot_engine.get_watchlist()):
+                await ws_hub.broadcast("market_tick", wt)
 
             # Açık pozisyonlarda SL/TP1 her 2 sn'de kontrol edilir (devre kesiciden bağımsız)
             closed_now = await asyncio.to_thread(autopilot_engine.manage_positions)

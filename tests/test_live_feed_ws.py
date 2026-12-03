@@ -199,3 +199,38 @@ def test_screener_prefers_fresh_ws_tick_and_preserves_last_bars_on_empty_fetch(m
     assert cand_empty.score == 0
     assert "NO_DATA" in cand_empty.reason
     assert len(eng.last_bars["NAS100"]) == 20
+
+
+# --- Task 3: Çoklu sembol WS yayını ve kokpit NAS100 2-ondalık düzeltmesi ---
+
+
+def test_multi_symbol_ws_ticks_and_ui_nas100_precision():
+    from src.api.main import collect_watchlist_ticks
+    from src.ingestion.live_feed import LiveMarketEngine
+
+    engine = LiveMarketEngine(primary_symbol="XAUUSD")
+    now_iso = datetime.now(timezone.utc).isoformat()
+    engine.ws_client._handle_tick({
+        "symbol": "USTEC",
+        "bid": 27649.5,
+        "ask": 27650.5,
+        "mid": 27650.0,
+        "spread": 1.0,
+        "timestamp": now_iso,
+    })
+    engine.ws_client._handle_tick({
+        "symbol": "XAUUSD",
+        "bid": 3734.0,
+        "ask": 3734.2,
+        "mid": 3734.1,
+        "spread": 0.2,
+        "timestamp": now_iso,
+    })
+    ticks = collect_watchlist_ticks(engine, ["XAUUSD", "NAS100"])
+    assert len(ticks) == 1
+    assert ticks[0]["symbol"] == "NAS100"
+    assert ticks[0]["current_price"] == 27650.0
+
+    html = Path("ui/index.html").read_text(encoding="utf-8")
+    assert "currentSymbol.includes('XAU') ? 2 : 5" not in html
+    assert "(currentSymbol && currentSymbol.includes('XAU')) ? 2 : 5" not in html
