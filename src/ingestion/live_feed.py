@@ -120,6 +120,100 @@ def fetch_biquote_bars(
     return []
 
 
+def _prepend_biquote_archive_bars(
+    symbol: str, timeframe: TimeFrame, live_bars: List[OHLCVBar], target_count: int
+) -> List[OHLCVBar]:
+    """Biquote REST üst sınırının ötesindeki eksik geçmiş mumları yerel Biquote parquet arşivinden tamamlar."""
+    if not live_bars or target_count <= 0:
+        return live_bars
+    if len(live_bars) >= target_count:
+        return live_bars[-target_count:]
+    try:
+        from src.backtest.paths import market_dir
+
+        bdir = market_dir() / "biquote"
+        if not bdir.exists():
+            return live_bars
+        sym_u = symbol.upper()
+        candidates = [sym_u]
+        if sym_u in ("USTEC", "US100", "NDX") and "NAS100" not in candidates:
+            candidates.append("NAS100")
+        alias = SYMBOL_ALIAS_MAP.get(sym_u)
+        if alias and alias not in candidates:
+            candidates.append(alias)
+
+        src_iv = "1h" if timeframe in (TimeFrame.H1, TimeFrame.H4) else ("5m" if timeframe == TimeFrame.M15 else None)
+        if src_iv is None:
+            return live_bars
+
+        files = []
+        for c in candidates:
+            iv_dir = bdir / c / src_iv
+            if iv_dir.exists():
+                files = sorted(iv_dir.glob("*.parquet"))
+                if files:
+                    break
+        if not files and timeframe in (TimeFrame.H1, TimeFrame.H4):
+            for c in candidates:
+                iv_dir = bdir / c / "5m"
+                if iv_dir.exists():
+                    files = sorted(iv_dir.glob("*.parquet"))
+                    if files:
+                        src_iv = "5m"
+                        break
+        if not files:
+            return live_bars
+
+        df = pl.concat([pl.read_parquet(f) for f in files]).unique(subset="ts", keep="last").sort("ts")
+        if df.is_empty():
+            return live_bars
+
+        target_iv = TF_MAP.get(timeframe, "1h")
+        if src_iv != target_iv:
+            trunc_unit = "15m" if timeframe == TimeFrame.M15 else ("1h" if timeframe == TimeFrame.H1 else "4h")
+            df = (
+                df.sort("ts")
+                .group_by(pl.col("ts").dt.truncate(trunc_unit).alias("ts"), maintain_order=True)
+                .agg([
+                    pl.col("open").first().alias("open"),
+                    pl.col("high").max().alias("high"),
+                    pl.col("low").min().alias("low"),
+                    pl.col("close").last().alias("close"),
+                    pl.col("volume").sum().alias("volume"),
+                ])
+                .sort("ts")
+            )
+
+        oldest_live = live_bars[0].timestamp.astimezone(timezone.utc)
+        older = df.filter(pl.col("ts") < oldest_live).tail(target_count - len(live_bars))
+        if older.is_empty():
+            return live_bars
+
+        prefix: List[OHLCVBar] = []
+        for row in older.iter_rows(named=True):
+            ts = row["ts"]
+            if ts.tzinfo is None:
+                ts = ts.replace(tzinfo=timezone.utc)
+            else:
+                ts = ts.astimezone(timezone.utc)
+            prefix.append(
+                OHLCVBar(
+                    symbol=symbol,
+                    timeframe=timeframe,
+                    timestamp=ts,
+                    open=float(row["open"]),
+                    high=float(row["high"]),
+                    low=float(row["low"]),
+                    close=float(row["close"]),
+                    volume=float(row.get("volume") or 100.0),
+                    is_open=False,
+                )
+            )
+        return (prefix + live_bars)[-target_count:]
+    except Exception:
+        return live_bars
+
+
 def bars_to_polars(bars: List[OHLCVBar]) -> pl.DataFrame:
     if not bars:
         return pl.DataFrame()
@@ -166,6 +260,7 @@ class LiveMarketEngine:
         self.last_hmm_fit_bar_time: Optional[datetime] = None
         self.is_hmm_fitted: bool = False
         self.fast_current_price: Optional[float] = None
+        self.chart_candle_limit: int = 200
         # Takvim kararı (tatil/kapalı seans/rollover) otopilottan gelir: calendar_block(sym, now), calendar_cfg
         self.calendar_source = None
 
@@ -253,10 +348,12 @@ class LiveMarketEngine:
         return self.fast_current_price
 
     async def update_all_timeframes(self):
+        target_count = max(50, min(500, int(getattr(self, "chart_candle_limit", 200) or 200)))
         # 1. Fetch live bars for primary symbol across H4, H1, M15
         for tf in [TimeFrame.H4, TimeFrame.H1, TimeFrame.M15]:
-            bars = await asyncio.to_thread(fetch_biquote_bars, self.primary_symbol, tf, 50)
+            bars = await asyncio.to_thread(fetch_biquote_bars, self.primary_symbol, tf, target_count)
             if bars:
+                bars = await asyncio.to_thread(_prepend_biquote_archive_bars, self.primary_symbol, tf, bars, target_count)
                 self.cached_bars[tf] = bars
 
         # 2. Fetch live DXY bars for SMT

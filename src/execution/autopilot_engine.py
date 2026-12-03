@@ -14,7 +14,7 @@ from src.ml.news_guard import NewsGuard
 from src.ml.news_service import NewsService
 from src.ingestion.live_feed import is_in_rollover_window
 from src.common.settings_schema import (
-    SignalLifecycleConfig, CircuitBreakerConfig, MarketCalendarGuardConfig, ChainExperimentConfig,
+    SignalLifecycleConfig, CircuitBreakerConfig, MarketCalendarGuardConfig, ChainExperimentConfig, ChartDisplayConfig,
 )
 from src.common import market_calendar
 from src.execution.signal_lifecycle import compute_expires_at, evaluate_signal
@@ -27,6 +27,7 @@ COOLDOWNS_KV_KEY = "symbol_cooldowns"
 TRADED_ZONES_KV_KEY = "traded_zones"
 MARKET_CALENDAR_KV_KEY = "market_calendar_guard"
 CHAIN_EXP_KV_KEY = "chain_experiment_config"
+CHART_DISPLAY_KV_KEY = "chart_display_config"
 TRADED_ZONE_TTL = timedelta(days=7)
 BROKER_DAY_START_HOUR_UTC = 22
 TSI_DAY_START_HOUR_UTC = 21  # TSİ (UTC+3) gece yarısı
@@ -252,6 +253,7 @@ class AutopilotEngine:
         self.news_guard = self.news_service.guard
         self.is_running = False
         self.live_engine: Optional[Any] = None
+        self.chart_cfg: ChartDisplayConfig = ChartDisplayConfig()
         self.symbol_cooldowns: Dict[str, datetime] = {}
         # BT0.3: karar günlüğü (her döngünün girdileri + kararı); canlı davranışı değiştirmez
         self.journal = JournalWriter()
@@ -351,6 +353,14 @@ class AutopilotEngine:
             print(f"UYARI: {self.exp_cfg_error} — yeni işlem açılışı kilitlendi")
         if hasattr(self, "screener") and hasattr(self.screener, "exp_cfg"):
             self.screener.exp_cfg = self.exp_cfg
+        raw_chart = self.db.get_kv(CHART_DISPLAY_KV_KEY, "")
+        try:
+            self.chart_cfg = ChartDisplayConfig.model_validate_json(raw_chart) if raw_chart else ChartDisplayConfig()
+        except Exception:
+            self.chart_cfg = ChartDisplayConfig()
+        le = self.live_engine
+        if le is not None and hasattr(le, "chart_candle_limit"):
+            le.chart_candle_limit = self.chart_cfg.candle_count
         if self.signal_cfg.enabled:
             self._backfill_legacy_signals()
         self._load_cooldowns()
@@ -403,6 +413,15 @@ class AutopilotEngine:
         self.exp_cfg_error = None
         if hasattr(self, "screener") and hasattr(self.screener, "exp_cfg"):
             self.screener.exp_cfg = cfg
+        return cfg
+
+    def save_chart_display_config(self, cfg: ChartDisplayConfig) -> ChartDisplayConfig:
+        """Kokpit grafik mum sayısını kalıcı yazar ve canlı motora uygular."""
+        self.db.set_kv(CHART_DISPLAY_KV_KEY, cfg.model_dump_json())
+        self.chart_cfg = cfg
+        le = self.live_engine
+        if le is not None and hasattr(le, "chart_candle_limit"):
+            le.chart_candle_limit = cfg.candle_count
         return cfg
 
     def _load_traded_zones(self):

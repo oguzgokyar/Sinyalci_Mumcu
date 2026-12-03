@@ -10,6 +10,7 @@ from src.common.settings_schema import (
     SignalLifecycleConfig,
     CircuitBreakerConfig,
     MarketCalendarGuardConfig,
+    ChartDisplayConfig,
     TestConnectionRequest,
     TestConnectionResponse
 )
@@ -42,6 +43,7 @@ screener_engine = ScreenerEngine(ws_client=live_engine.ws_client)
 autopilot_engine = AutopilotEngine(db=db, screener=screener_engine, news_service=news_service)
 live_engine.calendar_source = autopilot_engine   # kokpit kalkan kartı = otopilotun takvim kararı (tek kaynak)
 autopilot_engine.live_engine = live_engine
+live_engine.chart_candle_limit = autopilot_engine.chart_cfg.candle_count
 
 
 @router.get("/health")
@@ -493,6 +495,32 @@ def remove_symbol_from_watchlist(req: Dict[str, str] = Body(...)):
         symbol=symbol, source="api", details={"symbols": updated, "removed": symbol},
     )
     return {"status": "ok", "symbols": updated, "removed": symbol}
+
+
+@router.get("/market/chart-config")
+def get_chart_display_config():
+    """Canlı kokpit grafiğinde gösterilen mum sayısı ayarı."""
+    return autopilot_engine.chart_cfg.model_dump()
+
+
+@router.put("/market/chart-config")
+async def update_chart_display_config(body: Dict[str, Any] = Body(...)):
+    """Kokpit mum sayısını kaydeder ve canlı motor mum önbelleğini anında yeniler."""
+    from fastapi import HTTPException
+    from pydantic import ValidationError
+    try:
+        cfg = ChartDisplayConfig.model_validate({**autopilot_engine.chart_cfg.model_dump(), **body})
+    except ValidationError as e:
+        raise HTTPException(422, e.errors(include_url=False, include_context=False))
+    saved = autopilot_engine.save_chart_display_config(cfg)
+    await live_engine.update_all_timeframes()
+    autopilot_engine.audit_logger.log(
+        "SYSTEM", "CHART_CONFIG_UPDATED",
+        f"Kokpit grafik mum sayısı {saved.candle_count} olarak güncellendi",
+        source="api", details=saved.model_dump(),
+    )
+    return {"status": "ok", "message": f"Grafik mum sayısı {saved.candle_count} olarak kaydedildi.",
+            "config": saved.model_dump()}
 
 
 @router.get("/market/state")

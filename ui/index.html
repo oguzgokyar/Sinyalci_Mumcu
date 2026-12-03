@@ -908,6 +908,35 @@
             </div>
           </div>
 
+          <!-- Accordion 6: Kokpit Grafik & Mum Sayısı -->
+          <div class="bg-dark-950/80 border border-gray-800 rounded-lg overflow-hidden shadow transition-all">
+            <div onclick="toggleStrategyAccordion('strat-acc-chart', event)" class="flex justify-between items-center p-3 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
+              <div class="flex items-center gap-2">
+                <svg id="strat-acc-chart-chevron" class="w-4 h-4 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                </svg>
+                <span class="font-bold text-gray-200 text-xs">6. Kokpit Grafik &amp; Mum Sayısı</span>
+              </div>
+              <span id="chart-cfg-badge" class="text-[10px] text-cyan-300 font-num bg-dark-950 px-1.5 py-0.5 rounded border border-gray-800">200 Mum</span>
+            </div>
+            <div id="strat-acc-chart-body" class="hidden p-3.5 border-t border-gray-800/70 bg-dark-950/40 space-y-2.5">
+              <p class="text-[11px] text-gray-400">Canlı Kokpit grafiğinde gösterilecek mum sayısını ayarlayın (50–500). Sağlayıcı REST tavanının (H1: 169, H4: 181, M15: 193) ötesi yerel Biquote arşivinden tamamlanır.</p>
+              <div class="flex flex-wrap gap-1">
+                <button type="button" onclick="setChartCountPreset(100)" class="px-2 py-0.5 rounded bg-dark-950 border border-gray-800 text-gray-300 text-[10px] font-num">100</button>
+                <button type="button" onclick="setChartCountPreset(200)" class="px-2 py-0.5 rounded bg-emerald-950 border border-emerald-800 text-emerald-300 text-[10px] font-bold font-num">200 (Varsayılan)</button>
+                <button type="button" onclick="setChartCountPreset(350)" class="px-2 py-0.5 rounded bg-dark-950 border border-gray-800 text-gray-300 text-[10px] font-num">350</button>
+                <button type="button" onclick="setChartCountPreset(500)" class="px-2 py-0.5 rounded bg-dark-950 border border-gray-800 text-gray-300 text-[10px] font-num">500</button>
+              </div>
+              <div>
+                <label class="block text-[11px] text-gray-400 mb-1">Gösterilecek Mum Sayısı:</label>
+                <input type="number" id="chart-candle-count" step="10" min="50" max="500" value="200" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-100 font-num text-xs" />
+              </div>
+              <button type="button" onclick="saveChartDisplayConfig()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-1.5 rounded text-xs transition">
+                Grafik Mum Sayısını Kaydet
+              </button>
+            </div>
+          </div>
+
         </div>
       </div>
 
@@ -1320,6 +1349,7 @@
         loadMarketCalendar();
         loadWatchlistCheckboxes();
         loadSignalLifecycleSettings();
+        loadChartDisplayConfig();
       } else if (tab === 'settings') {
         loadSettingsForForm();
       } else if (tab === 'knowledge') {
@@ -2177,6 +2207,51 @@
     }
 
     // ==============================================================
+    // KOKPİT GRAFİK MUM SAYISI AYARI (Strateji sekmesi)
+    // ==============================================================
+    let chartDisplayCfg = { candle_count: 200 };
+
+    function setChartCountPreset(val) {
+      const inp = document.getElementById('chart-candle-count');
+      if (inp) inp.value = val;
+    }
+
+    async function loadChartDisplayConfig() {
+      try {
+        const r = await fetch('/api/v1/market/chart-config');
+        if (!r.ok) return;
+        const d = await r.json();
+        chartDisplayCfg = d;
+        const inp = document.getElementById('chart-candle-count');
+        if (inp && d.candle_count) inp.value = d.candle_count;
+        const b = document.getElementById('chart-cfg-badge');
+        if (b && d.candle_count) b.innerText = `${d.candle_count} Mum`;
+      } catch (e) { console.error('Grafik mum ayarı yüklenemedi', e); }
+    }
+
+    async function saveChartDisplayConfig() {
+      const inp = document.getElementById('chart-candle-count');
+      const count = Math.max(50, Math.min(500, parseInt((inp && inp.value) || '200', 10) || 200));
+      try {
+        const r = await fetch('/api/v1/market/chart-config', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...(chartDisplayCfg || {}), candle_count: count })
+        });
+        if (!r.ok) throw new Error(await r.text());
+        const d = await r.json();
+        chartDisplayCfg = d.config || { candle_count: count };
+        if (inp) inp.value = chartDisplayCfg.candle_count;
+        const b = document.getElementById('chart-cfg-badge');
+        if (b) b.innerText = `${chartDisplayCfg.candle_count} Mum`;
+        logEvent(`Kokpit grafik mum sayısı ${chartDisplayCfg.candle_count} olarak güncellendi.`);
+        await fetchLiveMarketData(true);
+      } catch (e) {
+        alert('Grafik mum sayısı kaydedilemedi: ' + e.message);
+      }
+    }
+
+    // ==============================================================
     // STRATEJİ YAPILANDIRMASI AKORDİYON KONTROLLERİ
     // ==============================================================
     const STRATEGY_SECTIONS = [
@@ -2184,7 +2259,8 @@
       'strat-acc-lifecycle',
       'strat-acc-watchlist',
       'strat-acc-circuit',
-      'strat-acc-mcal'
+      'strat-acc-mcal',
+      'strat-acc-chart'
     ];
 
     function toggleStrategyAccordion(sectionId, event) {

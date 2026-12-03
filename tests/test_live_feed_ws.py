@@ -234,3 +234,111 @@ def test_multi_symbol_ws_ticks_and_ui_nas100_precision():
     html = Path("ui/index.html").read_text(encoding="utf-8")
     assert "currentSymbol.includes('XAU') ? 2 : 5" not in html
     assert "(currentSymbol && currentSymbol.includes('XAU')) ? 2 : 5" not in html
+
+
+# --- Task 4: Kokpit mum sayısı varsayılan 200, Biquote arşiv tamamlama ve Strateji sekmesi ayarı ---
+
+
+def test_chart_display_config_defaults_200_and_corrupt_kv_fallback(ap):
+    engine, db, _, _ = ap
+    assert engine.chart_cfg.candle_count == 200
+
+    db.set_kv("chart_display_config", "{bozuk json")
+    engine._load_config()
+    assert engine.chart_cfg.candle_count == 200
+
+
+def test_update_all_timeframes_fetches_200_and_prepends_biquote_archive(monkeypatch, tmp_path):
+    import src.ingestion.live_feed as lf
+
+    monkeypatch.setenv("SINYALCI_MARKET_DIR", str(tmp_path))
+    arch_dir = tmp_path / "biquote" / "EURUSD" / "5m"
+    arch_dir.mkdir(parents=True)
+
+    base = datetime(2026, 12, 1, 0, 0, tzinfo=timezone.utc)
+    rows = [
+        {
+            "ts": base + timedelta(minutes=5 * i),
+            "open": 1.08 + i * 0.0001,
+            "high": 1.0805 + i * 0.0001,
+            "low": 1.0795 + i * 0.0001,
+            "close": 1.0802 + i * 0.0001,
+            "volume": 50.0,
+        }
+        for i in range(120)
+    ]
+    pl.DataFrame(rows).with_columns(pl.col("ts").dt.cast_time_unit("ms")).write_parquet(arch_dir / "2026-12.parquet")
+
+    live_start = base + timedelta(hours=10)
+    seen_limits = []
+
+    def fake_fetch_bars(sym, tf, limit=50, closed_only=False):
+        seen_limits.append((sym, tf, limit))
+        if tf == TimeFrame.M15:
+            return [
+                OHLCVBar(
+                    symbol=sym, timeframe=tf, timestamp=live_start + timedelta(minutes=15 * j),
+                    open=1.09, high=1.091, low=1.089, close=1.0905, volume=100.0, is_open=(j == 192),
+                )
+                for j in range(193)
+            ]
+        return [
+            OHLCVBar(
+                symbol=sym, timeframe=tf, timestamp=live_start + timedelta(hours=j),
+                open=1.09, high=1.091, low=1.089, close=1.0905, volume=100.0, is_open=False,
+            )
+            for j in range(30)
+        ]
+
+    monkeypatch.setattr(lf, "fetch_biquote_bars", fake_fetch_bars)
+    engine = lf.LiveMarketEngine(primary_symbol="EURUSD")
+    assert engine.chart_candle_limit == 200
+    asyncio.run(engine.update_all_timeframes())
+
+    eur_limits = [lim for sym, _, lim in seen_limits if sym == "EURUSD"]
+    assert eur_limits == [200, 200, 200]
+    assert len(engine.cached_bars[TimeFrame.M15]) == 200
+    assert engine.cached_bars[TimeFrame.M15][0].timestamp < live_start
+
+
+def test_chart_config_api_updates_live_engine_and_persists(monkeypatch):
+    from fastapi.testclient import TestClient
+    from src.api import routes
+    from src.api.main import app
+
+    called = []
+
+    async def fake_update():
+        called.append(routes.live_engine.chart_candle_limit)
+
+    monkeypatch.setattr(routes.live_engine, "update_all_timeframes", fake_update)
+    client = TestClient(app)
+
+    r0 = client.get("/api/v1/market/chart-config")
+    assert r0.status_code == 200
+    assert r0.json()["candle_count"] == 200
+
+    r_bad = client.put("/api/v1/market/chart-config", json={"candle_count": 10})
+    assert r_bad.status_code == 422
+
+    r_ok = client.put("/api/v1/market/chart-config", json={"candle_count": 320})
+    assert r_ok.status_code == 200
+    assert r_ok.json()["config"]["candle_count"] == 320
+    assert routes.live_engine.chart_candle_limit == 320
+    assert called == [320]
+
+    routes.autopilot_engine._load_config()
+    assert routes.autopilot_engine.chart_cfg.candle_count == 320
+
+
+def test_strategy_page_has_chart_candle_count_accordion():
+    html = Path("ui/index.html").read_text(encoding="utf-8")
+    assert 'id="strat-acc-chart"' not in html
+    assert re.search(r'id="strat-acc-chart-body"[^>]*class="[^"]*\bhidden\b[^"]*"', html)
+    assert 'id="strat-acc-chart-chevron"' in html
+    assert 'id="chart-candle-count"' in html
+    assert 'id="chart-cfg-badge"' in html
+    assert "function loadChartDisplayConfig" in html
+    assert "function saveChartDisplayConfig" in html
+    assert "'strat-acc-chart'" in html
+    assert html.count("<div") == html.count("</div>")

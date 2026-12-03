@@ -220,6 +220,11 @@ class TestConnectionResponse(BaseModel):
     details: Optional[Dict[str, Any]] = None
 
 
+class ChartDisplayConfig(BaseModel):
+    """Canlı kokpit grafik mum sayısı ayarı — DB KV 'chart_display_config' içinde saklanır."""
+    candle_count: int = Field(default=200, ge=50, le=500, description="Canlı kokpit grafiğinde gösterilecek mum sayısı")
+
+
 class ChainExperimentConfig(BaseModel):
     """Lab deney bayrakları (varsayılanı bugünkü canlı master davranışıdır)."""
     strategy_core: Literal["legacy", "sweep_reversal"] = "legacy"
