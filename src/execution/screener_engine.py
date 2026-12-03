@@ -311,12 +311,23 @@ class ScreenerEngine:
 
     DEFAULT_WATCHLIST = ["XAUUSD", "EURUSD", "GBPUSD", "USDJPY", "NAS100"]
 
-    def __init__(self, watchlist: Optional[List[str]] = None):
+    def __init__(self, watchlist: Optional[List[str]] = None, ws_client: Optional[Any] = None):
         self.watchlist = watchlist or list(self.DEFAULT_WATCHLIST)
         self.cached_radar: Dict[str, ScreenerCandidate] = {}
         self.last_scan_time: Optional[datetime] = None
         self.last_bars: Dict[str, List[OHLCVBar]] = {}
         self.exp_cfg: Optional[ChainExperimentConfig] = None
+        self.ws_client = ws_client
+
+    def _fresh_ws_price(self, ticker: str) -> Optional[float]:
+        ws = getattr(self, "ws_client", None)
+        if not ws:
+            return None
+        tick = ws.get_latest_tick(ticker, max_age_seconds=15.0)
+        if not tick:
+            return None
+        p = tick.get("mid") or tick.get("bid")
+        return float(p) if p and float(p) > 0 else None
 
     def calculate_technicals(self, closes: List[float]) -> Dict[str, float]:
         """Calculates 10 EMA, 50 SMA, and 14-period RSI."""
@@ -330,8 +341,13 @@ class ScreenerEngine:
             bars = fetch_biquote_bars(ticker, timeframe, limit=lim, closed_only=True)
         else:
             bars = fetch_biquote_bars(ticker, timeframe, limit=lim)
-        self.last_bars[ticker.upper()] = bars  # BT0.3: karar günlüğü için girdiler
-        live_px = fetch_biquote_quote(ticker) if (cfg and cfg.strategy_core == "sweep_reversal") else None
+        if bars:
+            self.last_bars[ticker.upper()] = bars  # BT0.3: geçici boş dönüşte sağlam mumları silme
+        live_px = None
+        if cfg and cfg.strategy_core == "sweep_reversal":
+            live_px = self._fresh_ws_price(ticker)
+            if live_px is None:
+                live_px = fetch_biquote_quote(ticker)
         if cfg:
             candidate = score_bars(ticker, bars, timeframe, now=datetime.now(timezone.utc), exp_cfg=cfg, live_price=live_px)
         else:

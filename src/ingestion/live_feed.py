@@ -50,54 +50,74 @@ SYMBOL_ALIAS_MAP = {
 }
 
 
-def fetch_biquote_quote(symbol: str) -> Optional[float]:
+def fetch_biquote_quote(symbol: str, retries: int = 1) -> Optional[float]:
     """Fast snapshot lookup for current price (sub-second)."""
+    import time
     api_symbol = SYMBOL_ALIAS_MAP.get(symbol.upper(), symbol.upper())
     url = f"https://biquote.io/api/{api_symbol}"
-    req = urllib.request.Request(url, headers={"User-Agent": "SinyalciMumcu/1.0"})
-    try:
-        with urllib.request.urlopen(req, timeout=2.5) as resp:
-            data = json.loads(resp.read().decode())
-        price = float(data.get("mid") or data.get("bid") or 0.0)
-        return price if price > 0 else None
-    except Exception:
-        return None
+    for attempt in range(max(1, retries + 1)):
+        req = urllib.request.Request(url, headers={"User-Agent": "SinyalciMumcu/1.0"})
+        try:
+            with urllib.request.urlopen(req, timeout=2.5) as resp:
+                data = json.loads(resp.read().decode())
+            if data.get("stale") is True:
+                return None
+            price = float(data.get("mid") or data.get("bid") or 0.0)
+            return price if price > 0 else None
+        except Exception:
+            if attempt < retries:
+                time.sleep(0.15)
+                continue
+            return None
+    return None
 
 
-def fetch_biquote_bars(symbol: str, timeframe: TimeFrame, limit: int = 50, closed_only: bool = False) -> List[OHLCVBar]:
+def fetch_biquote_bars(
+    symbol: str, timeframe: TimeFrame, limit: int = 50, closed_only: bool = False, retries: int = 1
+) -> List[OHLCVBar]:
+    import time
     tf_str = TF_MAP.get(timeframe, "1h")
     api_symbol = SYMBOL_ALIAS_MAP.get(symbol.upper(), symbol.upper())
     url = f"https://biquote.io/api/{api_symbol}/ohlc?interval={tf_str}&limit={limit}"
-    req = urllib.request.Request(url, headers={"User-Agent": "SinyalciMumcu/1.0"})
-
-    try:
-        with urllib.request.urlopen(req, timeout=6) as resp:
-            data = json.loads(resp.read().decode())
-        raw_bars = data.get("bars", [])
-
-        # Biquote returns newest first; reverse so oldest is first
-        raw_bars = list(reversed(raw_bars))
-        parsed_bars: List[OHLCVBar] = []
-        for b in raw_bars:
-            is_open = bool(b.get("isOpen", False))
-            if closed_only and is_open:
+    last_err: Optional[Exception] = None
+    for attempt in range(max(1, retries + 1)):
+        req = urllib.request.Request(url, headers={"User-Agent": "SinyalciMumcu/1.0"})
+        try:
+            with urllib.request.urlopen(req, timeout=6) as resp:
+                data = json.loads(resp.read().decode())
+            raw_bars = data.get("bars", [])
+            if not raw_bars and attempt < retries:
+                time.sleep(0.2)
                 continue
-            dt = datetime.fromisoformat(b["openTime"].replace("Z", "+00:00"))
-            parsed_bars.append(OHLCVBar(
-                symbol=symbol,
-                timeframe=timeframe,
-                timestamp=dt,
-                open=float(b["open"]),
-                high=float(b["high"]),
-                low=float(b["low"]),
-                close=float(b["close"]),
-                volume=float(b.get("tickVolume") or b.get("volume") or 100.0),
-                is_open=is_open,
-            ))
-        return parsed_bars
-    except Exception as e:
-        print(f"Error fetching {symbol} {timeframe}: {e}")
-        return []
+
+            # Biquote returns newest first; reverse so oldest is first
+            raw_bars = list(reversed(raw_bars))
+            parsed_bars: List[OHLCVBar] = []
+            for b in raw_bars:
+                is_open = bool(b.get("isOpen", False))
+                if closed_only and is_open:
+                    continue
+                dt = datetime.fromisoformat(b["openTime"].replace("Z", "+00:00"))
+                parsed_bars.append(OHLCVBar(
+                    symbol=symbol,
+                    timeframe=timeframe,
+                    timestamp=dt,
+                    open=float(b["open"]),
+                    high=float(b["high"]),
+                    low=float(b["low"]),
+                    close=float(b["close"]),
+                    volume=float(b.get("tickVolume") or b.get("volume") or 100.0),
+                    is_open=is_open,
+                ))
+            return parsed_bars
+        except Exception as e:
+            last_err = e
+            if attempt < retries:
+                time.sleep(0.2)
+                continue
+    if last_err is not None:
+        print(f"Error fetching {symbol} {timeframe}: {last_err}")
+    return []
 
 
 def bars_to_polars(bars: List[OHLCVBar]) -> pl.DataFrame:

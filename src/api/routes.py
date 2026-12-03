@@ -38,7 +38,7 @@ news_service = NewsService()
 _shields = SettingsManager.load_settings().shields   # Ayarlar → haber karartma dakikaları (tek bekçi)
 news_service.apply_blackout_minutes(_shields.news_blackout_before_min, _shields.news_blackout_after_min)
 live_engine = LiveMarketEngine(primary_symbol="EURUSD", benchmark_symbol="DXY", news_service=news_service)
-screener_engine = ScreenerEngine()
+screener_engine = ScreenerEngine(ws_client=live_engine.ws_client)
 autopilot_engine = AutopilotEngine(db=db, screener=screener_engine, news_service=news_service)
 live_engine.calendar_source = autopilot_engine   # kokpit kalkan kartı = otopilotun takvim kararı (tek kaynak)
 autopilot_engine.live_engine = live_engine

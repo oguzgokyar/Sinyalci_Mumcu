@@ -104,3 +104,98 @@ def test_routes_watchlist_and_symbol_change_trigger_ws_subscribe(monkeypatch):
     res_ms = client.get("/api/v1/market/state?symbol=AUDUSD&timeframe=H1")
     assert res_ms.status_code == 200
     assert "AUDUSD" in routes.live_engine.ws_client.symbols
+
+
+# --- Task 2: REST stale/retry ve ScreenerEngine WS önceliği + last_bars koruması ---
+
+
+def test_fetch_biquote_quote_rejects_stale_flag_and_retries_once(monkeypatch):
+    import src.ingestion.live_feed as lf
+
+    calls = {"n": 0}
+
+    def flaky_open(req, timeout=2.5):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise urllib.error.URLError("transient")
+        return _Resp(json.dumps({"mid": 27610.5, "stale": False}).encode())
+
+    monkeypatch.setattr(lf.urllib.request, "urlopen", flaky_open)
+    assert lf.fetch_biquote_quote("NAS100") == 27610.5
+    assert calls["n"] == 2
+
+    monkeypatch.setattr(
+        lf.urllib.request,
+        "urlopen",
+        lambda req, timeout=2.5: _Resp(json.dumps({"mid": 27610.5, "stale": True}).encode()),
+    )
+    assert lf.fetch_biquote_quote("NAS100") is None
+
+
+def test_fetch_biquote_bars_retries_once_on_transient_error(monkeypatch):
+    import src.ingestion.live_feed as lf
+
+    calls = {"n": 0}
+    payload = {
+        "bars": [
+            {"openTime": "2026-12-03T15:00:00Z", "open": 27500.0, "high": 27600.0, "low": 27480.0, "close": 27595.0, "isOpen": False},
+            {"openTime": "2026-12-03T14:00:00Z", "open": 27400.0, "high": 27510.0, "low": 27390.0, "close": 27500.0, "isOpen": False},
+        ]
+    }
+
+    def flaky_bars(req, timeout=6):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise urllib.error.URLError("timeout")
+        return _Resp(json.dumps(payload).encode())
+
+    monkeypatch.setattr(lf.urllib.request, "urlopen", flaky_bars)
+    bars = lf.fetch_biquote_bars("NAS100", TimeFrame.H1, limit=2, closed_only=True)
+    assert calls["n"] == 2
+    assert len(bars) == 2
+
+
+def test_screener_prefers_fresh_ws_tick_and_preserves_last_bars_on_empty_fetch(monkeypatch):
+    from src.execution import screener_engine as se
+    from src.ingestion.biquote_ws import BiquoteWebSocketClient
+
+    ws = BiquoteWebSocketClient(symbols=["USTEC"])
+    ws._handle_tick({
+        "symbol": "USTEC",
+        "bid": 27639.5,
+        "ask": 27640.5,
+        "mid": 27640.0,
+        "spread": 1.0,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    })
+
+    eng = se.ScreenerEngine(watchlist=["NAS100"], ws_client=ws)
+    eng.exp_cfg = ChainExperimentConfig(strategy_core="sweep_reversal", closed_only=True)
+
+    bars = [
+        OHLCVBar(
+            symbol="NAS100",
+            timeframe=TimeFrame.H1,
+            timestamp=datetime(2026, 12, 3, i % 24, 0, tzinfo=timezone.utc),
+            open=27500.0 + i,
+            high=27510.0 + i,
+            low=27490.0 + i,
+            close=27505.0 + i,
+            volume=100.0,
+            is_open=False,
+        )
+        for i in range(20)
+    ]
+    monkeypatch.setattr(se, "fetch_biquote_bars", lambda *a, **k: list(bars))
+    monkeypatch.setattr(se, "fetch_biquote_quote", lambda *a, **k: (_ for _ in ()).throw(AssertionError("REST çağrılmamalı")))
+
+    cand = eng.analyze_symbol("NAS100", TimeFrame.H1)
+    assert cand.price == 27640.0
+    assert len(eng.last_bars["NAS100"]) == 20
+
+    # Geçici boş bar yanıtında NO_DATA dönmeli ama last_bars silinmemeli
+    monkeypatch.setattr(se, "fetch_biquote_bars", lambda *a, **k: [])
+    cand_empty = eng.analyze_symbol("NAS100", TimeFrame.H1)
+    assert cand_empty.score == 0
+    assert "NO_DATA" in cand_empty.reason
+    assert len(eng.last_bars["NAS100"]) == 20
