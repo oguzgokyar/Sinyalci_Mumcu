@@ -54,7 +54,7 @@ Strateji sekmesi (adı yalnızca "Strateji") yukarıdan aşağı:
 3. Günlük huni
 4. Son kararlar
 5. Değişiklik günlüğü
-6. Zincir ayarları: kasa/devre kesici, sinyal ömrü, pariteler, devre kesici, takvim
+6. Zincir ve grafik ayarları: kasa/devre kesici, sinyal ömrü, pariteler, devre kesici, takvim, kokpit grafik mum sayısı (`50–500`, varsayılan `200`; `ChartDisplayConfig`)
 
 Kokpitteki "Karar Zinciri" kartı zincirin seçili semboldeki son kararını gösterir. Eski `x/12 Skor` ve "CatBoost Onaylı" kaldırıldı. HMM rejimi yalnızca bilgi olarak duruyor ("karara katılmaz").
 

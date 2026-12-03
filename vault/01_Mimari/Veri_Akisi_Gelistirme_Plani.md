@@ -178,5 +178,10 @@ asyncio.run(probe())
 "
 ```
 
+## 6. Canlı Veri Güncellemesi (03.12.2026 — Uygulandı)
+- `BiquoteWebSocketClient` dinamik `Subscribe` (`add_symbols`/`ensure_subscribed`, `USTEC` dahil), `LiveMarketEngine` 15 sn tick tazelik denetimi ve çift yönlü alias spread eşlemesi eklendi.
+- `fetch_biquote_quote()` `stale: true` reddi + `1` retry, `fetch_biquote_bars()` `1` retry ve `ScreenerEngine` WS-öncelikli taze fiyat + `last_bars` koruması devreye alındı.
+- Canlı Kokpit mum sayısı varsayılan `200` (`50–500`, `ChartDisplayConfig`, `GET/PUT /api/v1/market/chart-config`) oldu; Biquote REST tavanı (`169`/`181`/`193`) üstü yalnızca yerel `data/market/biquote/` parquet arşivinden (`_prepend_biquote_archive_bars`) tamamlanır. Ayrıntı: [[04_Gelisme_ve_Hafiza/Canli_Veri_WS_ve_Kokpit_Mum_Guncellemesi_2026-12-03]].
+
 ---
 *Bu plan Sinyalci Mumcu mimari standartlarına tam uyumlu olarak hazırlanmıştır. Başka bir oturumda bu dosyanın yolu verilerek doğrudan uygulamaya geçilebilir.*

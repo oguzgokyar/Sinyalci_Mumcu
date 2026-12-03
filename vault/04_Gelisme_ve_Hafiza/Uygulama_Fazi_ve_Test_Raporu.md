@@ -8,8 +8,8 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
 # Uygulama Fazı ve Test Doğrulama Raporu
 
 - durum:: tamamlandi
-- toplam_test:: 574_passed
-- son_guncelleme:: 2026-12-02_karar_zinciri_puanlama_duzeltmeleri (master 574 passed)
+- toplam_test:: 586_passed
+- son_guncelleme:: 2026-12-03_canli_veri_ws_ve_kokpit_mum_200 (master 586 passed)
 - kod_kapsami:: tum_moduller_tdd_ile_dogrulandi
 - dal_smc_v2:: 515_passed (dal `smc-v2`, birleştirilmedi; +40 `test_smc_v2.py`, `test_score_symbol.py`, H4 portu, zincir giriş/R bandı testleri; `golden_cycle.json` değişmedi)
 - dal_exp_permanent_edge:: 528_passed (dal `exp/permanent-edge`, birleştirilmedi; +45 `test_market_tf.py`, `test_lot_and_atr_sl.py`, `test_chain_ab_flags.py`, `test_sweep_reversal.py`, `test_sweep_integration.py`)
@@ -47,7 +47,9 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
    - TradingView Lightweight Charts grafikli, 6 sekmeli (Kokpit, İşlemler, Strateji, Ayarlar, Bilgi Bankası, Backtest Lab) Web Arayüzü (`ui/index.html`, `ui/bt.js`).
 
 ## 2. Test Sonuçları
-toplam_test:: 574_passed
+toplam_test:: 586_passed
+
+> 03.12 Canlı veri WebSocket kapsamı, REST bayatlık kalkanı ve Kokpit 200 mum / Strateji ayarı (`master`, +12 test, 574 → 586 passed; `2b0089e`, `f91027f`, `1c06280`, `d269dfb`): `BiquoteWebSocketClient` dinamik `Subscribe` (`add_symbols`/`ensure_subscribed`, `USTEC`/izleme listesi), `LiveMarketEngine` 15 sn WS bayatlık süzgeci + çift yönlü alias spread, `fetch_biquote_quote` (`stale: true` reddi + retry), `fetch_biquote_bars` (retry), `ScreenerEngine` WS-öncelikli fiyat + `last_bars` koruması, çoklu sembol `market_tick` yayını, `NAS100`/`USTEC`/`US30` 2 ondalık UI biçimi, `ChartDisplayConfig` (varsayılan `200`, `50–500`), yerel Biquote parquet arşiv tamamlama (`_prepend_biquote_archive_bars`), `GET/PUT /api/v1/market/chart-config` ve Strateji sekmesi 6. akordiyon. Testler: `tests/test_live_feed_ws.py` (12). Bkz. [[04_Gelisme_ve_Hafiza/Canli_Veri_WS_ve_Kokpit_Mum_Guncellemesi_2026-12-03]].
 
 > 02.12 Karar zinciri & puanlama düzeltmeleri (`master`, +25 test, 549 → 574 passed): `screener_engine.SWEEP_WEIGHTS` (puan = kırılım toplamı), `decision_chain.base_code` (sweep takılma kodları, `CONFIG_INVALID`, `SWEEP_SETUP_PLAIN`, `_ttl_text`), `signals.zone_key` + `AutopilotEngine.zone_used_by_key` + elle uygulamada `ZONE_USED`, `journal_check.check_file(path, exp_cfg)` + günlük `state.exp_cfg`, bozuk zincir ayarında yeni işlem kilidi. Testler: `test_chain_scoring_audit.py` (19), `test_signal_api.py` (+3), `backtest/test_journal_check.py` (+3). Bkz. [[04_Gelisme_ve_Hafiza/Karar_Zinciri_Puanlama_Denetimi_2026-12-02]].
 
@@ -82,6 +84,7 @@ Tüm modüller TDD (Test-Driven Development) kırmızı-yeşil-refactor döngüs
 | Test dosyası | Kapsam | Test |
 |---|---|---|
 | `tests/test_ui_strategy_accordion.py` | Strateji sekmesi akordiyon DOM yapısı, varsayılan kapalı olma durumu, girdi/panel ID koruması (devre kesici dahil), buton event bubbling kalkanı, Günlük Kâr/Zarar kartlarının tek yazıcı kuralı | 5 |
+| `tests/test_live_feed_ws.py` | Dinamik WS `USTEC`/izleme listesi aboneliği, 15 sn bayatlık süzgeci, REST `stale: true`/retry kalkanı, `ScreenerEngine` WS önceliği & `last_bars`, çoklu sembol `market_tick` + `NAS100` 2 ondalık, `ChartDisplayConfig` 200 mum + Biquote arşiv tamamlama + `/market/chart-config` + Strateji 6. akordiyon | 12 |
 | `tests/test_ui_settings_accordion.py` | Ayarlar sekmesi akordiyon DOM yapısı, varsayılan kapalı olma durumu, 16 input ID'sinin korunması, buton event bubbling kalkanı | 4 |
 | `tests/test_signal_lifecycle.py` | Ayar modeli, TTL/H1 tavanı, geçerlilik kuralları (BUY/SELL, öncelik) | 17 |
 | `tests/test_autopilot_lifecycle.py` | Süpürücü, devre kesici altında süpürme, kurulum toleransı, KV ayar, eski kayıtlar; günlük PnL ayrımı, dünkü zararın kilitlememesi, kilitliyken sinyal/işlem davranışı, aç/kapa, bugünkü override, gün sınırı, 200+ işlem kasası | 23 |

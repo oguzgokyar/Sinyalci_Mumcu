@@ -70,9 +70,14 @@ tags: [pnl, biquote, websocket, troubleshooting, bugfix, smc, kokpit]
 - WebSocket'ten gelen `positions_tick` hem Canlı Kokpit kartını (`renderPositionsData`) hem de İşlemler Masasını (`renderOperationsPositionsData`) anında günceller.
 - Bar sayısı değiştiğinde `candleSeries.setData()` ile grafik zaman kayması sıfırlanır.
 
+### 6. 03.12.2026 Güncellemesi (Dinamik WS, Bayatlık Kalkanı ve 200 Mum)
+- **Dinamik WS Kapsamı:** `DEFAULT_SYMBOLS` içine `USTEC` dahil edildi; `add_symbols()` ve `ensure_subscribed()` ile izleme listesi güncellemelerinde veya sembol seçiminde bağlı SignalR soketine anında `Subscribe` gönderilir.
+- **15 sn Taze Tick ve REST Kalkanı:** `get_market_state()` `max_age_seconds=15.0` kontrolüyle bayat soket ticklerini ayırır (`has_fresh_tick`); `fetch_biquote_quote()` `stale: true` yanıtını reddeder ve geçici hatalarda `fetch_biquote_bars()` ile birlikte `1` kez yeniden dener. `ScreenerEngine` WS öncelikli fiyat kullanır ve boş bar yanıtında `last_bars`'ı korur.
+- **Çoklu Sembol Yayını & 200 Mum:** `main.py` izleme listesi sembolleri için de `market_tick` yayınlar; `ui/index.html` `NAS100`/`USTEC`/`US30` fiyatlarını 2 ondalık gösterir (`isTwoDecSymbol`). Kokpit varsayılan mum sayısı `200` (`50–500`, Strateji 6. akordiyon + `ChartDisplayConfig`), Biquote REST tavanı üstü yalnız yerel `data/market/biquote/` parquet arşivinden tamamlanır. Bkz. [[04_Gelisme_ve_Hafiza/Canli_Veri_WS_ve_Kokpit_Mum_Guncellemesi_2026-12-03]].
+
 ---
 
 ## 3. Doğrulama ve Test Sonuçları
 - `tests/test_pnl_and_positions.py` ile Forex, Altın ve Endeks PnL metrikleri doğrulandı.
-- Toplam **44 test** başarıyla geçti (`pytest tests/`).
+- `tests/test_live_feed_ws.py` ile dinamik WS aboneliği, REST bayatlık/retry ve 200 mum arşiv tamamlama doğrulandı (toplam paket **586 passed**).
 - Canlı REST ve WebSocket soketleri üzerinden tüm paritelerde anlık veri akışı teyit edildi.
