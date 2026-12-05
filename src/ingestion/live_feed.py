@@ -2,7 +2,7 @@ import asyncio
 import urllib.request
 import json
 from datetime import datetime, timezone
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Callable, Tuple
 import polars as pl
 from src.common.types import OHLCVBar, TimeFrame, Direction
 from src.smc.fvg_engine import detect_fvgs, calculate_displacement
@@ -120,6 +120,10 @@ def fetch_biquote_bars(
     return []
 
 
+_ARCHIVE_PREFIX_CACHE: Dict[Tuple[str, str, str, str, int], List[OHLCVBar]] = {}
+_ARCHIVE_PREFIX_CACHE_MAX = 32
+
+
 def _prepend_biquote_archive_bars(
     symbol: str, timeframe: TimeFrame, live_bars: List[OHLCVBar], target_count: int
 ) -> List[OHLCVBar]:
@@ -135,6 +139,13 @@ def _prepend_biquote_archive_bars(
         if not bdir.exists():
             return live_bars
         sym_u = symbol.upper()
+        oldest_live = live_bars[0].timestamp.astimezone(timezone.utc)
+        need = target_count - len(live_bars)
+        cache_key = (str(bdir), sym_u, timeframe.value, oldest_live.isoformat(), need)
+        cached_prefix = _ARCHIVE_PREFIX_CACHE.get(cache_key)
+        if cached_prefix is not None:
+            return (cached_prefix + live_bars)[-target_count:]
+
         candidates = [sym_u]
         if sym_u in ("USTEC", "US100", "NDX") and "NAS100" not in candidates:
             candidates.append("NAS100")
@@ -184,9 +195,9 @@ def _prepend_biquote_archive_bars(
                 .sort("ts")
             )
 
-        oldest_live = live_bars[0].timestamp.astimezone(timezone.utc)
-        older = df.filter(pl.col("ts") < oldest_live).tail(target_count - len(live_bars))
+        older = df.filter(pl.col("ts") < oldest_live).tail(need)
         if older.is_empty():
+            _ARCHIVE_PREFIX_CACHE[cache_key] = []
             return live_bars
 
         prefix: List[OHLCVBar] = []
@@ -209,6 +220,9 @@ def _prepend_biquote_archive_bars(
                     is_open=False,
                 )
             )
+        if len(_ARCHIVE_PREFIX_CACHE) >= _ARCHIVE_PREFIX_CACHE_MAX:
+            _ARCHIVE_PREFIX_CACHE.pop(next(iter(_ARCHIVE_PREFIX_CACHE)))
+        _ARCHIVE_PREFIX_CACHE[cache_key] = prefix
         return (prefix + live_bars)[-target_count:]
     except Exception:
         return live_bars
@@ -234,10 +248,12 @@ class LiveMarketEngine:
     Includes automated NewsGuard economic calendar sync and SMT intermarket correlation.
     """
 
-    def __init__(self, primary_symbol: str = "EURUSD", benchmark_symbol: str = "DXY", news_service=None):
+    def __init__(self, primary_symbol: str = "EURUSD", benchmark_symbol: str = "DXY", news_service=None,
+                 on_fast_tick: Optional[Callable[[Dict[str, Any]], None]] = None):
         self.primary_symbol = primary_symbol
         self.benchmark_symbol = benchmark_symbol
         self.is_running = False
+        self.on_fast_tick = on_fast_tick
         
         self.cached_bars: Dict[TimeFrame, List[OHLCVBar]] = {}
         self.latest_fvgs = []
@@ -315,6 +331,12 @@ class LiveMarketEngine:
                         elif p < tf_bars[-1].low:
                             tf_bars[-1].low = p
                 self.last_update_time = datetime.now(timezone.utc)
+
+        if self.on_fast_tick is not None:
+            try:
+                self.on_fast_tick(tick)
+            except Exception:
+                pass
 
     async def update_fast_quote(self) -> Optional[float]:
         """Ultra-fast quote lookup (uses fresh cached WS tick first, falls back to REST)."""

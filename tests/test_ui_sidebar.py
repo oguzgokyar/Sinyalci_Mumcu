@@ -221,3 +221,30 @@ def test_cockpit_layout_positions_only_right_and_chain_card_beside_radar():
     assert "Sweep+CHoCH Algo Platformu" in content
     assert "Sweep+CHoCH • 1:2R" in content
     assert "YAPISAL SL" in content
+
+
+def test_sidebar_live_prices_not_wiped_by_positions_tick_and_polling_cut():
+    content = UI_INDEX_PATH.read_text(encoding="utf-8")
+
+    # Canlı fiyat önbelleği ve WS güncellemesi
+    assert "let livePrices = {};" in content
+    assert "function updateSidebarPositionBadges" in content
+    assert "function updateSidebarRadarCells" in content
+
+    # renderPositionsData artık tüm sidebar DOM'unu yıkıp renderSidebarWatchlist çağırmamalı
+    pos_fn = re.search(r"function renderPositionsData\(positions\)\s*\{(.*?)\n\s{4}\}", content, re.DOTALL)
+    assert pos_fn is not None
+    assert "renderSidebarWatchlist()" not in pos_fn.group(1), (
+        "renderPositionsData her positions_tick'te renderSidebarWatchlist() ile canlı fiyatları sıfırlamamalıdır."
+    )
+    assert "updateSidebarPositionBadges()" in pos_fn.group(1)
+
+    # WS market_tick hem livePrices'a yazar hem aktif grafiğin mumunu canlı günceller; radar_tick dinlenir
+    assert "livePrices[symKey]" in content
+    assert "candleSeries.update" in content
+    assert "msg.event === 'radar_tick'" in content
+
+    # Gereksiz agresif HTTP polling kaldırılmış/seyreltilmiş olmalı
+    assert "setInterval(fetchPositions, 5000)" not in content
+    assert "setInterval(loadRadarCards, 15000)" not in content
+

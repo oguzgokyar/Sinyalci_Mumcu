@@ -29,6 +29,8 @@ class DatabaseManager:
         self.sqlite_path = Path(sqlite_path)
         self.duckdb_path = Path(duckdb_path)
         self._duckdb_lock = threading.Lock()
+        self._open_trades_lock = threading.Lock()
+        self._open_trades_cache: Optional[List[Dict[str, Any]]] = None
 
         self.sqlite_path.parent.mkdir(parents=True, exist_ok=True)
         self.duckdb_path.parent.mkdir(parents=True, exist_ok=True)
@@ -207,7 +209,10 @@ class DatabaseManager:
                 ) VALUES (?, ?, ?, ?, ?, ?, 'OPEN', ?, ?, ?)
             """, (symbol, direction, entry_price, stop_loss, take_profit, lot_size, fsm_state, now_str, signal_uid))
             conn.commit()
-            return cursor.lastrowid or 0
+            trade_id = cursor.lastrowid or 0
+        with self._open_trades_lock:
+            self._open_trades_cache = None
+        return trade_id
 
     def update_trade_fsm(self, trade_id: int, fsm_state: str, stop_loss: Optional[float] = None):
         """Updates FSM state (e.g. IN_POSITION -> RISK_FREE -> RUNNER_TRAIL) and optionally moves SL."""
@@ -221,14 +226,21 @@ class DatabaseManager:
                     UPDATE trades SET fsm_state = ? WHERE id = ?
                 """, (fsm_state, trade_id))
             conn.commit()
+        with self._open_trades_lock:
+            self._open_trades_cache = None
 
     def get_open_trades(self) -> List[Dict[str, Any]]:
+        with self._open_trades_lock:
+            if self._open_trades_cache is not None:
+                return [dict(row) for row in self._open_trades_cache]
         with sqlite3.connect(self.sqlite_path) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
             cursor.execute("SELECT * FROM trades WHERE status = 'OPEN'")
-            rows = cursor.fetchall()
-            return [dict(row) for row in rows]
+            rows = [dict(row) for row in cursor.fetchall()]
+        with self._open_trades_lock:
+            self._open_trades_cache = [dict(row) for row in rows]
+        return [dict(row) for row in rows]
 
     def close_trade(
         self,
@@ -246,7 +258,10 @@ class DatabaseManager:
                 WHERE id = ? AND status = 'OPEN'
             """, (exit_price, now_str, pnl, exit_reason, trade_id))
             conn.commit()
-            return cur.rowcount > 0
+            closed = cur.rowcount > 0
+        with self._open_trades_lock:
+            self._open_trades_cache = None
+        return closed
 
     def get_closed_trades(self, limit: int = 50) -> List[Dict[str, Any]]:
         with sqlite3.connect(self.sqlite_path) as conn:

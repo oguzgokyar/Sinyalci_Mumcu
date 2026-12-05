@@ -1,5 +1,6 @@
 import asyncio
 import json
+import threading
 import uuid
 from datetime import datetime, timezone, timedelta
 from types import SimpleNamespace
@@ -12,7 +13,7 @@ from src.storage.event_logger import AuditLogger, ScanDiffTracker
 from src.execution.screener_engine import ScreenerEngine, ScreenerCandidate
 from src.ml.news_guard import NewsGuard
 from src.ml.news_service import NewsService
-from src.ingestion.live_feed import is_in_rollover_window
+from src.ingestion.live_feed import is_in_rollover_window, SYMBOL_ALIAS_MAP
 from src.common.settings_schema import (
     SignalLifecycleConfig, CircuitBreakerConfig, MarketCalendarGuardConfig, ChainExperimentConfig, ChartDisplayConfig,
 )
@@ -262,6 +263,7 @@ class AutopilotEngine:
         self.audit_logger = AuditLogger(db=self.db, clock=self.clock)
         self._scan_tracker = ScanDiffTracker()
         self._last_locked_state: Optional[bool] = None
+        self._exit_lock = threading.Lock()
 
         self._load_config()
 
@@ -1259,50 +1261,80 @@ class AutopilotEngine:
                 )
         return expired
 
+    def _try_close_trade_at_price(self, t: Dict[str, Any], curr_price: float) -> Optional[Dict[str, Any]]:
+        if not curr_price or curr_price <= 0:
+            return None
+        sym = t["symbol"]
+        entry = t["entry_price"]
+        direction = t["direction"]
+        sl = t["stop_loss"]
+        tp = t["take_profit"]
+        lot = t["lot_size"]
+        fsm = t.get("fsm_state") or "IN_POSITION"
+
+        decision = evaluate_exit(direction, sl, tp, curr_price, fsm)
+        if decision is None:
+            return None
+        reason, exit_price = decision
+
+        pnl, _, _, _, _, _ = calculate_trade_metrics(sym, direction, entry, exit_price, sl, tp, lot)
+        if self.db.close_trade(t["id"], exit_price=exit_price, pnl=round(pnl, 2), exit_reason=reason):
+            closed_pnl = round(pnl, 2)
+            self.set_symbol_cooldown(sym)
+            self.audit_logger.log(
+                "TRADE",
+                "TRADE_CLOSED",
+                f"{sym} #{t['id']} kapandı ({reason}) @ {exit_price} · PnL: {closed_pnl:+.2f} $",
+                severity="WARN" if closed_pnl < 0 else "INFO",
+                symbol=sym,
+                signal_uid=t.get("signal_uid"),
+                trade_id=t["id"],
+                source="position_mgr",
+                details={"reason": reason, "exit_price": exit_price, "pnl": closed_pnl},
+            )
+            return {"id": t["id"], "symbol": sym, "reason": reason, "pnl": closed_pnl}
+        return None
+
+    def manage_symbol_on_tick(self, symbol: str, price: float) -> List[Dict[str, Any]]:
+        """Tick geldiği milisaniyede yalnızca ilgili sembolün açık işlemlerini TP/SL için denetler."""
+        if not price or price <= 0:
+            return []
+        open_trades = self.db.get_open_trades()
+        if not open_trades:
+            return []
+        sym_u = symbol.strip().upper()
+        tick_norm = SYMBOL_ALIAS_MAP.get(sym_u, sym_u)
+        matching = [
+            t for t in open_trades
+            if SYMBOL_ALIAS_MAP.get(t["symbol"].strip().upper(), t["symbol"].strip().upper()) == tick_norm
+        ]
+        if not matching:
+            return []
+        closed: List[Dict[str, Any]] = []
+        with self._exit_lock:
+            for t in matching:
+                res = self._try_close_trade_at_price(t, float(price))
+                if res is not None:
+                    closed.append(res)
+        return closed
+
     def _manage_open_trades(self) -> List[Dict[str, Any]]:
         """SL / TP1 yönetimi: TP1'de tam kapanış (TP1_HIT), SL'de SL_HIT/BE_EXIT.
 
         Devre kesiciden bağımsız çalışır (invariant #2). Fiyat: taze WS tick (get_realtime_price).
         """
         open_trades = self.db.get_open_trades()
+        if not open_trades:
+            return []
         closed = []
-
-        for t in open_trades:
-            sym = t["symbol"]
-            entry = t["entry_price"]
-            curr_price = self.get_realtime_price(sym, fallback_price=entry, allow_cache=False)
-            if not curr_price or curr_price <= 0:
-                continue
-
-            direction = t["direction"]
-            sl = t["stop_loss"]
-            tp = t["take_profit"]
-            lot = t["lot_size"]
-            fsm = t.get("fsm_state") or "IN_POSITION"
-
-            decision = evaluate_exit(direction, sl, tp, curr_price, fsm)
-            if decision is None:
-                continue
-            reason, exit_price = decision
-
-            pnl, _, _, _, _, _ = calculate_trade_metrics(sym, direction, entry, exit_price, sl, tp, lot)
-            if self.db.close_trade(t["id"], exit_price=exit_price, pnl=round(pnl, 2), exit_reason=reason):
-                closed_pnl = round(pnl, 2)
-                closed.append({"id": t["id"], "symbol": sym, "reason": reason, "pnl": closed_pnl})
-                # Otomatik kapanışlar da elle kapanışla aynı yeniden giriş bekleme süresini başlatır
-                self.set_symbol_cooldown(sym)
-                self.audit_logger.log(
-                    "TRADE",
-                    "TRADE_CLOSED",
-                    f"{sym} #{t['id']} kapandı ({reason}) @ {exit_price} · PnL: {closed_pnl:+.2f} $",
-                    severity="WARN" if closed_pnl < 0 else "INFO",
-                    symbol=sym,
-                    signal_uid=t.get("signal_uid"),
-                    trade_id=t["id"],
-                    source="position_mgr",
-                    details={"reason": reason, "exit_price": exit_price, "pnl": closed_pnl},
-                )
-
+        with self._exit_lock:
+            for t in open_trades:
+                sym = t["symbol"]
+                entry = t["entry_price"]
+                curr_price = self.get_realtime_price(sym, fallback_price=entry, allow_cache=False)
+                res = self._try_close_trade_at_price(t, curr_price)
+                if res is not None:
+                    closed.append(res)
         return closed
 
     def manage_positions(self) -> List[Dict[str, Any]]:

@@ -100,7 +100,7 @@ def close_single_position(trade_id: int):
 async def get_screener_radar(scan_now: bool = Query(False)):
     """Returns live radar screener for configured watchlist."""
     if scan_now or not screener_engine.cached_radar:
-        candidates = await screener_engine.scan_all()
+        candidates = await screener_engine.scan_all(force_refresh=scan_now)
     else:
         candidates = screener_engine.get_cached_radar()
     return {

@@ -1,7 +1,7 @@
 import asyncio
 import time
-from datetime import datetime, timezone
-from typing import List, Dict, Any, Optional
+from datetime import datetime, timezone, timedelta
+from typing import List, Dict, Any, Optional, Tuple
 import polars as pl
 from pydantic import BaseModel, Field
 
@@ -316,6 +316,7 @@ class ScreenerEngine:
         self.cached_radar: Dict[str, ScreenerCandidate] = {}
         self.last_scan_time: Optional[datetime] = None
         self.last_bars: Dict[str, List[OHLCVBar]] = {}
+        self._h1_bar_cache: Dict[str, Tuple[Tuple[int, bool], datetime, List[OHLCVBar]]] = {}
         self.exp_cfg: Optional[ChainExperimentConfig] = None
         self.ws_client = ws_client
 
@@ -333,33 +334,59 @@ class ScreenerEngine:
         """Calculates 10 EMA, 50 SMA, and 14-period RSI."""
         return calculate_technicals(closes)
 
-    def analyze_symbol(self, ticker: str, timeframe: TimeFrame = TimeFrame.H1) -> ScreenerCandidate:
+    def analyze_symbol(self, ticker: str, timeframe: TimeFrame = TimeFrame.H1, force_refresh: bool = False) -> ScreenerCandidate:
         """Analyzes a single symbol using live Biquote bars (fetch + saf score_bars)."""
         cfg = getattr(self, "exp_cfg", None)
         lim = 100 if (cfg and cfg.strategy_core == "sweep_reversal") else 50
-        if cfg and cfg.closed_only:
-            bars = fetch_biquote_bars(ticker, timeframe, limit=lim, closed_only=True)
+        now_utc = datetime.now(timezone.utc)
+        expected_closed_ts = now_utc.replace(minute=0, second=0, microsecond=0) - timedelta(hours=1)
+        can_cache_h1 = (
+            not force_refresh
+            and timeframe == TimeFrame.H1
+            and cfg is not None
+            and cfg.strategy_core == "sweep_reversal"
+        )
+        sym_u = ticker.upper()
+        bars: Optional[List[OHLCVBar]] = None
+        if can_cache_h1 and cfg is not None:
+            entry = self._h1_bar_cache.get(sym_u)
+            if entry and entry[0] == (lim, bool(cfg.closed_only)) and entry[1] >= expected_closed_ts:
+                bars = entry[2]
+
+        if bars is None:
+            if cfg and cfg.closed_only:
+                bars = fetch_biquote_bars(ticker, timeframe, limit=lim, closed_only=True)
+            else:
+                bars = fetch_biquote_bars(ticker, timeframe, limit=lim)
+            if bars:
+                self.last_bars[sym_u] = bars  # BT0.3: geçici boş dönüşte sağlam mumları silme
+                if can_cache_h1 and cfg is not None:
+                    from src.smc import sweep_reversal as sr
+                    c_bars = sr.closed_bars(bars, now_utc)
+                    if len(c_bars) >= 15:
+                        last_closed_ts = c_bars[-1].timestamp.astimezone(timezone.utc)
+                        if last_closed_ts >= expected_closed_ts:
+                            self._h1_bar_cache[sym_u] = ((lim, bool(cfg.closed_only)), last_closed_ts, bars)
         else:
-            bars = fetch_biquote_bars(ticker, timeframe, limit=lim)
-        if bars:
-            self.last_bars[ticker.upper()] = bars  # BT0.3: geçici boş dönüşte sağlam mumları silme
+            self.last_bars[sym_u] = bars
+
         live_px = None
         if cfg and cfg.strategy_core == "sweep_reversal":
             live_px = self._fresh_ws_price(ticker)
             if live_px is None:
                 live_px = fetch_biquote_quote(ticker)
         if cfg:
-            candidate = score_bars(ticker, bars, timeframe, now=datetime.now(timezone.utc), exp_cfg=cfg, live_price=live_px)
+            candidate = score_bars(ticker, bars, timeframe, now=now_utc, exp_cfg=cfg, live_price=live_px)
         else:
-            candidate = score_bars(ticker, bars, timeframe, now=datetime.now(timezone.utc))
+            candidate = score_bars(ticker, bars, timeframe, now=now_utc)
         if bars and len(bars) >= 15:
-            self.cached_radar[ticker.upper()] = candidate
+            self.cached_radar[sym_u] = candidate
         return candidate
 
-    async def scan_all(self, timeframe: TimeFrame = TimeFrame.H1) -> List[ScreenerCandidate]:
+    async def scan_all(self, timeframe: TimeFrame = TimeFrame.H1, force_refresh: bool = False) -> List[ScreenerCandidate]:
         """Scans all configured symbols in parallel using asyncio."""
         tasks = [
-            asyncio.to_thread(self.analyze_symbol, sym, timeframe)
+            asyncio.to_thread(self.analyze_symbol, sym, timeframe, force_refresh)
             for sym in self.watchlist
         ]
         results = await asyncio.gather(*tasks, return_exceptions=True)

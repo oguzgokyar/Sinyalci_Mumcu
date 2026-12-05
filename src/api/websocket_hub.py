@@ -25,6 +25,8 @@ class WebSocketHub:
             self.active_connections.remove(websocket)
 
     async def broadcast(self, event_type: str, data: Dict[str, Any]):
+        if not self.active_connections:
+            return
         message = json.dumps({"event": event_type, "data": data})
         stale_connections = []
         for connection in self.active_connections:

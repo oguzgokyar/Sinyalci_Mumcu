@@ -1324,6 +1324,30 @@
     let cachedRadarData = {};
     let currentPositionsList = [];
     let cachedSummaryData = null;
+    let livePrices = {};
+    let lastChartBar = null;
+    let rolloverRefreshTimer = null;
+
+    function normalizeSidebarSymbol(sym) {
+      const u = String(sym || '').toUpperCase();
+      if (u === 'USTEC' || u === 'US100' || u === 'NDX') {
+        return (typeof currentWatchlist !== 'undefined' && currentWatchlist.includes('NAS100')) ? 'NAS100' : u;
+      }
+      return u;
+    }
+
+    function sidebarDecimals(sym) {
+      const u = String(sym || '').toUpperCase();
+      if (u.includes('XAU') || u.includes('NAS') || u.includes('USTEC') || u.includes('US30')) return 2;
+      if (u.includes('JPY')) return 3;
+      return 5;
+    }
+
+    function tfSeconds(tf) {
+      if (tf === 'M15') return 900;
+      if (tf === 'H4') return 14400;
+      return 3600;
+    }
 
     // Tab Switching
     function switchTab(tab) {
@@ -1446,6 +1470,16 @@
             lastCandleCount = localizedCandles.length;
           } else {
             candleSeries.update(localizedCandles[localizedCandles.length - 1]);
+          }
+        }
+        lastChartBar = { ...localizedCandles[localizedCandles.length - 1] };
+        if (data.current_price && Number(data.current_price) > 0) {
+          const curSymKey = normalizeSidebarSymbol(currentSymbol);
+          livePrices[curSymKey] = Number(data.current_price);
+          const curSbEl = document.getElementById(`sb-price-${curSymKey}`);
+          if (curSbEl) {
+            const nxt = '$' + Number(data.current_price).toFixed(sidebarDecimals(curSymKey));
+            if (curSbEl.textContent !== nxt) curSbEl.textContent = nxt;
           }
         }
         document.getElementById('candle-count').innerText = `${data.candles.length} Bar (${new Date().getTimezoneOffset() === -180 ? 'TSİ UTC+3' : 'Yerel Saat'})`;
@@ -1628,7 +1662,7 @@
       currentPositionsList = positions || [];
       const totalFloating = currentPositionsList.reduce((acc, p) => acc + (p.pnl || 0.0), 0.0);
       updateSidebarWalletCard(cachedSummaryData, totalFloating);
-      renderSidebarWatchlist();
+      updateSidebarPositionBadges();
 
       const container = document.getElementById('active-position-card');
       if (!positions || positions.length === 0) {
@@ -1784,6 +1818,8 @@
     async function selectSymbol(sym) {
       currentSymbol = sym;
       isChartInitialized = false;
+      lastChartBar = null;
+      lastPrice = null;
       updateSidebarActiveState();
       renderCockpitRadarAnalysis(sym);
       document.getElementById('card-symbol').innerText = sym;
@@ -1799,6 +1835,7 @@
     async function selectTimeframe(tf) {
       currentTimeframe = tf;
       isChartInitialized = false;
+      lastChartBar = null;
       ['H4', 'H1', 'M15'].forEach(t => {
         const btn = document.getElementById(`tf-${t}`);
         if (t === tf) {
@@ -1822,6 +1859,7 @@
         document.getElementById('connection-status').innerHTML = '<span class="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400"></span> CANLI FEED (WS)';
         document.getElementById('connection-status').className = 'text-xs text-emerald-400 bg-emerald-950 border border-emerald-800 px-2.5 py-1 rounded flex items-center gap-1.5 font-num';
         logEvent("WebSocket canlı bağlantısı kuruldu.");
+        fetchPositions();
       };
 
       ws.onmessage = (event) => {
@@ -1830,28 +1868,79 @@
           if (msg.event === 'market_tick') {
             const d = msg.data;
             if (d && d.symbol && d.current_price) {
-              const symKey = d.symbol === 'USTEC' ? 'NAS100' : d.symbol;
-              const sbPrice = document.getElementById(`sb-price-${d.symbol}`) || document.getElementById(`sb-price-${symKey}`);
-              if (sbPrice) {
-                const prec = (d.symbol.includes('XAU') || d.symbol.includes('NAS') || d.symbol.includes('USTEC')) ? 2 : 5;
-                sbPrice.innerText = '$' + Number(d.current_price).toFixed(prec);
+              const rawSym = String(d.symbol).toUpperCase();
+              const symKey = normalizeSidebarSymbol(rawSym);
+              const pxNum = Number(d.current_price);
+              if (!isNaN(pxNum) && pxNum > 0) {
+                livePrices[symKey] = pxNum;
+                livePrices[rawSym] = pxNum;
+                const sbPrice = document.getElementById(`sb-price-${symKey}`) || document.getElementById(`sb-price-${rawSym}`);
+                if (sbPrice) {
+                  const nextPriceStr = '$' + pxNum.toFixed(sidebarDecimals(symKey));
+                  if (sbPrice.textContent !== nextPriceStr) sbPrice.textContent = nextPriceStr;
+                }
+              }
+              if (symKey !== normalizeSidebarSymbol(currentSymbol)) {
+                return;
+              }
+              if (!isNaN(pxNum) && pxNum > 0) {
+                const precision = isTwoDecSymbol(currentSymbol) ? 2 : 5;
+                const priceEl = document.getElementById('live-price');
+                if (priceEl) {
+                  const nextMainStr = pxNum.toFixed(precision);
+                  if (priceEl.textContent !== nextMainStr) priceEl.textContent = nextMainStr;
+                }
+                lastPrice = pxNum;
+                const regEl = document.getElementById('regime-badge');
+                if (regEl && d.regime && regEl.textContent !== d.regime) regEl.textContent = d.regime;
+                if (window.updateChainBadge) updateChainBadge();
+
+                if (d.feed && d.feed.spread_pips !== undefined) {
+                  const spEl = document.getElementById('header-spread-val');
+                  if (spEl) spEl.innerText = d.feed.spread_pips;
+                } else if (d.spread_pips !== undefined) {
+                  const spEl = document.getElementById('header-spread-val');
+                  if (spEl) spEl.innerText = d.spread_pips;
+                }
+
+                // H4 / H1 / M15 canlı mum akışı (sub-second WS update)
+                if (candleSeries && lastChartBar && isChartInitialized) {
+                  const rawSec = d.updated_at ? Math.floor(new Date(d.updated_at).getTime() / 1000) : Math.floor(Date.now() / 1000);
+                  const tzOffsetSec = -(new Date().getTimezoneOffset() * 60);
+                  const localSec = rawSec + tzOffsetSec;
+                  const stepSec = tfSeconds(currentTimeframe);
+                  const bucketSec = Math.floor(localSec / stepSec) * stepSec;
+                  if (bucketSec > lastChartBar.time) {
+                    lastChartBar = { time: bucketSec, open: pxNum, high: pxNum, low: pxNum, close: pxNum };
+                    candleSeries.update(lastChartBar);
+                    if (!rolloverRefreshTimer) {
+                      rolloverRefreshTimer = setTimeout(() => {
+                        rolloverRefreshTimer = null;
+                        if (activeTab === 'cockpit') fetchLiveMarketData(false);
+                      }, 1500);
+                    }
+                  } else {
+                    lastChartBar = {
+                      ...lastChartBar,
+                      high: Math.max(lastChartBar.high, pxNum),
+                      low: Math.min(lastChartBar.low, pxNum),
+                      close: pxNum,
+                    };
+                    candleSeries.update(lastChartBar);
+                  }
+                }
               }
             }
-            if (d && d.symbol && d.symbol !== currentSymbol) {
-              return; // Ignore tick meant for another symbol
-            }
-            if (d && d.current_price) {
-              const precision = isTwoDecSymbol(currentSymbol) ? 2 : 5;
-              const priceEl = document.getElementById('live-price');
-              if (priceEl) priceEl.innerText = Number(d.current_price).toFixed(precision);
-              const regEl = document.getElementById('regime-badge');
-              if (regEl && d.regime) regEl.innerText = d.regime;
-              if (window.updateChainBadge) updateChainBadge();
-              
-              if (d.feed && d.feed.spread_pips !== undefined) {
-                const spEl = document.getElementById('header-spread-val');
-                if (spEl) spEl.innerText = d.feed.spread_pips;
-              }
+          } else if (msg.event === 'radar_tick') {
+            const d = msg.data || {};
+            if (Array.isArray(d.candidates)) {
+              d.candidates.forEach(c => {
+                cachedRadarData[c.ticker] = c;
+                if (c.ticker === 'USTEC') cachedRadarData['NAS100'] = c;
+                if (c.ticker === 'NAS100') cachedRadarData['USTEC'] = c;
+              });
+              renderCockpitRadarAnalysis(currentSymbol);
+              updateSidebarRadarCells();
             }
           } else if (msg.event === 'positions_tick') {
             if (msg.data && msg.data.positions) {
@@ -2423,7 +2512,7 @@
             if (c.ticker === 'NAS100') cachedRadarData['USTEC'] = c;
           });
           renderCockpitRadarAnalysis(currentSymbol);
-          renderSidebarWatchlist();
+          updateSidebarRadarCells();
         }
       } catch (e) {
         console.error("Radar cards load error:", e);
@@ -3010,6 +3099,75 @@
       }
     }
 
+    function sidebarHasPosition(sym) {
+      return currentPositionsList.some(p => {
+        const ps = String(p.symbol || '').toUpperCase();
+        const su = String(sym || '').toUpperCase();
+        return ps === su || (su === 'NAS100' && ps === 'USTEC') || (su === 'USTEC' && ps === 'NAS100');
+      });
+    }
+
+    function sidebarBadgeHtml(cand) {
+      if (cand.setup === 'BUY') {
+        return '<span class="text-[9px] font-bold px-1 py-0.2 rounded bg-emerald-950 text-emerald-400 border border-emerald-800">BUY</span>';
+      }
+      if (cand.setup === 'SELL') {
+        return '<span class="text-[9px] font-bold px-1 py-0.2 rounded bg-red-950 text-red-400 border border-red-800">SELL</span>';
+      }
+      return '<span class="text-[9px] px-1 py-0.2 rounded bg-gray-800 text-gray-400 border border-gray-700">NÖTR</span>';
+    }
+
+    function sidebarStatusHtml(sym, cand, hasPos) {
+      if (hasPos) {
+        return '<span class="text-[9px] font-bold text-amber-400 bg-amber-950/80 border border-amber-800/60 px-1.5 py-0.2 rounded animate-pulse">İŞLEMDE</span>';
+      }
+      let scoreColor = 'text-gray-400';
+      if (cand.score >= 75) scoreColor = 'text-emerald-400';
+      else if (cand.score >= 50) scoreColor = 'text-blue-400';
+      return `<span id="sb-score-${sym}" class="text-[11px] font-bold font-num ${scoreColor}">${cand.score !== undefined ? cand.score + '/100' : '--'}</span>`;
+    }
+
+    function updateSidebarPositionBadges() {
+      if (!currentWatchlist || currentWatchlist.length === 0) return;
+      if (!document.getElementById(`sb-card-${currentWatchlist[0]}`)) {
+        renderSidebarWatchlist();
+        return;
+      }
+      currentWatchlist.forEach(sym => {
+        const statusEl = document.getElementById(`sb-status-${sym}`);
+        if (!statusEl) return;
+        const cand = cachedRadarData[sym] || (sym === 'NAS100' ? cachedRadarData['USTEC'] : null) || {};
+        const nextHtml = sidebarStatusHtml(sym, cand, sidebarHasPosition(sym));
+        if (statusEl.innerHTML !== nextHtml) statusEl.innerHTML = nextHtml;
+      });
+    }
+
+    function updateSidebarRadarCells() {
+      if (!currentWatchlist || currentWatchlist.length === 0) return;
+      if (!document.getElementById(`sb-card-${currentWatchlist[0]}`)) {
+        renderSidebarWatchlist();
+        return;
+      }
+      currentWatchlist.forEach(sym => {
+        const cand = cachedRadarData[sym] || (sym === 'NAS100' ? cachedRadarData['USTEC'] : null) || {};
+        const badgeEl = document.getElementById(`sb-badge-${sym}`);
+        if (badgeEl) {
+          const nextBadge = sidebarBadgeHtml(cand);
+          if (badgeEl.innerHTML !== nextBadge) badgeEl.innerHTML = nextBadge;
+        }
+        const statusEl = document.getElementById(`sb-status-${sym}`);
+        if (statusEl) {
+          const nextStatus = sidebarStatusHtml(sym, cand, sidebarHasPosition(sym));
+          if (statusEl.innerHTML !== nextStatus) statusEl.innerHTML = nextStatus;
+        }
+        const priceEl = document.getElementById(`sb-price-${sym}`);
+        if (priceEl && !livePrices[sym] && cand.price) {
+          const nextPrice = '$' + Number(cand.price).toFixed(sidebarDecimals(sym));
+          if (priceEl.textContent !== nextPrice) priceEl.textContent = nextPrice;
+        }
+      });
+    }
+
     function renderSidebarWatchlist() {
       const container = document.getElementById('sidebar-symbol-cards');
       const countEl = document.getElementById('sidebar-active-count');
@@ -3024,30 +3182,17 @@
       container.innerHTML = currentWatchlist.map(sym => {
         const isActive = sym === currentSymbol;
         const cand = cachedRadarData[sym] || (sym === 'NAS100' ? cachedRadarData['USTEC'] : null) || {};
-        const hasPos = currentPositionsList.some(p => p.symbol === sym || (sym === 'NAS100' && p.symbol === 'USTEC'));
+        const hasPos = sidebarHasPosition(sym);
 
-        const isGold = sym.includes('XAU');
-        const isNas = sym.includes('NAS') || sym.includes('USTEC');
-        const decimals = (isGold || isNas) ? 2 : 5;
+        const decimals = sidebarDecimals(sym);
+        const livePx = livePrices[sym] ?? (sym === 'NAS100' ? livePrices['USTEC'] : undefined);
+        const displayPx = (livePx && livePx > 0) ? livePx : cand.price;
 
         let priceStr = '--';
-        if (cand.price) priceStr = '$' + Number(cand.price).toFixed(decimals);
+        if (displayPx) priceStr = '$' + Number(displayPx).toFixed(decimals);
 
-        let setupBadge = '<span class="text-[9px] px-1 py-0.2 rounded bg-gray-800 text-gray-400 border border-gray-700">NÖTR</span>';
-        if (cand.setup === 'BUY') {
-          setupBadge = '<span class="text-[9px] font-bold px-1 py-0.2 rounded bg-emerald-950 text-emerald-400 border border-emerald-800">BUY</span>';
-        } else if (cand.setup === 'SELL') {
-          setupBadge = '<span class="text-[9px] font-bold px-1 py-0.2 rounded bg-red-950 text-red-400 border border-red-800">SELL</span>';
-        }
-
-        let scoreColor = 'text-gray-400';
-        if (cand.score >= 75) scoreColor = 'text-emerald-400';
-        else if (cand.score >= 50) scoreColor = 'text-blue-400';
-
-        let statusRight = `<span id="sb-score-${sym}" class="text-[11px] font-bold font-num ${scoreColor}">${cand.score !== undefined ? cand.score + '/100' : '--'}</span>`;
-        if (hasPos) {
-          statusRight = `<span class="text-[9px] font-bold text-amber-400 bg-amber-950/80 border border-amber-800/60 px-1.5 py-0.2 rounded animate-pulse">İŞLEMDE</span>`;
-        }
+        const setupBadge = sidebarBadgeHtml(cand);
+        const statusRight = sidebarStatusHtml(sym, cand, hasPos);
 
         const activeCardClass = isActive
           ? "border-l-4 border-l-blue-500 bg-dark-800/90 border-t-gray-700/60 border-r-gray-700/60 border-b-gray-700/60 shadow-md ring-1 ring-blue-500/30"
@@ -3774,24 +3919,31 @@
       loadOperationsData();
       if (window.loadCockpitAnalytics) loadCockpitAnalytics();
 
-      // Polling Periyotları (WebSocket zaten canlı tick basıyor)
-      setInterval(fetchPositions, 5000);
-      setInterval(loadRadarCards, 15000);
+      // Polling Periyotları (Canlı fiyat + mum + pozisyon + radar WS üzerinden akar; yedek HTTP seyrek)
       setInterval(() => {
-        if (activeTab === 'cockpit' && window.activeCockpitSubtab === 'analytics' && window.isCockpitAnalyticsViewingToday && window.isCockpitAnalyticsViewingToday() && window.loadCockpitAnalytics) {
+        if (!document.hidden) loadRadarCards();
+      }, 60000);
+      setInterval(() => {
+        if (!document.hidden && activeTab === 'cockpit' && window.activeCockpitSubtab === 'analytics' && window.isCockpitAnalyticsViewingToday && window.isCockpitAnalyticsViewingToday() && window.loadCockpitAnalytics) {
           loadCockpitAnalytics();
         }
-      }, 15000);
+      }, 30000);
       setInterval(() => {
-        if (activeTab === 'cockpit') {
+        if (!document.hidden && activeTab === 'cockpit') {
           fetchLiveMarketData(false);
         }
-      }, 4000);
+      }, 30000);
       setInterval(() => {
-        if (activeTab === 'operations') {
+        if (!document.hidden && activeTab === 'operations') {
           loadOperationsData();
         }
-      }, 4000);
+      }, 15000);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+          fetchPositions();
+          if (activeTab === 'cockpit') fetchLiveMarketData(false);
+        }
+      });
     }
 
     startApp();

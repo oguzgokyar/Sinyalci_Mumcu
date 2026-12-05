@@ -8,8 +8,8 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
 # Uygulama Fazı ve Test Doğrulama Raporu
 
 - durum:: tamamlandi
-- toplam_test:: 586_passed
-- son_guncelleme:: 2026-12-03_canli_veri_ws_ve_kokpit_mum_200 (master 586 passed)
+- toplam_test:: 595_passed
+- son_guncelleme:: 2026-12-04_etkin_pariteler_subsecond_ws_ve_minimum_yuk (master 595 passed)
 - kod_kapsami:: tum_moduller_tdd_ile_dogrulandi
 - dal_smc_v2:: 515_passed (dal `smc-v2`, birleştirilmedi; +40 `test_smc_v2.py`, `test_score_symbol.py`, H4 portu, zincir giriş/R bandı testleri; `golden_cycle.json` değişmedi)
 - dal_exp_permanent_edge:: 528_passed (dal `exp/permanent-edge`, birleştirilmedi; +45 `test_market_tf.py`, `test_lot_and_atr_sl.py`, `test_chain_ab_flags.py`, `test_sweep_reversal.py`, `test_sweep_integration.py`)
@@ -47,7 +47,9 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
    - TradingView Lightweight Charts grafikli, 6 sekmeli (Kokpit, İşlemler, Strateji, Ayarlar, Bilgi Bankası, Backtest Lab) Web Arayüzü (`ui/index.html`, `ui/bt.js`).
 
 ## 2. Test Sonuçları
-toplam_test:: 586_passed
+toplam_test:: 595_passed
+
+> 04.12 Etkin Pariteler sub-second WS akışı, milisaniye TP/SL ve minimum sunucu yükü (`master`, +9 test, 586 → 595 passed): `DatabaseManager` açık işlem RAM önbelleği (`_open_trades_cache`), `AutopilotEngine.manage_symbol_on_tick()` (`_exit_lock` korumalı `<5 ms` TP/SL), `WebSocketHub.broadcast` boş istemci erken çıkışı, `_ARCHIVE_PREFIX_CACHE` Parquet RAM önbelleği, `ScreenerEngine` saatlik kapalı H1 bar önbelleği (`_h1_bar_cache`), `main.py` `TickStreamCoalescer` (250 ms) + `radar_tick` + boş `positions_tick` süzgeci, `ui/index.html` `livePrices` + ince DOM güncelleyicileri (`updateSidebarPositionBadges`/`updateSidebarRadarCells`) + WS `candleSeries.update()` + polling seyreltme. Testler: `tests/test_fast_tick_and_cache.py` (8), `tests/test_ui_sidebar.py` (+1). Bkz. [[04_Gelisme_ve_Hafiza/Etkin_Pariteler_SubSecond_WS_ve_Minimum_Yuk_2026-12-04]].
 
 > 03.12 Canlı veri WebSocket kapsamı, REST bayatlık kalkanı ve Kokpit 200 mum / Strateji ayarı (`master`, +12 test, 574 → 586 passed; `2b0089e`, `f91027f`, `1c06280`, `d269dfb`): `BiquoteWebSocketClient` dinamik `Subscribe` (`add_symbols`/`ensure_subscribed`, `USTEC`/izleme listesi), `LiveMarketEngine` 15 sn WS bayatlık süzgeci + çift yönlü alias spread, `fetch_biquote_quote` (`stale: true` reddi + retry), `fetch_biquote_bars` (retry), `ScreenerEngine` WS-öncelikli fiyat + `last_bars` koruması, çoklu sembol `market_tick` yayını, `NAS100`/`USTEC`/`US30` 2 ondalık UI biçimi, `ChartDisplayConfig` (varsayılan `200`, `50–500`), yerel Biquote parquet arşiv tamamlama (`_prepend_biquote_archive_bars`), `GET/PUT /api/v1/market/chart-config` ve Strateji sekmesi 6. akordiyon. Testler: `tests/test_live_feed_ws.py` (12). Bkz. [[04_Gelisme_ve_Hafiza/Canli_Veri_WS_ve_Kokpit_Mum_Guncellemesi_2026-12-03]].
 
@@ -83,6 +85,7 @@ Tüm modüller TDD (Test-Driven Development) kırmızı-yeşil-refactor döngüs
 
 | Test dosyası | Kapsam | Test |
 |---|---|---|
+| `tests/test_fast_tick_and_cache.py` | Açık işlem RAM önbelleği, `manage_symbol_on_tick` `<5 ms` TP/SL çıkış kontrolü, boş WS hub erken çıkışı, Parquet arşiv RAM önbelleği, `on_fast_tick`, `ScreenerEngine` saatlik H1 önbelleği, `TickStreamCoalescer` ve alias yönlendirmesi | 8 |
 | `tests/test_ui_strategy_accordion.py` | Strateji sekmesi akordiyon DOM yapısı, varsayılan kapalı olma durumu, girdi/panel ID koruması (devre kesici dahil), buton event bubbling kalkanı, Günlük Kâr/Zarar kartlarının tek yazıcı kuralı | 5 |
 | `tests/test_live_feed_ws.py` | Dinamik WS `USTEC`/izleme listesi aboneliği, 15 sn bayatlık süzgeci, REST `stale: true`/retry kalkanı, `ScreenerEngine` WS önceliği & `last_bars`, çoklu sembol `market_tick` + `NAS100` 2 ondalık, `ChartDisplayConfig` 200 mum + Biquote arşiv tamamlama + `/market/chart-config` + Strateji 6. akordiyon | 12 |
 | `tests/test_ui_settings_accordion.py` | Ayarlar sekmesi akordiyon DOM yapısı, varsayılan kapalı olma durumu, 16 input ID'sinin korunması, buton event bubbling kalkanı | 4 |
