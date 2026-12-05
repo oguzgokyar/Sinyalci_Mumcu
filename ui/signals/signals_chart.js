@@ -194,7 +194,6 @@
         label: 'CHoCH',
       }, renderedCandles));
 
-      const tEntryRef = sig ? toChartTime((tr && tr.entry_time) || sig.created_at, tf, renderedCandles) : null;
       if (tSwp1 !== null) {
         marks.push({
           time: tSwp1,
@@ -202,15 +201,6 @@
           color: '#f59e0b',
           shape: isBuy ? 'arrowUp' : 'arrowDown',
           text: 'Sweep',
-        });
-      }
-      if (tChc1 !== null && tChc1 !== tEntryRef) {
-        marks.push({
-          time: tChc1,
-          position: isBuy ? 'aboveBar' : 'belowBar',
-          color: '#06b6d4',
-          shape: 'circle',
-          text: 'CHoCH ✓',
         });
       }
     } else if (layers.structure && rad && rad.pending_sweep) {

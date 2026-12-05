@@ -78,13 +78,16 @@
                   if (self.opts.dash) context.setLineDash([4, 3]);
                   context.strokeRect(left, b.top, width, b.height);
                 }
-                if (self.opts.label && width > 42 && b.height >= 12) {
+                if (self.opts.label && width > 40) {
                   context.font = 'bold 10px ui-monospace, monospace';
                   const tw = context.measureText(self.opts.label).width;
                   const lx = Math.max(left + 4, left + width - tw - 10);
-                  const ly = b.top + b.height / 2;
-                  context.fillStyle = 'rgba(6, 9, 14, 0.82)';
-                  context.fillRect(lx - 3, ly - 7, tw + 6, 14);
+                  const ly = b.height >= 16 ? (b.top + b.height / 2) : Math.max(10, b.top - 9);
+                  context.fillStyle = 'rgba(15, 23, 42, 0.92)';
+                  context.fillRect(lx - 4, ly - 7, tw + 8, 14);
+                  context.strokeStyle = hexToRgba(self.opts.color, 0.55);
+                  context.lineWidth = 1;
+                  context.strokeRect(lx - 4, ly - 7, tw + 8, 14);
                   context.fillStyle = hexToRgba(self.opts.color, 0.98);
                   context.textBaseline = 'middle';
                   context.fillText(self.opts.label, lx, ly);
@@ -143,9 +146,12 @@
                   context.font = 'bold 10px ui-monospace, monospace';
                   const tw = context.measureText(self.opts.label).width;
                   const lx = Math.max(4, Math.min(s.x1, x2) + 4);
-                  const ly = Math.max(12, s.y - 4);
-                  context.fillStyle = 'rgba(6, 9, 14, 0.84)';
-                  context.fillRect(lx - 3, ly - 11, tw + 6, 13);
+                  const ly = Math.max(14, s.y - 4);
+                  context.fillStyle = 'rgba(15, 23, 42, 0.92)';
+                  context.fillRect(lx - 4, ly - 12, tw + 8, 14);
+                  context.strokeStyle = hexToRgba(self.opts.color || '#f59e0b', 0.45);
+                  context.lineWidth = 1;
+                  context.strokeRect(lx - 4, ly - 12, tw + 8, 14);
                   context.fillStyle = self.opts.color || '#f59e0b';
                   context.textBaseline = 'bottom';
                   context.fillText(self.opts.label, lx, ly);
