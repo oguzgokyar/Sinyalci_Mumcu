@@ -1,0 +1,252 @@
+// ui/signals/signals_page.js — Sinyaller sayfası ana orkestratör ve WS köprüsü
+(function () {
+  const S = () => window.SignalsState;
+
+  async function refreshBadge() {
+    try {
+      const data = await S().apiJson('/api/v1/signals-view/feed?filter_mode=meaningful&limit=1');
+      const c = data.counts || {};
+      const el = document.getElementById('nav-signals-badge');
+      if (el) el.innerText = c.live_total ?? 0;
+      const opAct = document.getElementById('op-active-signals-count');
+      if (opAct) opAct.innerText = c.active_signals ?? 0;
+    } catch (e) {}
+  }
+
+  async function loadFeed(autoSelect = false) {
+    const st = S();
+    const qs = new URLSearchParams({
+      filter_mode: st.filterMode,
+      symbol: st.symbolFilter,
+      limit: '120',
+    });
+    try {
+      const data = await st.apiJson(`/api/v1/signals-view/feed?${qs.toString()}`);
+      st.feed = data;
+      window.SignalsSidebar.render();
+      if (autoSelect || !st.selected) {
+        pickDefaultItem();
+      }
+    } catch (e) {
+      const listEl = document.getElementById('sig-list-container');
+      if (listEl) listEl.innerHTML = `<div class="text-xs text-red-400 p-3">Yüklenemedi: ${st.esc(e.message)}</div>`;
+    }
+  }
+
+  function pickDefaultItem() {
+    const st = S();
+    const f = st.feed;
+    if (!f) return;
+    if (st.sidebarTab === 'live') {
+      if ((f.open_orders || []).length) {
+        const o = f.open_orders[0];
+        return selectOpenOrder(o.trade_id, o.signal_id, o.symbol);
+      }
+      if ((f.active_signals || []).length) {
+        const a = f.active_signals[0];
+        return selectSignal(a.signal_id, a.symbol);
+      }
+      if ((f.radar_pairs || []).length) {
+        return selectRadar(f.radar_pairs[0].symbol);
+      }
+    } else if ((f.history_signals || []).length) {
+      const h = f.history_signals[0];
+      return selectSignal(h.signal_id, h.symbol);
+    }
+  }
+
+  async function loadSelectedDetail(forceRefresh = false) {
+    const st = S();
+    const sel = st.selected;
+    if (!sel) return;
+
+    let url = '';
+    if (sel.kind === 'open_order' && sel.tradeId) {
+      url = `/api/v1/signals-view/trade/${sel.tradeId}?tf=${st.tf}`;
+    } else if (sel.kind === 'live_radar') {
+      url = `/api/v1/signals-view/live/${encodeURIComponent(sel.symbol)}?tf=${st.tf}`;
+    } else if (sel.signalId) {
+      url = `/api/v1/signals-view/signal/${sel.signalId}?tf=${st.tf}`;
+    }
+    if (!url) return;
+
+    const cached = !forceRefresh && st.detailCache.get(url);
+    const ttlMs = sel.kind === 'history_signal' ? 300000 : 8000;
+    if (cached && (Date.now() - cached.ts) < ttlMs) {
+      st.detail = cached.data;
+      window.SignalsInspector.renderAll(st.detail);
+      window.SignalsChart.renderDetail(st.detail);
+      return;
+    }
+
+    try {
+      const data = await st.apiJson(url);
+      st.detailCache.set(url, { ts: Date.now(), data });
+      if (st.detailCache.size > 40) st.detailCache.delete(st.detailCache.keys().next().value);
+      st.detail = data;
+      window.SignalsInspector.renderAll(data);
+      window.SignalsChart.renderDetail(data);
+    } catch (e) {
+      const noticeEl = document.getElementById('sig-chart-notice');
+      if (noticeEl) {
+        noticeEl.innerText = `Detay yüklenemedi: ${e.message}`;
+        noticeEl.classList.remove('hidden');
+      }
+    }
+  }
+
+  function selectOpenOrder(tradeId, signalId, symbol) {
+    S().selected = { kind: 'open_order', tradeId, signalId, symbol };
+    window.SignalsSidebar.render();
+    loadSelectedDetail();
+  }
+
+  function selectSignal(signalId, symbol) {
+    const feed = S().feed || {};
+    const isActive = (feed.active_signals || []).some((x) => x.signal_id === signalId);
+    S().selected = { kind: isActive ? 'active_signal' : 'history_signal', signalId, symbol };
+    window.SignalsSidebar.render();
+    loadSelectedDetail();
+  }
+
+  function selectRadar(symbol) {
+    S().selected = { kind: 'live_radar', symbol };
+    window.SignalsSidebar.render();
+    loadSelectedDetail();
+  }
+
+  function setSidebarTab(tab) {
+    S().sidebarTab = tab === 'history' ? 'history' : 'live';
+    window.SignalsSidebar.render();
+    pickDefaultItem();
+  }
+
+  function setFilterMode(mode) {
+    S().filterMode = mode;
+    loadFeed(true);
+  }
+
+  function setSymbolFilter(sym) {
+    S().symbolFilter = sym || 'ALL';
+    loadFeed(true);
+  }
+
+  function setTimeframe(tf) {
+    S().tf = tf;
+    loadSelectedDetail(true);
+  }
+
+  function toggleLayer(name) {
+    const st = S();
+    st.layers[name] = !st.layers[name];
+    st.saveLayers(st.layers);
+    if (st.detail) {
+      window.SignalsInspector.renderHeader(st.detail);
+      window.SignalsChart.renderDetail(st.detail);
+    }
+  }
+
+  async function executeSelected(signalId, force = false) {
+    try {
+      const d = await S().apiJson(`/api/v1/signals/${signalId}/execute${force ? '?force=true' : ''}`, { method: 'POST' });
+      if (d.status === 'ok') {
+        S().detailCache.clear();
+        await loadFeed(false);
+        if (d.trade_id) selectOpenOrder(d.trade_id, signalId, S().selected?.symbol);
+      } else if (d.status === 'confirm_required') {
+        if (confirm(`Sinyal kaydı geçersiz (${d.label}). Yine de açılsın mı?`)) {
+          return executeSelected(signalId, true);
+        }
+      } else {
+        alert(d.message || d.label || d.code || 'İşlem açılamadı');
+      }
+    } catch (e) { alert(e.message); }
+  }
+
+  async function dismissSelected(signalId) {
+    try {
+      await S().apiJson(`/api/v1/signals/${signalId}/dismiss`, { method: 'POST' });
+      S().detailCache.clear();
+      await loadFeed(true);
+    } catch (e) { alert(e.message); }
+  }
+
+  async function closeTrade(tradeId) {
+    if (!confirm(`İşlem #${tradeId} piyasa fiyatından kapatılsın mı?`)) return;
+    try {
+      await S().apiJson(`/api/v1/positions/${tradeId}/close`, { method: 'POST' });
+      S().detailCache.clear();
+      await loadFeed(true);
+    } catch (e) { alert(e.message); }
+  }
+
+  function openTrade(tradeId, symbol) {
+    S().sidebarTab = 'live';
+    S().selected = { kind: 'open_order', tradeId, symbol };
+    if (typeof switchTab === 'function') switchTab('signals');
+    else onTabActivated();
+  }
+
+  function onTabActivated() {
+    window.SignalsChart.resize();
+    loadFeed(!S().selected);
+    if (S().selected) loadSelectedDetail(true);
+  }
+
+  function onWsTick(sym, price, updatedAt) {
+    if (typeof activeTab === 'undefined' || activeTab !== 'signals') return;
+    window.SignalsChart.onWsPrice(sym, price, updatedAt);
+  }
+
+  function onPositionsTick(positions) {
+    if (typeof activeTab !== 'undefined' && activeTab === 'signals') {
+      loadFeed(false);
+      if (S().detail && S().detail.trade) {
+        const liveMatch = (positions || []).find((p) => p.id === S().detail.trade.id);
+        if (liveMatch) {
+          S().detail.trade.live = liveMatch;
+          window.SignalsInspector.renderMetricsCard(S().detail);
+        }
+      }
+    } else {
+      refreshBadge();
+    }
+  }
+
+  function onSignalsTick() {
+    S().detailCache.clear();
+    if (typeof activeTab !== 'undefined' && activeTab === 'signals') {
+      loadFeed(false);
+    } else {
+      refreshBadge();
+    }
+  }
+
+  function onRadarTick() {
+    if (typeof activeTab !== 'undefined' && activeTab === 'signals' && S().sidebarTab === 'live') {
+      loadFeed(false);
+    }
+  }
+
+  window.SignalsPage = {
+    refreshBadge,
+    loadFeed,
+    selectOpenOrder,
+    selectSignal,
+    selectRadar,
+    setSidebarTab,
+    setFilterMode,
+    setSymbolFilter,
+    setTimeframe,
+    toggleLayer,
+    executeSelected,
+    dismissSelected,
+    closeTrade,
+    openTrade,
+    onTabActivated,
+    onWsTick,
+    onPositionsTick,
+    onSignalsTick,
+    onRadarTick,
+  };
+})();
