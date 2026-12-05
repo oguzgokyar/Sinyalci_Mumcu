@@ -1,6 +1,7 @@
 // ui/cockpit_analytics.js — Canlı Kokpit › "Canlı Durum" / "Analizler" alt sekme denetleyicisi
 (function () {
   window.activeCockpitSubtab = window.activeCockpitSubtab || 'live';
+  const analyticsGate = window.ViewRuntime.latest();
   let selectedAnalyticsDay = null;
   let lastAnalyticsToday = null;
 
@@ -15,6 +16,7 @@
   function switchCockpitSubtab(subtab) {
     const target = subtab === 'analytics' ? 'analytics' : 'live';
     window.activeCockpitSubtab = target;
+    if (target !== 'analytics') analyticsGate.invalidate();
 
     const livePane = $('cockpit-subtab-live');
     const anPane = $('cockpit-subtab-analytics');
@@ -261,13 +263,17 @@
   async function loadCockpitAnalytics(dayOverride) {
     const sym = typeof currentSymbol !== 'undefined' && currentSymbol ? currentSymbol : 'EURUSD';
     const dayToUse = dayOverride !== undefined ? dayOverride : selectedAnalyticsDay;
+    const ticket = analyticsGate.begin(JSON.stringify([sym, dayToUse]));
     const qs = new URLSearchParams({ symbol: sym });
     if (dayToUse) qs.set('day', dayToUse);
 
     try {
-      const res = await fetch(`/api/v1/cockpit/analytics?${qs.toString()}`);
+      const res = await fetch(`/api/v1/cockpit/analytics?${qs.toString()}`, { signal: ticket.signal });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const d = await res.json();
+      if (!analyticsGate.current(ticket)
+          || (typeof currentSymbol !== 'undefined' && currentSymbol && currentSymbol !== sym)) return;
+
       lastAnalyticsToday = d.today;
       selectedAnalyticsDay = d.is_today ? null : d.day;
 
@@ -293,6 +299,7 @@
       renderExpectancy(d);
       renderAutopsy(d);
     } catch (e) {
+      if (!analyticsGate.current(ticket) || e.name === 'AbortError') return;
       console.error('Cockpit analytics error:', e);
     }
   }

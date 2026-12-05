@@ -1,6 +1,14 @@
 // ui/signals/signals_bt_panel.js — Sinyaller > Backtest (Sweep+CHoCH) modüler panel & doğruluk denetimi
 (function () {
   const S = () => window.SignalsState;
+  const tradesGate = window.ViewRuntime.latest();
+  let runsPromise = null;
+  let runsLoadedAt = 0;
+  function btKey() {
+    const st = S(), bt = st.bt;
+    return JSON.stringify([st.sidebarTab, bt.runId, bt.outcome, st.symbolFilter, bt.sortBy, bt.offset, bt.limit]);
+  }
+
 
   function dirBadge(dir) {
     const u = String(dir || '').toUpperCase();
@@ -181,42 +189,65 @@
 
   async function ensureRunsLoaded() {
     const st = S();
-    const res = await st.apiJson('/api/v1/signals-view/bt/runs');
-    st.bt.runs = res.runs || [];
-    const cntEl = document.getElementById('sig-bt-count');
-    if (cntEl) cntEl.innerText = st.bt.runs.length;
-    if (!st.bt.runId && st.bt.runs.length) {
-      // Varsayılan: kilitli olmayan en yeni E19/A koşusu; yoksa listedeki ilk koşu
-      const pref = st.bt.runs.find((r) => !r.holdout_locked && r.experiment === 'E19' && r.arm === 'A')
-        || st.bt.runs[0];
-      st.bt.runId = pref.id;
-    }
-    return st.bt.runs;
+    if (runsLoadedAt && Date.now() - runsLoadedAt < 60000) return st.bt.runs;
+    if (runsPromise) return runsPromise;
+    runsPromise = (async () => {
+      const res = await st.apiJson('/api/v1/signals-view/bt/runs');
+      st.bt.runs = res.runs || [];
+      const el = document.getElementById('sig-bt-count');
+      if (el) el.innerText = st.bt.runs.length;
+      if (!st.bt.runId && st.bt.runs.length) {
+        st.bt.runId = (st.bt.runs.find(r => !r.holdout_locked && r.experiment === 'E19' && r.arm === 'A')
+          || st.bt.runs[0]).id;
+      }
+      runsLoadedAt = Date.now();
+      return st.bt.runs;
+    })();
+    try { return await runsPromise; }
+    finally { runsPromise = null; }
   }
 
+
   async function loadRunTrades(autoSelect = false) {
-    const st = S();
-    const bt = st.bt;
-    await ensureRunsLoaded();
-    if (!bt.runId) {
-      bt.feed = null;
+    const st = S(), bt = st.bt;
+    if (st.sidebarTab !== 'backtest') return;
+    const startingKey = btKey();
+    const ticket = tradesGate.begin(startingKey);
+    const selectionAtStart = JSON.stringify(st.selected);
+    let key = startingKey;
+    const valid = () => tradesGate.current(ticket) && st.sidebarTab === 'backtest' && btKey() === key;
+    try {
+      await ensureRunsLoaded();
+      // İlk koşu listesi varsayılan runId atayabilir; diğer filtreler değişmişse devam etme.
+      const before = JSON.parse(startingKey), after = JSON.parse(btKey());
+      const assignedDefault = before[1] == null;
+      if (assignedDefault) before[1] = after[1];
+      if (!tradesGate.current(ticket) || st.sidebarTab !== 'backtest'
+          || JSON.stringify(before) !== JSON.stringify(after)) return;
+      key = btKey();
+      if (!bt.runId) {
+        bt.feed = null;
+        renderSidebarList();
+        return;
+      }
+      const qs = new URLSearchParams({ outcome: bt.outcome, symbol: st.symbolFilter,
+        sort_by: bt.sortBy, offset: String(bt.offset), limit: String(bt.limit) });
+      const data = await st.apiJson(`/api/v1/signals-view/bt/runs/${bt.runId}/trades?${qs.toString()}`,
+        { signal: ticket.signal });
+      if (!valid()) return;
+      bt.feed = data;
       renderSidebarList();
-      return;
-    }
-    const qs = new URLSearchParams({
-      outcome: bt.outcome,
-      symbol: st.symbolFilter,
-      sort_by: bt.sortBy,
-      offset: String(bt.offset),
-      limit: String(bt.limit),
-    });
-    bt.feed = await st.apiJson(`/api/v1/signals-view/bt/runs/${bt.runId}/trades?${qs.toString()}`);
-    renderSidebarList();
-    if (autoSelect && bt.feed.trades && bt.feed.trades.length) {
-      const first = bt.feed.trades[0];
-      window.SignalsPage.selectBtTrade(first.run_id, first.trade_id, first.symbol);
+      if (autoSelect && JSON.stringify(st.selected) === selectionAtStart && data.trades?.length) {
+        const first = data.trades[0];
+        window.SignalsPage.selectBtTrade(first.run_id, first.trade_id, first.symbol);
+      }
+    } catch (e) {
+      if (!valid() || e.name === 'AbortError') return;
+      const el = document.getElementById('sig-list-container');
+      if (el) el.innerHTML = `<div class="text-xs text-red-400 p-3">Backtest yüklenemedi: ${st.esc(e.message)}</div>`;
     }
   }
+
 
   function setRun(runId) {
     const bt = S().bt;
@@ -246,6 +277,7 @@
   }
 
   window.SignalsBtPanel = {
+    invalidate: () => tradesGate.invalidate(),
     ensureRunsLoaded,
     loadRunTrades,
     renderSidebarList,

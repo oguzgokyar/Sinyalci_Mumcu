@@ -8,6 +8,7 @@
   let lastBar = null;
   let renderedCandles = [];
   let activeDetail = null;
+  let pendingDetail = null;
 
   function tfSeconds(tf) {
     if (tf === 'M15') return 900;
@@ -48,7 +49,7 @@
 
   function ensureChart(symbol) {
     const container = document.getElementById('sig-chart-container');
-    if (!container || typeof LightweightCharts === 'undefined') return null;
+    if (!container || typeof LightweightCharts === 'undefined' || container.clientWidth <= 0) return null;
 
     const prec = S().decimalsFor(symbol);
     const minMove = Number(Math.pow(10, -prec).toFixed(prec));
@@ -56,7 +57,7 @@
     if (!chart) {
       container.innerHTML = '';
       chart = LightweightCharts.createChart(container, {
-        width: container.clientWidth > 0 ? container.clientWidth : 720,
+        width: container.clientWidth,
         height: 390,
         layout: { background: { color: '#06090e' }, textColor: '#9ca3af' },
         grid: { vertLines: { color: '#111723' }, horzLines: { color: '#111723' } },
@@ -92,7 +93,7 @@
           };
         },
       });
-      window.addEventListener('resize', resize);
+
     } else {
       clearOverlays();
       candleSeries.applyOptions({
@@ -108,12 +109,12 @@
   }
 
   function resize() {
-    if (!chart) return;
     const container = document.getElementById('sig-chart-container');
-    if (container && container.clientWidth > 0 && typeof activeTab !== 'undefined' && activeTab === 'signals') {
-      chart.applyOptions({ width: container.clientWidth });
-    }
+    if (!container || container.clientWidth <= 0) return;
+    if (pendingDetail) { renderDetail(pendingDetail); return; }
+    if (chart) chart.applyOptions({ width: container.clientWidth });
   }
+
 
   function addLine(price, color, title, style = 0, width = 1) {
     if (price == null || Number.isNaN(Number(price))) return;
@@ -137,9 +138,10 @@
     const noticeEl = document.getElementById('sig-chart-notice');
     if (!detail) return;
     activeDetail = detail;
-
+    pendingDetail = detail;
     const series = ensureChart(detail.symbol);
     if (!series) return;
+    pendingDetail = null;
 
     const offset = tzOffsetSec();
     const rawCandles = detail.candles || [];
@@ -369,6 +371,9 @@
     }
     candleSeries.update(lastBar);
   }
+
+  const chartContainer = document.getElementById('sig-chart-container');
+  if (chartContainer) window.ViewRuntime.observeWidth(chartContainer, resize);
 
   window.SignalsChart = { renderDetail, resize, onWsPrice };
 })();

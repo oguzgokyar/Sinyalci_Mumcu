@@ -5,10 +5,11 @@
   function itemKey(it) {
     if (!it) return '';
     if (it.kind === 'bt_trade') return `bt:${it.runId ?? it.run_id}:${it.tradeId ?? it.trade_id}`;
-    if (it.kind === 'open_order') return `trade:${it.trade_id}`;
+    if (it.kind === 'open_order') return `trade:${it.tradeId ?? it.trade_id}`;
     if (it.kind === 'live_radar') return `radar:${it.symbol}`;
-    return `sig:${it.signal_id}`;
+    return `sig:${it.signalId ?? it.signal_id}`;
   }
+
 
   function isSelected(it) {
     const sel = S().selected;

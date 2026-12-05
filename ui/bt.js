@@ -6,6 +6,15 @@
                eqChart: null, rpChart: null, shown: null };
 
   const $ = (id) => document.getElementById(id);
+  const equityElement = $('btlab-equity');
+  const replayElement = $('btlab-replay-chart');
+  if (equityElement) ViewRuntime.observeWidth(equityElement, width => {
+    if (st.eqChart) st.eqChart.applyOptions({ width });
+  });
+  if (replayElement) ViewRuntime.observeWidth(replayElement, width => {
+    if (st.rpChart) st.rpChart.applyOptions({ width });
+  });
+
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmt = (x, d = 3) => (x === null || x === undefined || Number.isNaN(x)) ? '—' : (x >= 0 ? '+' : '') + Number(x).toFixed(d);
   const tsi = (iso) => iso ? new Date(new Date(iso).getTime() + 3 * 3600e3).toISOString().slice(5, 16).replace('T', ' ') : '—';
@@ -273,7 +282,7 @@
     const el = $('btlab-equity');
     if (!window.LightweightCharts) { el.textContent = 'Grafik kütüphanesi yüklenemedi'; return; }
     if (st.eqChart) { st.eqChart.remove(); st.eqChart = null; }
-    st.eqChart = LightweightCharts.createChart(el, { height: 224, layout: { background: { color: '#0b0f17' }, textColor: '#9ca3af' },
+    st.eqChart = LightweightCharts.createChart(el, { width: el.clientWidth > 0 ? el.clientWidth : 1, height: 224, layout: { background: { color: '#0b0f17' }, textColor: '#9ca3af' },
       grid: { vertLines: { color: '#111723' }, horzLines: { color: '#111723' } }, timeScale: { timeVisible: false },
       rightPriceScale: { borderColor: '#1e293b' } });
     const colors = ['#60a5fa', '#34d399'];
@@ -359,7 +368,7 @@
     if (st.rpChart) { st.rpChart.remove(); st.rpChart = null; }
     if (!window.LightweightCharts) return;
     const prec = /XAU|NAS/.test(t.symbol) ? 2 : t.symbol.includes('JPY') ? 3 : 5;
-    st.rpChart = LightweightCharts.createChart(el, { height: 256, layout: { background: { color: '#0b0f17' }, textColor: '#9ca3af' },
+    st.rpChart = LightweightCharts.createChart(el, { width: el.clientWidth > 0 ? el.clientWidth : 1, height: 256, layout: { background: { color: '#0b0f17' }, textColor: '#9ca3af' },
       grid: { vertLines: { color: '#111723' }, horzLines: { color: '#111723' } }, timeScale: { timeVisible: true } });
     const cs = st.rpChart.addCandlestickSeries({ upColor: '#0ecb81', downColor: '#f6465d', wickUpColor: '#0ecb81', wickDownColor: '#f6465d',
       borderVisible: false, priceFormat: { type: 'price', precision: prec, minMove: Math.pow(10, -prec) } });

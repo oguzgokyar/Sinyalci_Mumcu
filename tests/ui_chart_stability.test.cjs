@@ -1,0 +1,365 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+function deferred() {
+  let resolve, reject;
+  const promise = new Promise((a, b) => { resolve = a; reject = b; });
+  return { promise, resolve, reject };
+}
+const settle = () => new Promise(resolve => setImmediate(resolve));
+function environment() {
+  const nodes = new Map();
+  function node(id) {
+    if (!nodes.has(id)) {
+      const classes = new Set();
+      nodes.set(id, {
+        id, innerText: '', innerHTML: '', className: '', dataset: {},
+        clientWidth: 800, isConnected: true, style: {},
+        setAttribute(name,value){this[name]=value;}, prepend(){}, appendChild(){},
+        classList: {
+          add: x => classes.add(x), remove: x => classes.delete(x),
+          contains: x => classes.has(x),
+          toggle(x, on) {
+            const yes = on === undefined ? !classes.has(x) : on;
+            if (yes) classes.add(x); else classes.delete(x);
+            return yes;
+          },
+        },
+      });
+    }
+    return nodes.get(id);
+  }
+  const ctx = vm.createContext({
+    console, URLSearchParams, AbortController, setTimeout, clearTimeout,
+    setInterval, clearInterval, Map, Set, Date, Promise,
+    document: {
+      getElementById: node, hidden: false,
+      createElement: () => ({ innerText:'', innerHTML:'', className:'' }),
+    },
+    localStorage: { getItem: () => null, setItem() {} },
+    addEventListener() {}, removeEventListener() {},
+    requestAnimationFrame: fn => setTimeout(fn, 0),
+    cancelAnimationFrame: clearTimeout,
+    activeTab: 'signals',
+  });
+  ctx.window = ctx;
+  function load(path) {
+    vm.runInContext(fs.readFileSync(path, 'utf8'), ctx, { filename: path });
+  }
+  if (fs.existsSync('ui/view_runtime.js')) load('ui/view_runtime.js');
+  return { ctx, node, load };
+}
+test('latest gate invalidates old ticket including repeated key', () => {
+  const { ctx } = environment();
+  const gate = ctx.ViewRuntime.latest();
+  const a = gate.begin('A'), b = gate.begin('B');
+  assert.equal(gate.current(a), false);
+  assert.equal(gate.current(b), true);
+  assert.equal(a.signal.aborted, true);
+  gate.begin('B');
+  assert.equal(gate.current(b), false);
+  gate.invalidate();
+});
+
+function pageEnvironment() {
+  const e = environment();
+  e.load('ui/signals/signals_state.js');
+  e.renders = [];
+  e.ctx.SignalsSidebar = { render() {} };
+  e.ctx.SignalsInspector = { renderAll() {}, renderMetricsCard() {} };
+  e.ctx.SignalsChart = { renderDetail: d => e.renders.push(d.symbol), resize() {}, onWsPrice() {} };
+  e.load('ui/signals/signals_page.js');
+  return e;
+}
+test('detail ignores late empty previous selection', async () => {
+  const e = pageEnvironment(), a = deferred(), b = deferred();
+  e.ctx.SignalsState.apiJson = url => url.includes('/signal/1?') ? a.promise : b.promise;
+  e.ctx.SignalsPage.selectSignal(1, 'GBPUSD');
+  e.ctx.SignalsPage.selectSignal(2, 'EURUSD');
+  b.resolve({ symbol: 'EURUSD', has_candles: true }); await settle();
+  a.resolve({ symbol: 'GBPUSD', has_candles: false }); await settle();
+  assert.equal(e.ctx.SignalsState.detail.symbol, 'EURUSD');
+  assert.deepEqual(e.renders, ['EURUSD']);
+});
+
+test('detail ignores late error after newer successful selection', async () => {
+  const e = pageEnvironment(), a = deferred();
+  e.ctx.SignalsState.apiJson = url => url.includes('/signal/1?') ? a.promise : Promise.resolve({ symbol: 'EURUSD' });
+  e.ctx.SignalsPage.selectSignal(1, 'GBPUSD');
+  e.ctx.SignalsPage.selectSignal(2, 'EURUSD'); await settle();
+  const before = e.node('sig-chart-notice').innerText;
+  a.reject(new Error('old network failure')); await settle();
+  assert.equal(e.node('sig-chart-notice').innerText, before);
+  assert.equal(e.ctx.SignalsState.detail.symbol, 'EURUSD');
+});
+
+test('feed cannot autoselect after user changes selection', async () => {
+  const e = pageEnvironment(), pending = deferred();
+  e.ctx.SignalsState.apiJson = url => url.includes('/feed?') ? pending.promise : Promise.resolve({ symbol: 'EURUSD' });
+  const loading = e.ctx.SignalsPage.loadFeed(true);
+  e.ctx.SignalsPage.selectSignal(2, 'EURUSD'); await settle();
+  pending.resolve({ open_orders: [], active_signals: [], radar_pairs: [{ symbol: 'XAUUSD' }] });
+  await loading;
+  assert.equal(e.ctx.SignalsState.selected.signalId, 2);
+});
+
+test('backtest cannot overwrite live tab after late trades response', async () => {
+  const e = pageEnvironment(), delayed = deferred();
+  const st = e.ctx.SignalsState;
+  st.sidebarTab = 'backtest'; st.bt.runId = 41;
+  st.apiJson = url => url.endsWith('/bt/runs')
+    ? Promise.resolve({ runs: [] }) : delayed.promise;
+  e.load('ui/signals/signals_bt_panel.js');
+  const pending = e.ctx.SignalsBtPanel.loadRunTrades(true);
+  await settle();
+  st.sidebarTab = 'live';
+  st.selected = { kind: 'live_radar', symbol: 'XAUUSD' };
+  delayed.resolve({ trades: [{ run_id: 41, trade_id: 1, symbol: 'EURUSD', outcome: 'open' }] });
+  await pending;
+  assert.equal(st.selected.kind, 'live_radar');
+  assert.equal(st.bt.feed, null);
+});
+
+test('backtest latest filter wins out of order', async () => {
+  const e=pageEnvironment(), old=deferred(), fresh=deferred(), st=e.ctx.SignalsState;
+  st.sidebarTab='backtest'; st.bt.runId=41;
+  st.apiJson=url=>url.endsWith('/bt/runs') ? Promise.resolve({runs:[]})
+    : url.includes('outcome=win') ? fresh.promise : old.promise;
+  e.load('ui/signals/signals_bt_panel.js');
+  const a=e.ctx.SignalsBtPanel.loadRunTrades(false); await settle();
+  st.bt.outcome='win';
+  const b=e.ctx.SignalsBtPanel.loadRunTrades(false); await settle();
+  fresh.resolve({trades:[],marker:'win'}); await b;
+  old.resolve({trades:[],marker:'all'}); await a;
+  assert.equal(st.bt.feed.marker,'win');
+});
+
+test('runs catalog shares inflight request and short cache', async () => {
+  const e = pageEnvironment(), pending = deferred(); let calls = 0;
+  e.ctx.SignalsState.apiJson = () => { calls += 1; return pending.promise; };
+  e.load('ui/signals/signals_bt_panel.js');
+  const a = e.ctx.SignalsBtPanel.ensureRunsLoaded();
+  const b = e.ctx.SignalsBtPanel.ensureRunsLoaded();
+  pending.resolve({ runs: [] }); await Promise.all([a, b]);
+  await e.ctx.SignalsBtPanel.ensureRunsLoaded();
+  assert.equal(calls, 1);
+});
+
+
+test('backtest old request stays invalid after live and backtest roundtrip', async()=>{
+ const e=pageEnvironment(),p=deferred(),st=e.ctx.SignalsState;
+ st.sidebarTab='backtest';st.bt.runId=41;st.feed={radar_pairs:[]};
+ st.apiJson=url=>url.endsWith('/bt/runs')?Promise.resolve({runs:[]}):p.promise;
+ e.load('ui/signals/signals_bt_panel.js');
+ const a=e.ctx.SignalsBtPanel.loadRunTrades(true);await settle();
+ e.ctx.SignalsPage.setSidebarTab('live');
+ // No new load: simulate returning tab before a second network request is started.
+ st.sidebarTab='backtest';
+ p.resolve({trades:[{run_id:41,trade_id:2,symbol:'EURUSD',outcome:'open'}]});await a;
+ assert.equal(st.bt.feed,null);
+});
+
+function loadCockpitFetch(e) {
+  const html = fs.readFileSync('ui/index.html', 'utf8');
+  const start = html.indexOf('    async function fetchLiveMarketData(');
+  const end = html.indexOf('    function renderPositionsData(', start);
+  assert.ok(start >= 0 && end > start);
+  vm.runInContext(`let currentSymbol='EURUSD', currentTimeframe='H4';
+    const marketViewGate=ViewRuntime.latest();
+    let isChartInitialized=false, lastCandleCount=0, lastChartBar=null, lastPrice=null;
+    let activePriceLines=[];
+    function isTwoDecSymbol(){return false;}
+    function normalizeSidebarSymbol(s){return s;}
+    function sidebarDecimals(){return 5;}
+    const livePrices={};
+    const chart={timeScale:()=>({fitContent(){}})};
+    const candleSeries={setData:d=>window.drawn.push(d),update(){},removePriceLine(){},createPriceLine(){}};
+  `, e.ctx);
+  vm.runInContext(html.slice(start, end), e.ctx);
+}
+test('cockpit rejects late same symbol old timeframe', async () => {
+  const e = environment(), a = deferred(), b = deferred();
+  e.ctx.drawn = [];
+  e.ctx.fetch = url => url.includes('timeframe=H4') ? a.promise : b.promise;
+  loadCockpitFetch(e);
+  const p = vm.runInContext('fetchLiveMarketData(true)', e.ctx);
+  const q = vm.runInContext("currentTimeframe='M15';fetchLiveMarketData(true)", e.ctx);
+  const payload = step => ({ symbol: 'EURUSD', candles: [
+    {time:step,open:1,high:2,low:1,close:1.5}], current_price:1.5,
+    fvgs:[],obs:[],regime:'RANGE',guards:null });
+  b.resolve({ json: async () => payload(900) }); await q;
+  a.resolve({ json: async () => payload(14400) }); await p;
+  assert.equal(e.ctx.drawn.length, 1);
+  assert.equal(e.ctx.drawn[0][0].time % 3600, 900);
+});
+
+
+test('analytics rejects late day response',async()=>{
+ const e=environment(),a=deferred(),b=deferred();
+ e.ctx.currentSymbol='EURUSD';
+ e.ctx.fetch=url=>url.includes('2026-11-30')?a.promise:b.promise;
+ e.load('ui/cockpit_analytics.js');
+ const p=e.ctx.loadCockpitAnalytics('2026-11-30'),q=e.ctx.loadCockpitAnalytics('2026-12-01');
+ const data=day=>({symbol:'EURUSD',day,today:'2026-12-05',is_today:false,can_go_next:true});
+ b.resolve({ok:true,json:async()=>data('2026-12-01')});await q;
+ a.resolve({ok:true,json:async()=>data('2026-11-30')});await p;
+ assert.equal(e.node('ck-an-date-picker').value,'2026-12-01');
+});
+
+test('width observer skips zero and deduplicates positive widths', async () => {
+  const e = environment(); let callback, disconnected = false;
+  e.ctx.ResizeObserver = class {
+    constructor(fn) { callback = fn; }
+    observe() {} disconnect() { disconnected = true; }
+  };
+  const el = { clientWidth: 0, isConnected: true }, seen = [];
+  const stop = e.ctx.ViewRuntime.observeWidth(el, w => seen.push(w));
+  await new Promise(r => setTimeout(r, 10));
+  el.clientWidth = 340; callback();
+  await new Promise(r => setTimeout(r, 10));
+  callback(); await new Promise(r => setTimeout(r, 10));
+  el.clientWidth = 0; callback();
+  await new Promise(r => setTimeout(r, 10));
+  el.clientWidth = 340; callback();
+  await new Promise(r => setTimeout(r, 10));
+  stop(); assert.equal(disconnected, true);
+  assert.deepEqual(seen, [340, 340]);
+});
+
+test('signals chart waits for visible width and follows container resize', async () => {
+  const e = environment(); e.load('ui/signals/signals_state.js');
+  let callback, creates = 0, applied = 0, data = [];
+  e.ctx.ResizeObserver = class { constructor(fn) { callback = fn; } observe() {} disconnect() {} };
+  e.node('sig-chart-container').clientWidth = 0;
+  const series = { applyOptions() {},setData(d){data=d;},setMarkers(){},
+    removePriceLine(){},detachPrimitive(){} };
+  const fakeChart = { addCandlestickSeries: () => series,
+    applyOptions(o){applied=o.width;},timeScale:()=>({fitContent(){}}) };
+  e.ctx.LightweightCharts = { CrosshairMode:{Normal:0},
+    createChart(el,o){creates++;applied=o.width;return fakeChart;} };
+  e.ctx.SignalsOverlays = {};
+  e.load('ui/signals/signals_chart.js');
+  e.ctx.SignalsChart.renderDetail({symbol:'EURUSD',timeframe:'H1',has_candles:true,
+    candles:[{time:3600,open:1,high:2,low:1,close:1.5}]});
+  assert.equal(creates, 0);
+  e.node('sig-chart-container').clientWidth=340; callback();
+  await new Promise(r=>setTimeout(r,10));
+  assert.equal(creates,1); assert.equal(applied,340); assert.equal(data.length,1);
+  e.node('sig-chart-container').clientWidth=424; callback();
+  await new Promise(r=>setTimeout(r,10));
+  assert.equal(applied,424); assert.equal(creates,1);
+});
+
+test('sidebar selection keys match state and feed rows', () => {
+  const e=environment(); e.load('ui/signals/signals_state.js');
+  e.load('ui/signals/signals_sidebar.js');
+  const key=e.ctx.SignalsSidebar.itemKey;
+  assert.equal(key({kind:'history_signal',signalId:1621}),key({kind:'history_signal',signal_id:1621}));
+  assert.equal(key({kind:'open_order',tradeId:117}),key({kind:'open_order',trade_id:117}));
+});
+
+
+test('cockpit hidden initialization waits and creates one chart',()=>{
+ const e=environment();let creates=0;
+ e.ctx.LightweightCharts={CrosshairMode:{Normal:0},createChart(){creates++;return {addCandlestickSeries(){return {};}};}};
+ const h=fs.readFileSync('ui/index.html','utf8');
+ const a=h.indexOf('    function initChart()'),b=h.indexOf('    function logEvent(',a);
+ vm.runInContext(`let chart=null,candleSeries=null,currentSymbol='EURUSD';function isTwoDecSymbol(){return false;}`+h.slice(a,b),e.ctx);
+ e.node('chart-container').clientWidth=0;
+ vm.runInContext('initChart()',e.ctx);assert.equal(creates,0);
+ e.node('chart-container').clientWidth=740;
+ vm.runInContext('initChart();initChart()',e.ctx);assert.equal(creates,1);
+});
+
+
+test('lab container resize updates existing chart width',async()=>{
+ const e=environment(),observers=new Map();let width;
+ e.ctx.ResizeObserver=class{constructor(fn){this.fn=fn;}observe(el){observers.set(el.id,this.fn);}disconnect(){}};
+ e.node('btlab-equity').clientWidth=1126;
+ e.node('btlab-trades-body').querySelectorAll=()=>[];
+ const ch={applyOptions:o=>width=o.width,remove(){},addLineSeries:()=>({setData(){}}),timeScale:()=>({fitContent(){}})};
+ e.ctx.LightweightCharts={createChart(el,o){width=o.width??el.clientWidth;return ch;}};
+ const fixture={id:41,experiment:'E19',arm:'A',spec:{start:'2023',end:'2026',cadence_min:0},git_commit:'123456789',metrics:{net:{n:0}}};
+ e.ctx.fetch=async url=>({ok:true,json:async()=>url.endsWith('/equity')||url.endsWith('/trades')?[]:fixture});
+ e.load('ui/bt.js');await e.ctx.btLabShowRun(41);
+ e.node('btlab-equity').clientWidth=340;
+ if(observers.get('btlab-equity'))observers.get('btlab-equity')();
+ await new Promise(r=>setTimeout(r,10));assert.equal(width,340);
+});
+
+
+test('current empty detail clears series with visible reason',()=>{
+ const e=environment();e.load('ui/signals/signals_state.js');let data;
+ const series={applyOptions(){},setData(d){data=d;},setMarkers(){},removePriceLine(){},detachPrimitive(){}};
+ e.ctx.LightweightCharts={CrosshairMode:{Normal:0},createChart:()=>({addCandlestickSeries:()=>series,applyOptions(){},timeScale:()=>({fitContent(){}})})};
+ e.ctx.SignalsOverlays={};e.load('ui/signals/signals_chart.js');
+ e.ctx.SignalsChart.renderDetail({symbol:'GBPUSD',has_candles:false,candles:[],candle_notice:'No archive'});
+ assert.equal(data.length,0);assert.equal(e.node('sig-chart-notice').innerText,'No archive');
+ assert.equal(e.node('sig-chart-notice').classList.contains('hidden'),false);
+});
+test('latest repeated selection A B A ignores original A',async()=>{
+ const e=pageEnvironment(),a=deferred(),b=deferred(),last=deferred();let count=0;
+ e.ctx.SignalsState.apiJson=()=>[a,b,last][count++].promise;
+ e.ctx.SignalsPage.selectSignal(1,'GBPUSD');e.ctx.SignalsPage.selectSignal(2,'EURUSD');e.ctx.SignalsPage.selectSignal(1,'GBPUSD');
+ last.resolve({symbol:'LAST'});await settle();b.resolve({symbol:'B'});a.resolve({symbol:'OLD'});await settle();
+ assert.equal(e.ctx.SignalsState.detail.symbol,'LAST');assert.deepEqual(e.renders,['LAST']);
+});
+test('catalog retries after failure and caches empty success',async()=>{
+ const e=pageEnvironment();let n=0;e.ctx.SignalsState.apiJson=async()=>{if(++n===1)throw Error('offline');return {runs:[]};};
+ e.load('ui/signals/signals_bt_panel.js');
+ await assert.rejects(e.ctx.SignalsBtPanel.ensureRunsLoaded());
+ await e.ctx.SignalsBtPanel.ensureRunsLoaded();await e.ctx.SignalsBtPanel.ensureRunsLoaded();assert.equal(n,2);
+});
+test('live activation does not fetch backtest catalog',async()=>{
+ const e=pageEnvironment();let catalogs=0;e.ctx.SignalsBtPanel={ensureRunsLoaded(){catalogs++;return Promise.resolve();}};
+ e.ctx.SignalsState.apiJson=async()=>({radar_pairs:[]});e.ctx.SignalsPage.onTabActivated();await settle();assert.equal(catalogs,0);
+});
+
+
+test('detail cache hit does not extend original freshness TTL',async()=>{
+ const e=pageEnvironment(),st=e.ctx.SignalsState;
+ const url='/api/v1/signals-view/signal/2?tf=H1',ts=Date.now()-1000;
+ st.detailCache.set(url,{ts,data:{symbol:'EURUSD'}});
+ st.apiJson=async()=>{throw Error('cache must avoid request');};
+ e.ctx.SignalsPage.selectSignal(2,'EURUSD');await settle();
+ assert.equal(st.detailCache.get(url).ts,ts);
+});
+
+
+test('pending selection does not accept previous detail live tick',async()=>{
+ const e=pageEnvironment(),st=e.ctx.SignalsState;let ticks=0;
+ st.selected={kind:'live_radar',symbol:'XAUUSD'};st.detail={symbol:'XAUUSD',is_live:true};
+ e.ctx.SignalsChart.onWsPrice=()=>ticks++;
+ st.apiJson=()=>new Promise(()=>{});
+ e.ctx.SignalsPage.selectSignal(2,'EURUSD');
+ e.ctx.SignalsPage.onWsTick('XAUUSD',3500,'2026-12-05');assert.equal(ticks,0);
+});
+
+
+test('tab invalidation clears abandoned detail loading state',async()=>{
+ const e=pageEnvironment(),p=deferred();
+ e.ctx.SignalsState.apiJson=()=>p.promise;
+ e.ctx.SignalsPage.selectSignal(1,'GBPUSD');
+ assert.equal(e.node('sig-chart-container')['aria-busy'],'true');
+ e.ctx.SignalsBtPanel={invalidate(){},loadRunTrades:async()=>{}};
+ e.ctx.SignalsPage.setSidebarTab('backtest');
+ p.resolve({symbol:'GBPUSD'});await settle();
+ assert.equal(e.node('sig-chart-container')['aria-busy'],'false');
+ assert.equal(e.node('sig-chart-notice').classList.contains('hidden'),true);
+});
+test('background feed error cannot overwrite backtest list',async()=>{
+ const e=pageEnvironment();e.ctx.SignalsState.sidebarTab='backtest';
+ e.node('sig-list-container').innerHTML='BACKTEST';
+ e.ctx.SignalsState.apiJson=async()=>{throw Error('offline');};
+ await e.ctx.SignalsPage.loadFeed(false);
+ assert.equal(e.node('sig-list-container').innerHTML,'BACKTEST');
+});
+test('leaving analytics invalidates pending same-symbol day response',async()=>{
+ const e=environment(),p=deferred();e.ctx.currentSymbol='EURUSD';
+ e.ctx.fetch=()=>p.promise;e.load('ui/cockpit_analytics.js');
+ const loading=e.ctx.loadCockpitAnalytics('2026-11-30');
+ e.ctx.switchCockpitSubtab('live');e.ctx.currentSymbol='XAUUSD';e.ctx.currentSymbol='EURUSD';
+ p.resolve({ok:true,json:async()=>({symbol:'EURUSD',day:'2026-11-30',today:'2026-12-05',is_today:false})});await loading;
+ assert.equal(e.node('ck-an-date-picker').value,undefined);
+});

@@ -6,6 +6,7 @@
   <title>Sinyalci Mumcu — Sweep+CHoCH Algo Platformu</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="/static/lightweight-charts.js"></script>
+  <script src="/static/view_runtime.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -1445,6 +1446,7 @@
     let livePrices = {};
     let lastChartBar = null;
     let rolloverRefreshTimer = null;
+    const marketViewGate = ViewRuntime.latest();
 
     function normalizeSidebarSymbol(sym) {
       const u = String(sym || '').toUpperCase();
@@ -1511,6 +1513,7 @@
     // Initialize Chart
     function initChart() {
       const container = document.getElementById('chart-container');
+      if (chart || container.clientWidth <= 0) return;
       container.innerHTML = '';
       
       const precision = isTwoDecSymbol(currentSymbol) ? 2 : 5;
@@ -1539,11 +1542,7 @@
         }
       });
 
-      window.addEventListener('resize', () => {
-        if (chart && activeTab === 'cockpit' && window.activeCockpitSubtab === 'live' && container.clientWidth > 0) {
-          chart.applyOptions({ width: container.clientWidth });
-        }
-      });
+
     }
 
     function logEvent(text) {
@@ -1557,14 +1556,20 @@
 
     // Live Market Data Fetch
     async function fetchLiveMarketData(isFullReset = false) {
+      const symbolAtStart = currentSymbol;
+      const tfAtStart = currentTimeframe;
+      const ticket = marketViewGate.begin(JSON.stringify([symbolAtStart, tfAtStart]));
       try {
-        const res = await fetch(`/api/v1/market/state?symbol=${currentSymbol}&timeframe=${currentTimeframe}`);
+        const res = await fetch(`/api/v1/market/state?symbol=${symbolAtStart}&timeframe=${tfAtStart}`,
+          { signal: ticket.signal });
         const data = await res.json();
-        
+        if (!marketViewGate.current(ticket) || symbolAtStart !== currentSymbol || tfAtStart !== currentTimeframe) return;
         if (!data || !data.candles || data.candles.length === 0) return;
         if (data.symbol && data.symbol !== currentSymbol) return;
 
         const precision = isTwoDecSymbol(currentSymbol) ? 2 : 5;
+
+        if (!candleSeries) return;
 
         // 1. Efficient Candle Updates (Normalized to Local Browser Timezone)
         const tzOffsetSec = -(new Date().getTimezoneOffset() * 60);
@@ -1774,6 +1779,7 @@
         document.getElementById('last-sync-time').innerText = `Son Güncelleme: ${new Date().toLocaleTimeString()}`;
 
       } catch (err) {
+        if (!marketViewGate.current(ticket) || err.name === 'AbortError') return;
         console.error("Market fetch error:", err);
       }
     }
@@ -1939,6 +1945,7 @@
 
     // Switch Symbol
     async function selectSymbol(sym) {
+      marketViewGate.invalidate();
       currentSymbol = sym;
       isChartInitialized = false;
       lastChartBar = null;
@@ -1956,6 +1963,7 @@
 
     // Switch Timeframe
     async function selectTimeframe(tf) {
+      marketViewGate.invalidate();
       currentTimeframe = tf;
       isChartInitialized = false;
       lastChartBar = null;
@@ -4041,6 +4049,14 @@
       }
 
       initChart();
+      ViewRuntime.observeWidth(document.getElementById('chart-container'), width => {
+        if (!chart) {
+          initChart();
+          if (chart) fetchLiveMarketData(true);
+        } else {
+          chart.applyOptions({ width });
+        }
+      });
       loadRadarCards();
       fetchLiveMarketData(true);
       fetchPositions();

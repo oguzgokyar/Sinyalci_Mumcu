@@ -36,6 +36,7 @@ tags: [index, mimari, smc, forex, emtia]
 - [[03_AI_ve_Filtreler/Basari_Artirma_ve_SMT_Korelasyonu]] — SMT Divergence (EURUSD/DXY, XAUUSD/US10Y), CME vadeli veri, kısıtlılıklar ve altın denge formülü.
 
 ## 04. Geliştirme Hafızası & Metodoloji Sentezi
+- [[04_Gelisme_ve_Hafiza/Grafik_Kararliligi_ve_Istek_Yarislari_2026-12-05]] — R1: son seçim kazanır, geç boş/yanlış cevap engeli, ResizeObserver grafik boyutu; 607 pytest + 24 Node, Chromium desktop/mobil PASS; motor değişmedi.
 - [[04_Gelisme_ve_Hafiza/Canli_Piyasa_Verisi_ve_PnL_Hata_Cozumleri]] — Canlı Biquote WebSocket akışı, SignalR ping kalp atışı, dinamik PnL metrikleri ve devre kesici iyileştirmeleri.
 - [[04_Gelisme_ve_Hafiza/Canli_Kokpit_Islem_Karti_UI_Modernizasyonu]] — İki panelli canlı işlem kartı tasarımı, sol yön vurgu şeridi ve dinamik Risk/Ödül slider çubuğu entegrasyonu.
 - [[04_Gelisme_ve_Hafiza/Etkin_Pariteler_Kenar_Cubugu_ve_Kokpit_Grid_2026-11-27]] — Sol kenar çubuğu (sidebar), en üstte kasa/kâr/zarar kartı, parite mini kartları ile tek tıkla kokpite odaklanma; operasyon masasından fırsat radarının kaldırılması ve canlı kokpitte zaman dilimi grafiği altında 3'lü grid (Teknik Analiz & Radar, POI/FVG Seviye Havuzu, Canlı Olay Logları).

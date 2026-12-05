@@ -8,8 +8,8 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
 # Uygulama Fazı ve Test Doğrulama Raporu
 
 - durum:: tamamlandi
-- toplam_test:: 606_passed
-- son_guncelleme:: 2026-12-06_sinyaller_backtest_gorunumu_ve_dogruluk_denetimi (master 606 passed)
+- toplam_test:: 607_passed
+- son_guncelleme:: 2026-12-05_grafik_kararliligi_R1 (master worktree; 607 passed + 24 Node; commit edilmedi)
 - kod_kapsami:: tum_moduller_tdd_ile_dogrulandi
 - dal_smc_v2:: 515_passed (dal `smc-v2`, birleştirilmedi; +40 `test_smc_v2.py`, `test_score_symbol.py`, H4 portu, zincir giriş/R bandı testleri; `golden_cycle.json` değişmedi)
 - dal_exp_permanent_edge:: 528_passed (dal `exp/permanent-edge`, birleştirilmedi; +45 `test_market_tf.py`, `test_lot_and_atr_sl.py`, `test_chain_ab_flags.py`, `test_sweep_reversal.py`, `test_sweep_integration.py`)
@@ -47,7 +47,9 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
    - TradingView Lightweight Charts grafikli, 7 sekmeli (Kokpit, İşlemler, Sinyaller, Strateji, Ayarlar, Bilgi Bankası, Backtest Lab) Web Arayüzü (`ui/index.html`, `ui/signals/*.js`, `ui/bt.js`).
 
 ## 2. Test Sonuçları
-toplam_test:: 606_passed
+
+> R1 grafik kararlılığı: 606 → 607 pytest passed (Node suite tek pytest wrapper), ayrıca 24 Node davranış testi. Gerçek Chromium desktop/mobil CDP PASS; eski cevap/boş cevap, sekme/TF yarışı ve container-only resize korumaları. Motor/veri/ayar kodu değişmedi. Bağımsız inceleme bulguları testle doğrulandı ve düzeltildi; son full suite 607 passed, 24 Node ve CDP PASS. Bkz. [[04_Gelisme_ve_Hafiza/Grafik_Kararliligi_ve_Istek_Yarislari_2026-12-05]].
+toplam_test:: 607_passed
 
 > 06.12 Sinyaller → Backtest (Sweep+CHoCH) görünümü & M1 doğruluk denetimi (`master`, +3 test, 603 → 606 passed; `b0fc7c8`, `ebc00ec`, `d0824c5`): izole `src/execution/backtest_view_service.py` (`list_sweep_backtest_runs` B1 `sweep_reversal` filtresi + B2 `🔒 Kilitli Dönem` rozeti, `get_backtest_run_trades` `all/win/loss/open` + `best_r/worst_r` + sayfalama ve B3 `bt_blocked` hariç tutumu, `_verify_trade_truth` 5 maddelik denetim, `build_backtest_trade_detail` `has_tp2=False`), `src/api/signals_routes.py` (`/bt/runs`, `/bt/runs/{id}/trades`, `/bt/runs/{id}/trades/{tid}`), `ui/signals/signals_bt_panel.js` (7. modül) ve `ui/index.html` (`#sig-tab-bt`, `#sig-bt-controls`, `#sig-legend-tp2`). Sıfır fallback: yalnızca `loader.load_mid()` HistData/Dukascopy M1; koşuya özgü `r_min_atr`/`r_max_atr`/`entry_mode` `spec.kv`/`extra.kv`'den okunur. Gerçek DB doğrulaması: `13` Sweep+CHoCH koşusu, `#44`/`#41`/`#36` kâr & zarar örneklerinde `audit.all_ok=True`. Testler: `tests/test_signals_bt_view.py` (3), `tests/test_ui_signals_page.py` (güncellendi). Bkz. [[04_Gelisme_ve_Hafiza/Sinyaller_Backtest_Gorunumu_2026-12-06]].
 
@@ -89,6 +91,7 @@ Tüm modüller TDD (Test-Driven Development) kırmızı-yeşil-refactor döngüs
 
 | Test dosyası | Kapsam | Test |
 |---|---|---|
+| `tests/test_ui_chart_stability.py` → `tests/ui_chart_stability.test.cjs` | Gerçek UI modülleri, ters async cevaplar, cache TTL, sekme/TF kimliği, görünürlük/boyut gözlemcisi, seçili kart | 1 pytest / 24 Node |
 | `tests/test_signals_bt_view.py` | Sinyaller → Backtest: B1 `sweep_reversal` koşu filtresi, B2 `🔒 Kilitli Dönem` rozeti, B3 `bt_blocked` hariç tutumu + kâr/zarar/açık sayımları, `has_tp2=False` ve 5 maddelik M1 doğruluk denetimi (lookahead=0 kurulum, yapısal SL, 1:2R, M1 giriş/çıkış teması) | 3 |
 | `tests/test_signals_view.py` + `tests/test_ui_signals_page.py` | `sweep_anatomy` koordinat & teşhis motoru, canlı radar BSL/SSL, `/api/v1/signals-view` (`meaningful`/`smc`/`all`, Biquote/RAM önbellek) ve `İşlemler`/`Sinyaller` modüler UI sözleşmesi (7 modül + `#sig-tab-bt` kontrolleri) | 8 |
 | `tests/test_fast_tick_and_cache.py` | Açık işlem RAM önbelleği, `manage_symbol_on_tick` `<5 ms` TP/SL çıkış kontrolü, boş WS hub erken çıkışı, Parquet arşiv RAM önbelleği, `on_fast_tick`, `ScreenerEngine` saatlik H1 önbelleği, `TickStreamCoalescer` ve alias yönlendirmesi | 8 |
