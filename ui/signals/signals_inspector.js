@@ -243,9 +243,13 @@
     Object.entries(st.layers).forEach(([k, on]) => {
       const el = document.getElementById(`sig-layer-${k}`);
       if (el) {
+        // `hidden` durumu korunmalı: bu döngü className'i tamamen yeniden yazıyor
+        // ve aksi hâlde yukarıdaki TP2 gizlemesini (has_tp2=false) ezerdi.
+        const wasHidden = el.classList.contains('hidden');
         el.className = on
           ? 'px-2 py-0.5 rounded text-[11px] font-bold bg-blue-950 text-blue-300 border border-blue-700'
           : 'px-2 py-0.5 rounded text-[11px] text-gray-500 bg-dark-950 border border-gray-800 hover:text-gray-300';
+        if (wasHidden) el.classList.add('hidden');
       }
     });
   }
