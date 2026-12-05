@@ -8,8 +8,8 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
 # Uygulama Fazı ve Test Doğrulama Raporu
 
 - durum:: tamamlandi
-- toplam_test:: 595_passed
-- son_guncelleme:: 2026-12-04_etkin_pariteler_subsecond_ws_ve_minimum_yuk (master 595 passed)
+- toplam_test:: 603_passed
+- son_guncelleme:: 2026-12-05_sinyaller_sayfasi_ve_moduler_yapi (master 603 passed)
 - kod_kapsami:: tum_moduller_tdd_ile_dogrulandi
 - dal_smc_v2:: 515_passed (dal `smc-v2`, birleştirilmedi; +40 `test_smc_v2.py`, `test_score_symbol.py`, H4 portu, zincir giriş/R bandı testleri; `golden_cycle.json` değişmedi)
 - dal_exp_permanent_edge:: 528_passed (dal `exp/permanent-edge`, birleştirilmedi; +45 `test_market_tf.py`, `test_lot_and_atr_sl.py`, `test_chain_ab_flags.py`, `test_sweep_reversal.py`, `test_sweep_integration.py`)
@@ -42,12 +42,14 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
    - `decision_chain.py`: tek karar zincirinin adımları, eleme nedenleri, iz satırı ve günlük huni → [[02_Cekirdek_Moduller/Karar_Zinciri_ve_Strateji_Sayfasi]].
    - `signal_lifecycle.py`: Sinyal TTL, H1 tavanı, R cinsinden fiyat kayması, SL/TP teması ve kurulum bozulması politikası; otopilot süpürücüsü (`_sweep_active_signals`) → [[02_Cekirdek_Moduller/Sinyal_Yasam_Dongusu_TTL]].
 6. **Backend API & Web Kokpiti (`src/api/`, `ui/`):**
-   - FastAPI REST uçları (`/api/v1/strategy`, `/positions`, `/market/state`, `/screener/radar`, `/operations/summary`).
+   - FastAPI REST uçları (`/api/v1/strategy`, `/positions`, `/market/state`, `/screener/radar`, `/operations/summary`, izole `/api/v1/signals-view`).
    - Olay güdümlü WebSocket hub (`/ws` üzerinden `market_tick` ve `positions_tick`).
-   - TradingView Lightweight Charts grafikli, 6 sekmeli (Kokpit, İşlemler, Strateji, Ayarlar, Bilgi Bankası, Backtest Lab) Web Arayüzü (`ui/index.html`, `ui/bt.js`).
+   - TradingView Lightweight Charts grafikli, 7 sekmeli (Kokpit, İşlemler, Sinyaller, Strateji, Ayarlar, Bilgi Bankası, Backtest Lab) Web Arayüzü (`ui/index.html`, `ui/signals/*.js`, `ui/bt.js`).
 
 ## 2. Test Sonuçları
-toplam_test:: 595_passed
+toplam_test:: 603_passed
+
+> 05.12 Sinyaller sayfası & modüler yapı ayrımı (`master`, +8 test, 595 → 603 passed): `src/smc/sweep_anatomy.py` (`extract_sweep_geometry`, `inspect_live_radar_structure`, `evaluate_signal_diagnostics`), `src/execution/signals_view_service.py` (Biquote LRU + RAM önbellek, `meaningful` 68 kayıt / `smc` / `all` filtresi), `src/api/signals_routes.py` (`/api/v1/signals-view`), `ui/signals/*.js` (6 modüler frontend bileşeni; `ZoneRectPrimitive`/`SegmentLinePrimitive` + `TP2` Y-eksen ölçekleme) ve `ui/index.html` (`İşlemler` + `Sinyaller` sekme ayrımı). Testler: `tests/test_signals_view.py` (6), `tests/test_ui_signals_page.py` (2), `tests/test_ui_audit_panel.py` (güncellendi). Bkz. [[04_Gelisme_ve_Hafiza/Sinyaller_Sayfasi_Ve_Moduler_Yapi_2026-12-05]].
 
 > 04.12 Etkin Pariteler sub-second WS akışı, milisaniye TP/SL ve minimum sunucu yükü (`master`, +9 test, 586 → 595 passed): `DatabaseManager` açık işlem RAM önbelleği (`_open_trades_cache`), `AutopilotEngine.manage_symbol_on_tick()` (`_exit_lock` korumalı `<5 ms` TP/SL), `WebSocketHub.broadcast` boş istemci erken çıkışı, `_ARCHIVE_PREFIX_CACHE` Parquet RAM önbelleği, `ScreenerEngine` saatlik kapalı H1 bar önbelleği (`_h1_bar_cache`), `main.py` `TickStreamCoalescer` (250 ms) + `radar_tick` + boş `positions_tick` süzgeci, `ui/index.html` `livePrices` + ince DOM güncelleyicileri (`updateSidebarPositionBadges`/`updateSidebarRadarCells`) + WS `candleSeries.update()` + polling seyreltme. Testler: `tests/test_fast_tick_and_cache.py` (8), `tests/test_ui_sidebar.py` (+1). Bkz. [[04_Gelisme_ve_Hafiza/Etkin_Pariteler_SubSecond_WS_ve_Minimum_Yuk_2026-12-04]].
 
@@ -85,6 +87,7 @@ Tüm modüller TDD (Test-Driven Development) kırmızı-yeşil-refactor döngüs
 
 | Test dosyası | Kapsam | Test |
 |---|---|---|
+| `tests/test_signals_view.py` + `tests/test_ui_signals_page.py` | `sweep_anatomy` koordinat & teşhis motoru, canlı radar BSL/SSL, `/api/v1/signals-view` (`meaningful`/`smc`/`all`, Biquote/RAM önbellek) ve `İşlemler`/`Sinyaller` modüler UI sözleşmesi | 8 |
 | `tests/test_fast_tick_and_cache.py` | Açık işlem RAM önbelleği, `manage_symbol_on_tick` `<5 ms` TP/SL çıkış kontrolü, boş WS hub erken çıkışı, Parquet arşiv RAM önbelleği, `on_fast_tick`, `ScreenerEngine` saatlik H1 önbelleği, `TickStreamCoalescer` ve alias yönlendirmesi | 8 |
 | `tests/test_ui_strategy_accordion.py` | Strateji sekmesi akordiyon DOM yapısı, varsayılan kapalı olma durumu, girdi/panel ID koruması (devre kesici dahil), buton event bubbling kalkanı, Günlük Kâr/Zarar kartlarının tek yazıcı kuralı | 5 |
 | `tests/test_live_feed_ws.py` | Dinamik WS `USTEC`/izleme listesi aboneliği, 15 sn bayatlık süzgeci, REST `stale: true`/retry kalkanı, `ScreenerEngine` WS önceliği & `last_bars`, çoklu sembol `market_tick` + `NAS100` 2 ondalık, `ChartDisplayConfig` 200 mum + Biquote arşiv tamamlama + `/market/chart-config` + Strateji 6. akordiyon | 12 |

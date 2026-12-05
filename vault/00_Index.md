@@ -1,7 +1,7 @@
 ---
 title: Sinyalci Mumcu - Ana Dizin ve Sistem Hafızası
 created: 2026-11-24
-updated: 2026-11-24
+updated: 2026-12-05
 type: index
 tags: [index, mimari, smc, forex, emtia]
 ---
@@ -79,6 +79,7 @@ tags: [index, mimari, smc, forex, emtia]
 - [[04_Gelisme_ve_Hafiza/Islem_Analizi_2026-12-03]] — 03.12 (#117 `NAS100 BUY`, açık +$46,15 / +0,10R): canlı giriş ve V5 0 sapma doğrulandı; 3,98× ATR geniş bacaklı `confirm` girişi, açık pozisyonda 39× `SHIELD_BLOCKED: ZONE_USED` log gürültüsü, yarınki NFP korumasızlığı ve `USTEC` WS eksikliği tespit edildi.
 - [[04_Gelisme_ve_Hafiza/Canli_Veri_WS_ve_Kokpit_Mum_Guncellemesi_2026-12-03]] — 03.12 canlı veri & kokpit güncellemesi: dinamik `USTEC`/izleme listesi SignalR `Subscribe`, 15 sn bayatlık süzgeci, REST `stale: true`/retry kalkanı, `ScreenerEngine` WS önceliği + `last_bars`, çoklu sembol `market_tick`, `NAS100` 2 ondalık ve Strateji 6. akordiyondan ayarlanabilir `200` mum (`586 passed`).
 - [[04_Gelisme_ve_Hafiza/Etkin_Pariteler_SubSecond_WS_ve_Minimum_Yuk_2026-12-04]] — 04.12 Etkin Pariteler sub-second WS akışı, `<5 ms` TP/SL ve minimum sunucu yükü: `DatabaseManager` açık işlem RAM önbelleği, `manage_symbol_on_tick`, `TickStreamCoalescer` (250 ms) + `radar_tick`, `ScreenerEngine` saatlik H1 + Parquet RAM önbelleği, `ui/index.html` `livePrices` + WS `candleSeries.update()` + polling temizliği (`595 passed`).
+- [[04_Gelisme_ve_Hafiza/Sinyaller_Sayfasi_Ve_Moduler_Yapi_2026-12-05]] — 05.12 `İşlemler` / `Sinyaller` sekme ayrımı ve modüler yapı inceleme çalışma alanı: izole `src/smc/sweep_anatomy.py`, `src/execution/signals_view_service.py`, `src/api/signals_routes.py` (`/api/v1/signals-view`), `ui/signals/*.js` (6 modül), `Anlamlı Geçmiş` (`68` kayıt), aç/kapa `Yapı`/`FVG`/`R:R`/`TP2`/`Ön Likidite` katmanları ve deterministik MFE/MAE teşhisi (`603 passed`).
 - [[04_Gelisme_ve_Hafiza/Uygulama_Fazi_ve_Test_Raporu]] — Güncel test sayısı, TDD doğrulama ve modüler bileşen raporu.
 - [[04_Gelisme_ve_Hafiza/5_Buyuk_Otorite_Metodoloji_Matrisi]] — ICT, Photon, Phantom, MentFX ve TTrades metodolojilerinin karşılaştırmalı analizi.
 - [[04_Gelisme_ve_Hafiza/Quant_ve_Topluluk_Tuzaklari]] — r/algotrading verileri (%48-52 placebo oranı), lookahead bias, geciken OB'ler ve spread patlamaları.
