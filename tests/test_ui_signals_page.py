@@ -8,6 +8,7 @@ SIGNALS_DIR = Path("ui/signals")
 SIGNAL_MODULES = [
     "signals_state.js",
     "signals_chart_overlays.js",
+    "signals_event_context.js",
     "signals_sidebar.js",
     "signals_bt_panel.js",
     "signals_chart.js",
@@ -56,6 +57,9 @@ def test_operations_renamed_and_signals_tab_isolated():
         "sig-layer-rr",
         "sig-layer-tp2",
         "sig-layer-liquidity",
+        "sig-layer-news",
+        "sig-layer-sessions",
+        "sig-bt-context-bar",
         "sig-structure-card",
         "sig-metrics-card",
     ):

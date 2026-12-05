@@ -1265,7 +1265,10 @@
     <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
       <!-- 5. İşlem tekrar oynatma -->
       <section id="btlab-replay" class="xl:col-span-2 bg-dark-900 border border-gray-800 rounded p-3 space-y-2">
-        <h3 class="text-xs font-bold uppercase tracking-wider text-gray-200">İşlem tekrar oynatma</h3>
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-gray-200">İşlem tekrar oynatma</h3>
+          <button id="btlab-replay-ctx-btn" type="button" onclick="btLabToggleReplayContext()" class="px-2 py-0.5 rounded text-[10px] text-gray-400 bg-dark-950 border border-gray-800 hover:text-gray-200">Haber ±15dk / Seans</button>
+        </div>
         <div class="grid grid-cols-1 md:grid-cols-5 gap-2">
           <div class="md:col-span-2 max-h-72 overflow-y-auto border border-gray-800 rounded">
             <table class="w-full text-[11px]"><tbody id="btlab-trades-body"><tr><td class="p-2 text-gray-500">Koşu seçin</td></tr></tbody></table>
@@ -1348,6 +1351,7 @@
             </select>
           </div>
           <div id="sig-bt-run-summary" class="bg-dark-950 border border-gray-800/80 rounded p-2 space-y-1"></div>
+          <div id="sig-bt-context-bar" class="space-y-1"></div>
         </div>
 
         <div class="flex items-center gap-1.5 text-[11px]">
@@ -1392,6 +1396,8 @@
             <button id="sig-layer-rr" type="button" onclick="SignalsPage.toggleLayer('rr')" class="px-2 py-0.5 rounded text-[11px] font-bold bg-blue-950 text-blue-300 border border-blue-700">R:R</button>
             <button id="sig-layer-tp2" type="button" onclick="SignalsPage.toggleLayer('tp2')" class="px-2 py-0.5 rounded text-[11px] text-gray-500 bg-dark-950 border border-gray-800">TP2</button>
             <button id="sig-layer-liquidity" type="button" onclick="SignalsPage.toggleLayer('liquidity')" class="px-2 py-0.5 rounded text-[11px] font-bold bg-blue-950 text-blue-300 border border-blue-700">Ön Likidite</button>
+            <button id="sig-layer-news" type="button" onclick="SignalsPage.toggleLayer('news')" class="hidden px-2 py-0.5 rounded text-[11px] text-gray-500 bg-dark-950 border border-gray-800">Haber ±15dk</button>
+            <button id="sig-layer-sessions" type="button" onclick="SignalsPage.toggleLayer('sessions')" class="hidden px-2 py-0.5 rounded text-[11px] text-gray-500 bg-dark-950 border border-gray-800">Seans/Tatil</button>
           </div>
 
           <div id="sig-detail-actions" class="flex items-center gap-1.5"></div>
@@ -1410,6 +1416,8 @@
             <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-emerald-400"></span> TP1 (+2R)</span>
             <span id="sig-legend-tp2" class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-purple-400"></span> TP2 (+4R)</span>
             <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-gray-400"></span> Ön Likidite</span>
+            <span id="sig-legend-news" class="hidden flex items-center gap-1"><span class="h-2 w-2 rounded-sm bg-red-500"></span> Haber ±15dk</span>
+            <span id="sig-legend-sessions" class="hidden flex items-center gap-1"><span class="h-2 w-2 rounded-sm bg-slate-400"></span> Kapalı Seans/Tatil</span>
           </div>
         </div>
 
@@ -4100,6 +4108,7 @@
   <script src="/static/cockpit_analytics.js"></script>
   <script src="/static/signals/signals_state.js"></script>
   <script src="/static/signals/signals_chart_overlays.js"></script>
+  <script src="/static/signals/signals_event_context.js"></script>
   <script src="/static/signals/signals_sidebar.js"></script>
   <script src="/static/signals/signals_bt_panel.js"></script>
   <script src="/static/signals/signals_chart.js"></script>

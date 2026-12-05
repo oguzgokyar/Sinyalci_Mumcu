@@ -166,12 +166,19 @@
       </div>`;
 
     let resultRow = '';
+    const lotTxt = tr && tr.lot_size != null ? `${Number(tr.lot_size).toFixed(2)} lot` : '--';
     if (tr && tr.status === 'CLOSED') {
       const pnl = Number(tr.pnl || 0);
       resultRow = `
-        <div class="bg-dark-950 border border-gray-800 rounded p-2.5 flex items-center justify-between text-xs font-num">
-          <span>Sonuç: <b class="text-gray-100">${st.esc(tr.exit_reason || 'KAPALI')}</b> · Çıkış ${st.fmtPrice(tr.exit_price, sym)}</span>
+        <div class="bg-dark-950 border border-gray-800 rounded p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-num">
+          <span>Sonuç: <b class="text-gray-100">${st.esc(tr.exit_reason || 'KAPALI')}</b> · Çıkış ${st.fmtPrice(tr.exit_price, sym)} · Lot: <b class="text-blue-300">${lotTxt}</b></span>
           <span class="font-black ${pnl >= 0 ? 'text-emerald-400' : 'text-red-400'}">${st.fmtUsd(pnl)} (${tr.r_multiple != null ? (tr.r_multiple >= 0 ? '+' : '') + tr.r_multiple + 'R' : '--'})</span>
+        </div>`;
+    } else if (d.kind === 'bt_trade' && tr) {
+      resultRow = `
+        <div class="bg-dark-950 border border-gray-800 rounded p-2.5 flex items-center justify-between text-xs font-num">
+          <span>Durum: <b class="text-amber-300">Dönem Sonu Açık</b></span>
+          <span>Giriş Lotu: <b class="text-blue-300">${lotTxt}</b></span>
         </div>`;
     } else if (sig && sig.status !== 'ACTIVE' && !tr) {
       resultRow = `
@@ -184,8 +191,11 @@
     const auditHtml = d.kind === 'bt_trade' && window.SignalsBtPanel
       ? window.SignalsBtPanel.renderAuditHtml(d)
       : '';
+    const ctxHtml = d.kind === 'bt_trade' && window.SignalsEventContext
+      ? window.SignalsEventContext.renderInspectorContext(d)
+      : '';
 
-    el.innerHTML = `<div class="space-y-2">${levelsGrid}${liveHtml}${diagGrid}${resultRow}${auditHtml}</div>`;
+    el.innerHTML = `<div class="space-y-2">${levelsGrid}${liveHtml}${diagGrid}${resultRow}${auditHtml}${ctxHtml}</div>`;
   }
 
   function renderHeader(d) {
@@ -214,6 +224,12 @@
     const showTp2 = d.has_tp2 !== false;
     if (tp2Btn) tp2Btn.classList.toggle('hidden', !showTp2);
     if (tp2Legend) tp2Legend.classList.toggle('hidden', !showTp2);
+
+    const isBt = d.kind === 'bt_trade';
+    ['sig-layer-news', 'sig-layer-sessions', 'sig-legend-news', 'sig-legend-sessions'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('hidden', !isBt);
+    });
 
     if (actEl) {
       let btns = '';

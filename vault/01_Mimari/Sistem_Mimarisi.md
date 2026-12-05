@@ -38,9 +38,11 @@ Sistem kararlarını hiyerarşik 4 zaman dilimi filtresinden geçirir:
 4. **Execution & Risk:** Dinamik lot hesabı, broker tarafında zorunlu Hard Stop-Loss ve 1:2.0R kâr realizasyonu.
 5. **UI & Web Kokpiti:** Sol kenar çubuğu (sidebar - canlı bakiye/PnL ve etkin parite kartları), TradingView Lightweight Charts, canlı FSM/rejim paneli ve grafik altı 3'lü analiz/SMC grid'i (`ui/index.html`). Bkz. [[04_Gelisme_ve_Hafiza/Etkin_Pariteler_Kenar_Cubugu_ve_Kokpit_Grid_2026-11-27]].
 
-## UI Grafik Kararlılığı (R1)
+## UI Grafik Kararlılığı (R1) ve Backtest Haber/Seans Denetimi
 
 `ui/view_runtime.js` istek generation/abort ve ResizeObserver+RAF yardımcılarını paylaşır. Sinyaller detayı, feed ve Backtest ayrı istek sahipliğine; Kokpit fiyat görünümü symbol/TF, analitik görünümü gün kimliğine bağlıdır. Gizli grafik pozitif genişliğe kadar ertelenir; Lab chart boyutu container ile izlenir. Backend ve karar motoru değişmez. Bkz. [[04_Gelisme_ve_Hafiza/Grafik_Kararliligi_ve_Istek_Yarislari_2026-12-05]].
+
+Backtest işlemlerinin tarihsel bağlam denetimi için `src/backtest/event_context/` (`tv_4y_20261205` sürümlü SQLite + Parquet) ve `src/execution/backtest_context_service.py` talep üzerine salt-okunur ±15 dk haber ve seans bağlamını (`ui/signals/signals_event_context.js` + `ui/bt.js` Lab adaptörü) üretir; tüm Sinyaller işlem kartlarında kayıtlı giriş `lot_size` değeri görünür. Bkz. [[04_Gelisme_ve_Hafiza/Backtest_Haber_Ve_Seans_Denetimi_2026-12-06]].
 
 ## İlgili Notlar
 - [[01_Mimari/Veri_ve_Depolama_Plani]] — Bar sentezi ve veri tabanı mimarisi.

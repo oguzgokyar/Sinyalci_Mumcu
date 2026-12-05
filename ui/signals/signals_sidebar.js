@@ -131,6 +131,7 @@
     }
 
     const strat = h.strategy_core === 'sweep_reversal' ? 'Sweep+CHoCH' : 'Legacy OB';
+    const lotLabel = tr && tr.lot_size != null ? ` · ${Number(tr.lot_size).toFixed(2)} lot` : '';
     return `
       <div data-sig-item="history_signal" data-signal-id="${h.signal_id}" data-symbol="${st.esc(h.symbol)}"
            onclick="SignalsPage.selectSignal(${h.signal_id}, '${st.esc(h.symbol)}')"
@@ -143,7 +144,7 @@
           ${badge}
         </div>
         <div class="flex items-center justify-between text-[11px] mt-1 font-num">
-          <span class="${h.strategy_core === 'sweep_reversal' ? 'text-blue-300 font-semibold' : 'text-gray-500'}">${strat}</span>
+          <span class="${h.strategy_core === 'sweep_reversal' ? 'text-blue-300 font-semibold' : 'text-gray-500'}">${strat}${lotLabel}</span>
           <span class="font-bold ${rightCls}">${st.esc(rightMeta)}</span>
         </div>
         <div class="flex items-center justify-between text-[10px] text-gray-500 mt-1 font-num">

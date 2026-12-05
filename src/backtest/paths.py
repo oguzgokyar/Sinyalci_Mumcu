@@ -25,3 +25,7 @@ def experiments_dir() -> Path:
 
 def jobs_dir() -> Path:
     return Path(os.environ.get("SINYALCI_BT_JOBS_DIR", "data/bt_jobs"))
+
+
+def calendar_history_dir() -> Path:
+    return Path(os.environ.get("SINYALCI_CALENDAR_HISTORY_DIR", "data/calendar_history"))

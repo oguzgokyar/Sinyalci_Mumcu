@@ -207,6 +207,8 @@ def get_backtest_run_trades(
     sort_by: str = "newest",
     offset: int = 0,
     limit: int = 80,
+    context_filter: Optional[str] = None,
+    include_low_news: bool = False,
 ) -> Optional[Dict[str, Any]]:
     """B3: Yalnızca gerçekleşen işlemleri (Kâr / Zarar / Dönem Sonu Açık) döner.
 
@@ -272,7 +274,23 @@ def get_backtest_run_trades(
     else:
         filtered.sort(key=lambda x: x["entry_time"], reverse=True)
 
+    context_analyzed = False
+    cf = (context_filter or "").strip().lower()
+    if cf and cf != "all":
+        from src.execution import backtest_context_service as ctx_svc
+
+        filtered, context_analyzed = ctx_svc.filter_trades_by_context(
+            run_id, filtered, cf, include_low_news=include_low_news
+        )
+
     page = filtered[offset : offset + max(1, min(limit, 200))]
+    if not cf or cf == "all":
+        from src.execution import backtest_context_service as ctx_svc
+
+        page, context_analyzed = ctx_svc.attach_cached_context_badges(
+            run_id, page, include_low_news=include_low_news
+        )
+
     spec = run.get("spec") or {}
     return {
         "run": {
@@ -289,6 +307,8 @@ def get_backtest_run_trades(
         "filtered_total": len(filtered),
         "offset": offset,
         "limit": limit,
+        "context_filter": cf or "all",
+        "context_analyzed": context_analyzed,
         "trades": page,
     }
 
@@ -393,6 +413,8 @@ def build_backtest_trade_detail(
     trade_id: int,
     *,
     tf: str = "H1",
+    include_context: bool = False,
+    include_low_news: bool = False,
 ) -> Optional[Dict[str, Any]]:
     """Tek bir Sweep+CHoCH backtest işleminin grafik, yapı ve M1 doğruluk detayını döner.
 
@@ -419,6 +441,8 @@ def build_backtest_trade_detail(
     et = _parse_dt(trade["entry_time"])
     xt = _parse_dt(trade["exit_time"]) if trade.get("exit_time") else (et + timedelta(hours=24))
     tf_min = _TF_MINUTES[tf_u]
+    display_start = et - timedelta(minutes=tf_min * 85)
+    display_end = xt + timedelta(minutes=tf_min * 12)
 
     # Yapı için en az 120 saatlik H1 geçmişi + çıkış sonrası tampon yüklenir
     load_start = min(et - timedelta(hours=120), et - timedelta(minutes=tf_min * 90))
@@ -427,7 +451,7 @@ def build_backtest_trade_detail(
 
     # SIFIR FALLBACK: M1 yoksa başka kaynak konmaz, eksiklik açıkça bildirilir
     if mid_df.is_empty():
-        return {
+        empty_out: Dict[str, Any] = {
             "kind": "bt_trade",
             "run_id": run_id,
             "symbol": sym,
@@ -455,10 +479,21 @@ def build_backtest_trade_detail(
                 "decimals": dec,
             },
         }
+        if include_context:
+            from src.execution import backtest_context_service as ctx_svc
+
+            empty_out["market_context"] = ctx_svc.build_trade_market_context(
+                run,
+                trade,
+                start_dt=display_start,
+                end_dt=display_end,
+                candle_times_utc=[],
+                tf_sec=tf_min * 60,
+                include_low_news=include_low_news,
+            )
+        return empty_out
 
     market = HistoricalMarket({sym: mid_df})
-    display_start = et - timedelta(minutes=tf_min * 85)
-    display_end = xt + timedelta(minutes=tf_min * 12)
     bars_all_tf = market.bars_tf(sym, display_end, tf_minutes=tf_min, limit=400, include_forming=False)
     display_bars = [b for b in bars_all_tf if b.timestamp >= display_start]
 
@@ -517,7 +552,14 @@ def build_backtest_trade_detail(
     trade_out = dict(trade)
     trade_out["r_multiple"] = round(float(trade["r_net"]), 2) if trade.get("r_net") is not None else None
 
-    return {
+    candle_list = [
+        {
+            "time": int(b.timestamp.timestamp()),
+            "open": b.open, "high": b.high, "low": b.low, "close": b.close, "volume": b.volume,
+        }
+        for b in display_bars
+    ]
+    out_detail: Dict[str, Any] = {
         "kind": "bt_trade",
         "run_id": run_id,
         "run_meta": {
@@ -536,13 +578,7 @@ def build_backtest_trade_detail(
         "has_candles": len(display_bars) > 0,
         "candle_source": "histdata_dukascopy_m1",
         "candle_notice": None if display_bars else "Seçili zaman dilimi penceresinde M1/H1 verisi bulunamadı.",
-        "candles": [
-            {
-                "time": int(b.timestamp.timestamp()),
-                "open": b.open, "high": b.high, "low": b.low, "close": b.close, "volume": b.volume,
-            }
-            for b in display_bars
-        ],
+        "candles": candle_list,
         "signal": {
             "id": None,
             "signal_uid": trade.get("signal_uid"),
@@ -566,3 +602,16 @@ def build_backtest_trade_detail(
         "audit": audit,
         "levels": {"entry": entry_px, "sl": sl_px, "tp1": tp1_px, "tp2": None, "decimals": dec},
     }
+    if include_context:
+        from src.execution import backtest_context_service as ctx_svc
+
+        out_detail["market_context"] = ctx_svc.build_trade_market_context(
+            run,
+            trade,
+            start_dt=display_start,
+            end_dt=display_end,
+            candle_times_utc=[c["time"] for c in candle_list],
+            tf_sec=tf_min * 60,
+            include_low_news=include_low_news,
+        )
+    return out_detail

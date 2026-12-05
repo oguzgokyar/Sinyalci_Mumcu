@@ -377,6 +377,7 @@ def build_signals_feed(
                 "r_multiple": _trade_r(linked_trade),
                 "exit_reason": linked_trade.get("exit_reason"),
                 "exit_time": linked_trade.get("exit_time"),
+                "lot_size": linked_trade.get("lot_size"),
             },
         })
 

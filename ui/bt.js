@@ -3,7 +3,11 @@
   const HOLDOUT = '2026-08';           // K3: 2026-08 → bugün kilitli (sunucu da reddeder)
   const SYMS = ['XAUUSD', 'EURUSD', 'GBPUSD', 'USDJPY', 'NAS100'];
   const st = { catalog: [], experiments: [], runs: [], status: null, currentJob: null, pollTimer: null,
-               eqChart: null, rpChart: null, shown: null };
+               eqChart: null, rpChart: null, rpPrimitives: [], shown: null,
+               replayShowContext: false, lastReplayTrade: null };
+  const replayGate = typeof ViewRuntime !== 'undefined' && ViewRuntime.latest ? ViewRuntime.latest() : {
+    begin: () => ({ signal: undefined }), current: () => true, invalidate: () => {},
+  };
 
   const $ = (id) => document.getElementById(id);
   const equityElement = $('btlab-equity');
@@ -299,7 +303,8 @@
     rid = Number(rid);
     const [run, eq, trades] = await Promise.all([api(`/api/v1/bt/runs/${rid}`), api(`/api/v1/bt/runs/${rid}/equity`),
                                                   api(`/api/v1/bt/runs/${rid}/trades`)]);
-    st.shown = { kind: 'run', run };
+    st.shown = { kind: 'run', runId: rid, run };
+    replayGate.invalidate();
     $('btlab-run-select').value = String(rid);
     $('btlab-result-title').textContent = `· koşu #${rid} ${run.experiment}/${run.arm} · ${run.spec.start} → ${run.spec.end} · ${run.spec.cadence_min === 0 ? 'hızlı' : run.spec.cadence_min + ' dk'} · ${run.git_commit.slice(0, 8)}`;
     setVerdict(null, null);
@@ -318,7 +323,8 @@
     const [eqA, eqB, trA, trB, blB] = await Promise.all([
       api(`/api/v1/bt/runs/${r.run_a}/equity`), api(`/api/v1/bt/runs/${r.run_b}/equity`),
       api(`/api/v1/bt/runs/${r.run_a}/trades`), api(`/api/v1/bt/runs/${r.run_b}/trades`), api(`/api/v1/bt/runs/${r.run_b}/blocked`)]);
-    st.shown = { kind: 'exp', code };
+    st.shown = { kind: 'exp', code, runId: r.run_a };
+    replayGate.invalidate();
     $('btlab-holdout-confirm').placeholder = `Onay için "${code}" yazın`;
     $('btlab-result-title').textContent = `· ${code} — ${ex.title} · A #${r.run_a} / B #${r.run_b} · deneme sayısı ${r.trials}${ex.result.holdout_result ? ' · KİLİTLİ DÖNEM' : ''}`;
     setVerdict(r.verdict.verdict, r.verdict.reasons);
@@ -353,18 +359,53 @@
       tr.addEventListener('click', () => replay(list[Number(tr.dataset.i)])));
   }
 
+  function btLabToggleReplayContext(forceState) {
+    st.replayShowContext = typeof forceState === 'boolean' ? forceState : !st.replayShowContext;
+    const btn = $('btlab-replay-ctx-btn');
+    if (btn) {
+      btn.className = st.replayShowContext
+        ? 'px-2 py-0.5 rounded text-[10px] font-bold bg-blue-950 text-blue-300 border border-blue-700'
+        : 'px-2 py-0.5 rounded text-[10px] text-gray-400 bg-dark-950 border border-gray-800 hover:text-gray-200';
+    }
+    if (st.lastReplayTrade) return replay(st.lastReplayTrade);
+    return Promise.resolve();
+  }
+
   async function replay(t) {
+    if (!t) return;
+    st.lastReplayTrade = t;
+    const runId = st.shown && st.shown.runId ? Number(st.shown.runId) : null;
     const et = new Date(t.entry_time), xt = t.exit_time ? new Date(t.exit_time) : new Date(et.getTime() + 6 * 3600e3);
     const hold = (xt - et) / 3600e3;
     const tf = hold < 3 ? 5 : hold < 24 ? 15 : 60;
     const from = new Date(et.getTime() - (tf === 60 ? 48 : tf === 15 ? 12 : 4) * 3600e3);
     const to = new Date(Math.min(xt.getTime() + (tf === 60 ? 12 : 3) * 3600e3, from.getTime() + 13.9 * 86400e3));
-    $('btlab-replay-info').innerHTML = `<b>${t.symbol} ${t.direction}</b> · giriş ${tsi(t.entry_time)} @ ${t.entry_price} · SL ${t.stop_loss} · TP ${t.take_profit} · ` +
-      `çıkış ${t.exit_reason || 'açık'} ${t.exit_time ? tsi(t.exit_time) : ''} · R ${fmt(t.r_net, 2)} · ${tf} dk mum`;
-    let bars = [];
-    try { bars = await api(`/api/v1/bt/bars?symbol=${t.symbol}&start=${encodeURIComponent(from.toISOString())}&end=${encodeURIComponent(to.toISOString())}&tf=${tf}`); }
-    catch (e) { $('btlab-replay-info').innerHTML += ` · <span class="text-rose-300">${esc(e.message)}</span>`; }
+    const key = JSON.stringify([runId, t.id, t.symbol, t.entry_time, Boolean(st.replayShowContext)]);
+    const ticket = replayGate.begin(key);
+    const valid = () => replayGate.current(ticket) && (!runId || (st.shown && Number(st.shown.runId) === runId));
+
+    const barsPromise = api(`/api/v1/bt/bars?symbol=${t.symbol}&start=${encodeURIComponent(from.toISOString())}&end=${encodeURIComponent(to.toISOString())}&tf=${tf}`, { signal: ticket.signal });
+    const wantCtx = Boolean(st.replayShowContext && runId && t.id != null);
+    const tfCtx = tf === 15 ? 'M15' : 'H1';
+    const ctxPromise = wantCtx
+      ? api(`/api/v1/signals-view/bt/runs/${runId}/trades/${t.id}/context?start=${Math.floor(from.getTime() / 1000)}&end=${Math.floor(to.getTime() / 1000)}&tf=${tfCtx}`, { signal: ticket.signal })
+      : Promise.resolve(null);
+
+    const [barsRes, ctxRes] = await Promise.allSettled([barsPromise, ctxPromise]);
+    if (!valid()) return;
+
+    const bars = barsRes.status === 'fulfilled' ? barsRes.value : [];
+    const barsErr = barsRes.status === 'rejected' ? barsRes.reason : null;
+    const ctxData = ctxRes.status === 'fulfilled' ? ctxRes.value : null;
+
+    const lotLabel = t.lot_size != null ? ` · lot ${Number(t.lot_size).toFixed(2)}` : '';
+    const ctxNote = ctxData && ctxData.events && ctxData.events.length ? ` · ${ctxData.events.length} haber (±15dk)` : '';
+    $('btlab-replay-info').innerHTML = `<b>${t.symbol} ${t.direction}</b> · giriş ${tsi(t.entry_time)} @ ${t.entry_price}${lotLabel} · SL ${t.stop_loss} · TP ${t.take_profit} · ` +
+      `çıkış ${t.exit_reason || 'açık'} ${t.exit_time ? tsi(t.exit_time) : ''} · R ${fmt(t.r_net, 2)} · ${tf} dk mum${ctxNote}` +
+      (barsErr ? ` · <span class="text-rose-300">${esc(barsErr.message)}</span>` : '');
+
     const el = $('btlab-replay-chart');
+    st.rpPrimitives = [];
     if (st.rpChart) { st.rpChart.remove(); st.rpChart = null; }
     if (!window.LightweightCharts) return;
     const prec = /XAU|NAS/.test(t.symbol) ? 2 : t.symbol.includes('JPY') ? 3 : 5;
@@ -372,7 +413,8 @@
       grid: { vertLines: { color: '#111723' }, horzLines: { color: '#111723' } }, timeScale: { timeVisible: true } });
     const cs = st.rpChart.addCandlestickSeries({ upColor: '#0ecb81', downColor: '#f6465d', wickUpColor: '#0ecb81', wickDownColor: '#f6465d',
       borderVisible: false, priceFormat: { type: 'price', precision: prec, minMove: Math.pow(10, -prec) } });
-    cs.setData(bars);
+    const utcBars = (bars || []).map((b) => ({ ...b, rawTime: b.time }));
+    cs.setData(utcBars);
     cs.createPriceLine({ price: t.entry_price, color: '#60a5fa', lineWidth: 1, title: 'Giriş' });
     cs.createPriceLine({ price: t.stop_loss, color: '#f6465d', lineWidth: 1, lineStyle: 2, title: 'SL' });
     cs.createPriceLine({ price: t.take_profit, color: '#0ecb81', lineWidth: 1, lineStyle: 2, title: 'TP' });
@@ -381,6 +423,15 @@
                      shape: t.direction === 'BUY' ? 'arrowUp' : 'arrowDown', text: 'Giriş' }];
     if (t.exit_time) marks.push({ time: snap(xt), position: 'aboveBar', color: (t.r_net || 0) > 0 ? '#0ecb81' : '#f6465d', shape: 'circle', text: t.exit_reason });
     cs.setMarkers(marks);
+    if (ctxData && window.SignalsEventContext && typeof cs.attachPrimitive === 'function') {
+      const prims = window.SignalsEventContext.buildPrimitives(
+        utcBars,
+        ctxData,
+        tf * 60,
+        { showNews: true, showSessions: true }
+      );
+      prims.forEach((p) => { cs.attachPrimitive(p); st.rpPrimitives.push(p); });
+    }
     st.rpChart.timeScale().fitContent();
   }
 
@@ -421,5 +472,5 @@
     renderFlags(await api('/api/v1/bt/live-flags'));
   }
 
-  Object.assign(window, { loadBtLab, btLabOnProgress, btLabSubmit, btLabBaseRun, btLabShowRun, btLabShowExperiment, btLabHoldout, btLabToggleFlag });
+  Object.assign(window, { loadBtLab, btLabOnProgress, btLabSubmit, btLabBaseRun, btLabShowRun, btLabShowExperiment, btLabHoldout, btLabToggleFlag, btLabToggleReplayContext, btLabReplayTrade: replay });
 })();

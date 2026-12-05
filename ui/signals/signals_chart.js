@@ -145,7 +145,7 @@
 
     const offset = tzOffsetSec();
     const rawCandles = detail.candles || [];
-    renderedCandles = rawCandles.map((c) => ({ ...c, time: c.time + offset }));
+    renderedCandles = rawCandles.map((c) => ({ ...c, rawTime: c.time, time: c.time + offset }));
 
     if (!detail.has_candles || renderedCandles.length === 0) {
       series.setData([]);
@@ -346,6 +346,18 @@
 
     marks.sort((a, b) => a.time - b.time);
     series.setMarkers(marks);
+
+    // 5. Talep-Üzerine Haber ±15dk & Seans Denetim Katmanları (varsayılan kapalı; arka planda çizilir)
+    if (detail.market_context && (layers.news || layers.sessions) && window.SignalsEventContext) {
+      const ctxPrims = window.SignalsEventContext.buildPrimitives(
+        renderedCandles,
+        detail.market_context,
+        tfSeconds(tf),
+        { showNews: Boolean(layers.news), showSessions: Boolean(layers.sessions) }
+      );
+      ctxPrims.forEach((p) => addPrimitive(p));
+    }
+
     chart.timeScale().fitContent();
   }
 

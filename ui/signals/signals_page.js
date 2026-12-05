@@ -78,8 +78,9 @@
     if (!sel) return;
     const valid = () => detailGate.current(ticket) && selectionKey() === key;
     let url = '';
+    const wantCtx = Boolean(st.layers && (st.layers.news || st.layers.sessions));
     if (sel.kind === 'bt_trade' && sel.runId && sel.tradeId) {
-      url = `/api/v1/signals-view/bt/runs/${sel.runId}/trades/${sel.tradeId}?tf=${st.tf}`;
+      url = `/api/v1/signals-view/bt/runs/${sel.runId}/trades/${sel.tradeId}?tf=${st.tf}${wantCtx ? '&include_context=true' : ''}`;
     } else if (sel.kind === 'open_order' && sel.tradeId) {
       url = `/api/v1/signals-view/trade/${sel.tradeId}?tf=${st.tf}`;
     } else if (sel.kind === 'live_radar') {
@@ -191,7 +192,19 @@
     st.layers[name] = !st.layers[name];
     st.saveLayers(st.layers);
     if (st.detail && renderedSelectionKey === selectionKey()) {
+      const needsContextFetch = (name === 'news' || name === 'sessions')
+        && st.layers[name]
+        && st.detail.kind === 'bt_trade'
+        && !st.detail.market_context;
+      if (needsContextFetch) {
+        loadSelectedDetail(true);
+        return;
+      }
+      if (!st.layers.news && !st.layers.sessions && st.detail.kind === 'bt_trade') {
+        st.detail.market_context = null;
+      }
       window.SignalsInspector.renderHeader(st.detail);
+      window.SignalsInspector.renderMetricsCard(st.detail);
       window.SignalsChart.renderDetail(st.detail);
     }
   }

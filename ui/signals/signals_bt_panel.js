@@ -6,7 +6,7 @@
   let runsLoadedAt = 0;
   function btKey() {
     const st = S(), bt = st.bt;
-    return JSON.stringify([st.sidebarTab, bt.runId, bt.outcome, st.symbolFilter, bt.sortBy, bt.offset, bt.limit]);
+    return JSON.stringify([st.sidebarTab, bt.runId, bt.outcome, st.symbolFilter, bt.sortBy, bt.contextFilter || 'all', bt.offset, bt.limit]);
   }
 
 
@@ -81,6 +81,66 @@
           <span class="bg-dark-900 border border-gray-800 rounded py-0.5 text-gray-300">Açık ${c.open ?? 0}</span>
         </div>`;
     }
+    renderContextBar();
+  }
+
+  function renderContextBar() {
+    const bar = document.getElementById('sig-bt-context-bar');
+    if (!bar) return;
+    const st = S(), bt = st.bt;
+    const sum = bt.contextSummary;
+    const cf = bt.contextFilter || 'all';
+    const analyzed = Boolean(sum && sum.analyzed && sum.run_id === bt.runId);
+    const axes = analyzed ? (sum.axes || {}) : null;
+
+    let miniStats = '';
+    if (axes && axes.entry) {
+      const byB = {};
+      axes.entry.forEach((r) => { byB[r.bucket] = r; });
+      const inN = byB.IN_NEWS || {};
+      const outN = byB.OUTSIDE_NEWS || {};
+      const unkN = byB.UNKNOWN || {};
+      miniStats = `
+        <div class="grid grid-cols-3 gap-1 pt-1 text-[9px] font-num text-center">
+          <div class="bg-dark-900 border border-red-900/50 rounded p-1" title="Haber ±15dk içinde açılan">
+            <div class="text-red-300 font-bold">Haberde ${inN.n ?? 0}</div>
+            <div class="text-gray-400">${inN.win_rate != null ? '%' + inN.win_rate : '-'} · ${inN.avg_r != null ? inN.avg_r + 'R' : '-'}</div>
+          </div>
+          <div class="bg-dark-900 border border-emerald-900/50 rounded p-1" title="Haber dışında açılan">
+            <div class="text-emerald-300 font-bold">Dışında ${outN.n ?? 0}</div>
+            <div class="text-gray-400">${outN.win_rate != null ? '%' + outN.win_rate : '-'} · ${outN.avg_r != null ? outN.avg_r + 'R' : '-'}</div>
+          </div>
+          <div class="bg-dark-900 border border-gray-800 rounded p-1" title="Kapsamı doğrulanamayan">
+            <div class="text-amber-300 font-bold">Bilinm. ${unkN.n ?? 0}</div>
+            <div class="text-gray-400">${unkN.win_rate != null ? '%' + unkN.win_rate : '-'}</div>
+          </div>
+        </div>`;
+    }
+
+    bar.innerHTML = `
+      <div class="flex items-center gap-1.5">
+        <select id="sig-bt-context-filter" onchange="SignalsBtPanel.setContextFilter(this.value)"
+                ${analyzed ? '' : 'disabled'}
+                title="${analyzed ? 'Haber/seans bağlamına göre filtrele' : 'Önce Haber/Seans Analizi çalıştırın'}"
+                class="flex-1 min-w-0 bg-dark-950 border border-gray-800 rounded px-2 py-1 text-[11px] text-gray-200 disabled:opacity-50">
+          <option value="all" ${cf === 'all' ? 'selected' : ''}>Tüm Bağlam</option>
+          <option value="entry_news" ${cf === 'entry_news' ? 'selected' : ''}>Giriş Haber ±15dk</option>
+          <option value="hold_news" ${cf === 'hold_news' ? 'selected' : ''}>Açıkken Haber</option>
+          <option value="exit_news" ${cf === 'exit_news' ? 'selected' : ''}>Çıkış Haber ±15dk</option>
+          <option value="outside_news" ${cf === 'outside_news' ? 'selected' : ''}>Haber Dışı (Temiz)</option>
+          <option value="cash_closed" ${cf === 'cash_closed' ? 'selected' : ''}>Nakit Seans Kapalı</option>
+          <option value="bank_holiday" ${cf === 'bank_holiday' ? 'selected' : ''}>Banka Tatili</option>
+          <option value="rollover" ${cf === 'rollover' ? 'selected' : ''}>Rollover</option>
+          <option value="weekend_hold" ${cf === 'weekend_hold' ? 'selected' : ''}>Hafta Sonu Taşıma</option>
+          <option value="unknown" ${cf === 'unknown' ? 'selected' : ''}>UNKNOWN Kapsam</option>
+        </select>
+        <button type="button" onclick="SignalsBtPanel.analyzeRunContext()"
+                ${bt.analyzing ? 'disabled' : ''}
+                class="shrink-0 px-2 py-1 rounded text-[10px] font-bold border border-blue-700/70 bg-blue-950/60 hover:bg-blue-900/70 text-blue-200 disabled:opacity-50">
+          ${bt.analyzing ? 'Analiz…' : (analyzed ? 'Yenile' : 'Haber Analizi')}
+        </button>
+      </div>
+      ${miniStats}`;
   }
 
   function renderSidebarList() {
@@ -114,6 +174,17 @@
         : `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded border ${isWin ? 'bg-emerald-950 text-emerald-300 border-emerald-800' : 'bg-red-950 text-red-300 border-red-800'}">${st.esc(t.exit_reason || 'KAPALI')}</span>`;
       const rCls = isOpen ? 'text-amber-300' : (isWin ? 'text-emerald-400' : 'text-red-400');
       const pnlStr = t.pnl != null ? st.fmtUsd(t.pnl) : 'Açık';
+      const lotStr = t.lot_size != null ? `${Number(t.lot_size).toFixed(2)} lot` : '-- lot';
+      const cb = t.context_badges || null;
+      const ctxTag = cb
+        ? (cb.entry_news === 'YES'
+          ? '<span class="text-[9px] px-1 py-0.2 rounded bg-red-950/70 text-red-300 border border-red-800/70">Haberde Giriş</span>'
+          : (cb.hold_news === 'YES'
+            ? '<span class="text-[9px] px-1 py-0.2 rounded bg-amber-950/70 text-amber-300 border border-amber-800/70">Haberde Açık</span>'
+            : (cb.held_over_weekend
+              ? '<span class="text-[9px] px-1 py-0.2 rounded bg-gray-900 text-gray-300 border border-gray-700">Hafta Sonu</span>'
+              : '')))
+        : '';
       return `
         <div data-sig-item="bt_trade" data-run-id="${t.run_id}" data-trade-id="${t.trade_id}"
              onclick="SignalsPage.selectBtTrade(${t.run_id}, ${t.trade_id}, '${st.esc(t.symbol)}')"
@@ -126,12 +197,12 @@
             ${badge}
           </div>
           <div class="flex items-center justify-between text-[11px] mt-1 font-num">
-            <span class="text-gray-400">${pnlStr}</span>
+            <span class="text-gray-400">${pnlStr} · <span class="text-blue-300/90">${lotStr}</span></span>
             <span class="font-bold ${rCls}">${fmtR(t.r_net)}</span>
           </div>
           <div class="flex items-center justify-between text-[10px] text-gray-500 mt-1 font-num">
             <span>${st.fmtTsi(t.entry_time)}</span>
-            <span>${st.esc(t.signal_uid || ('#' + t.trade_id))}</span>
+            <span>${ctxTag || st.esc(t.signal_uid || ('#' + t.trade_id))}</span>
           </div>
         </div>`;
     }).join('');
@@ -230,12 +301,23 @@
         renderSidebarList();
         return;
       }
-      const qs = new URLSearchParams({ outcome: bt.outcome, symbol: st.symbolFilter,
-        sort_by: bt.sortBy, offset: String(bt.offset), limit: String(bt.limit) });
+      const qs = new URLSearchParams({
+        outcome: bt.outcome,
+        symbol: st.symbolFilter,
+        sort_by: bt.sortBy,
+        offset: String(bt.offset),
+        limit: String(bt.limit),
+      });
+      if (bt.contextFilter && bt.contextFilter !== 'all') qs.set('context_filter', bt.contextFilter);
       const data = await st.apiJson(`/api/v1/signals-view/bt/runs/${bt.runId}/trades?${qs.toString()}`,
         { signal: ticket.signal });
       if (!valid()) return;
       bt.feed = data;
+      if (data.context_analyzed && (!bt.contextSummary || bt.contextSummary.run_id !== bt.runId)) {
+        loadContextSummary(bt.runId).catch(() => {});
+      } else if (!data.context_analyzed) {
+        bt.contextSummary = null;
+      }
       renderSidebarList();
       if (autoSelect && JSON.stringify(st.selected) === selectionAtStart && data.trades?.length) {
         const first = data.trades[0];
@@ -249,9 +331,57 @@
   }
 
 
+  async function loadContextSummary(runId) {
+    const st = S(), bt = st.bt;
+    if (!runId) return null;
+    const qs = new URLSearchParams({ symbol: st.symbolFilter, outcome: bt.outcome });
+    const res = await st.apiJson(`/api/v1/signals-view/bt/runs/${runId}/context-summary?${qs.toString()}`);
+    if (st.bt.runId === runId) {
+      bt.contextSummary = res;
+      renderContextBar();
+    }
+    return res;
+  }
+
+  async function analyzeRunContext() {
+    const st = S(), bt = st.bt;
+    if (!bt.runId || bt.analyzing) return;
+    const targetRunId = bt.runId;
+    bt.analyzing = true;
+    renderContextBar();
+    try {
+      await st.apiJson(`/api/v1/signals-view/bt/runs/${targetRunId}/context-summary/analyze`, { method: 'POST' });
+      for (let i = 0; i < 20; i += 1) {
+        if (st.sidebarTab !== 'backtest' || st.bt.runId !== targetRunId) break;
+        const sum = await loadContextSummary(targetRunId);
+        if (sum && sum.analyzed) {
+          bt.analyzing = false;
+          renderContextBar();
+          loadRunTrades(false);
+          return;
+        }
+        await new Promise((r) => setTimeout(r, 800));
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      bt.analyzing = false;
+      renderContextBar();
+    }
+  }
+
   function setRun(runId) {
     const bt = S().bt;
     bt.runId = Number(runId) || null;
+    bt.contextFilter = 'all';
+    bt.contextSummary = null;
+    bt.offset = 0;
+    loadRunTrades(true);
+  }
+
+  function setContextFilter(cf) {
+    const bt = S().bt;
+    bt.contextFilter = cf || 'all';
     bt.offset = 0;
     loadRunTrades(true);
   }
@@ -280,9 +410,12 @@
     invalidate: () => tradesGate.invalidate(),
     ensureRunsLoaded,
     loadRunTrades,
+    loadContextSummary,
+    analyzeRunContext,
     renderSidebarList,
     renderAuditHtml,
     setRun,
+    setContextFilter,
     setOutcome,
     setSort,
     page,

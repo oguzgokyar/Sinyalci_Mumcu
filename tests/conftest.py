@@ -22,6 +22,7 @@ os.environ["SINYALCI_JOURNAL_DIR"] = str(_TMP / "journal")
 os.environ["SINYALCI_NEWS_ARCHIVE_DIR"] = str(_TMP / "news_archive")
 os.environ["SINYALCI_BT_EXPERIMENTS_DIR"] = str(_TMP / "bt_experiments")
 os.environ["SINYALCI_BT_JOBS_DIR"] = str(_TMP / "bt_jobs")
+os.environ["SINYALCI_CALENDAR_HISTORY_DIR"] = str(_TMP / "calendar_history")
 
 _settings_src = _ROOT / "config" / "app_settings.json"
 _settings_tmp = _TMP / "app_settings.json"

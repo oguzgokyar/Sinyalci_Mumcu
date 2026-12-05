@@ -1,7 +1,10 @@
 // ui/signals/signals_state.js — Sinyaller sayfası durum yönetimi, yardımcılar ve kısa istemci önbelleği
 (function () {
   const STORAGE_KEY = 'sinyalci_sig_layers_v1';
-  const DEFAULT_LAYERS = { structure: true, fvg: true, rr: true, tp2: false, liquidity: true };
+  const DEFAULT_LAYERS = {
+    structure: true, fvg: true, rr: true, tp2: false, liquidity: true,
+    news: false, sessions: false,
+  };
 
   function loadLayers() {
     try {
@@ -80,9 +83,12 @@
       runId: null,
       outcome: 'all',          // 'all' | 'win' | 'loss' | 'open'
       sortBy: 'newest',        // 'newest' | 'oldest' | 'best_r' | 'worst_r'
+      contextFilter: 'all',    // 'all' | 'entry_news' | 'hold_news' | 'exit_news' | 'session_closed' | 'cash_closed' | 'bank_holiday' | 'rollover' | 'weekend_hold' | 'unknown'
       offset: 0,
       limit: 80,
       feed: null,
+      contextSummary: null,
+      analyzing: false,
     },
     selected: null,            // { kind: 'open_order'|'active_signal'|'history_signal'|'live_radar'|'bt_trade', ... }
     feed: null,
