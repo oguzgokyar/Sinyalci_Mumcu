@@ -71,11 +71,20 @@
   }
 
   window.SignalsState = {
-    sidebarTab: 'live',        // 'live' | 'history'
+    sidebarTab: 'live',        // 'live' | 'history' | 'backtest'
     filterMode: 'meaningful',  // 'meaningful' | 'smc' | 'all'
     symbolFilter: 'ALL',
     tf: 'H1',
-    selected: null,            // { kind: 'open_order'|'active_signal'|'history_signal'|'live_radar', signalId, tradeId, symbol }
+    bt: {
+      runs: [],
+      runId: null,
+      outcome: 'all',          // 'all' | 'win' | 'loss' | 'open'
+      sortBy: 'newest',        // 'newest' | 'oldest' | 'best_r' | 'worst_r'
+      offset: 0,
+      limit: 80,
+      feed: null,
+    },
+    selected: null,            // { kind: 'open_order'|'active_signal'|'history_signal'|'live_radar'|'bt_trade', ... }
     feed: null,
     detail: null,
     detailCache: new Map(),    // key -> { ts, data }

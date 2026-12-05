@@ -77,7 +77,7 @@
           if (activeDetail.signal && lv.entry != null) {
             if (lv.sl != null) pts.push(Number(lv.sl));
             if (ly.rr && lv.tp1 != null) pts.push(Number(lv.tp1));
-            if (ly.tp2 && lv.tp2 != null) pts.push(Number(lv.tp2));
+            if (activeDetail.has_tp2 !== false && ly.tp2 && lv.tp2 != null) pts.push(Number(lv.tp2));
           }
           if (!pts.length) return res;
           let lo = res.priceRange.minValue;
@@ -315,7 +315,7 @@
       addLine(lv.entry, '#3b82f6', 'Giriş', 0, 2);
       addLine(lv.sl, '#f6465d', 'SL (-1R)', 2, 1);
       addLine(lv.tp1, '#0ecb81', 'TP1 (+2R)', 2, 1);
-      if (layers.tp2 && lv.tp2 != null) {
+      if (detail.has_tp2 !== false && layers.tp2 && lv.tp2 != null) {
         addLine(lv.tp2, '#a855f7', 'TP2 (+4R)', 3, 1);
       }
 

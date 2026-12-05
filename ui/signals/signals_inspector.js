@@ -114,12 +114,13 @@
       return;
     }
 
+    const hasTp2 = d.has_tp2 !== false;
     const levelsGrid = `
-      <div class="grid grid-cols-4 gap-2 bg-dark-950 border border-gray-800 rounded p-2.5 text-center font-num text-[11px]">
+      <div class="grid ${hasTp2 ? 'grid-cols-4' : 'grid-cols-3'} gap-2 bg-dark-950 border border-gray-800 rounded p-2.5 text-center font-num text-[11px]">
         <div><div class="text-[9px] text-gray-500 uppercase">Giriş</div><div class="font-bold text-blue-300">${st.fmtPrice(lv.entry, sym)}</div></div>
         <div><div class="text-[9px] text-gray-500 uppercase">SL (-1R)</div><div class="font-bold text-red-400">${st.fmtPrice(lv.sl, sym)}</div></div>
         <div><div class="text-[9px] text-gray-500 uppercase">TP1 (+2R)</div><div class="font-bold text-emerald-400">${st.fmtPrice(lv.tp1, sym)}</div></div>
-        <div><div class="text-[9px] text-gray-500 uppercase">TP2 (+4R)</div><div class="font-bold text-purple-300">${st.fmtPrice(lv.tp2, sym)}</div></div>
+        ${hasTp2 ? `<div><div class="text-[9px] text-gray-500 uppercase">TP2 (+4R)</div><div class="font-bold text-purple-300">${st.fmtPrice(lv.tp2, sym)}</div></div>` : ''}
       </div>`;
 
     let liveHtml = '';
@@ -180,7 +181,11 @@
         </div>`;
     }
 
-    el.innerHTML = `<div class="space-y-2">${levelsGrid}${liveHtml}${diagGrid}${resultRow}</div>`;
+    const auditHtml = d.kind === 'bt_trade' && window.SignalsBtPanel
+      ? window.SignalsBtPanel.renderAuditHtml(d)
+      : '';
+
+    el.innerHTML = `<div class="space-y-2">${levelsGrid}${liveHtml}${diagGrid}${resultRow}${auditHtml}</div>`;
   }
 
   function renderHeader(d) {
@@ -194,9 +199,21 @@
     const strat = d.structure && d.structure.strategy_core === 'legacy' ? 'Legacy OB' : 'Sweep+CHoCH · 1:2R';
     if (titleEl) titleEl.innerText = `${d.symbol}${dir ? ' · ' + dir : ''}`;
     if (subEl) {
-      const tag = d.kind === 'open_order' ? `Açık Emir #${d.trade?.id}` : (d.kind === 'active_signal' ? `Aktif Sinyal ${d.signal?.signal_uid || ''}` : (d.kind === 'live_radar' ? 'Canlı Strateji İzleme' : `Geçmiş ${d.signal?.signal_uid || ''}`));
+      let tag;
+      if (d.kind === 'bt_trade') {
+        const rm = d.run_meta || {};
+        tag = `${rm.holdout_locked ? '🔒 ' : ''}BT #${rm.id} ${rm.experiment || ''}/${rm.arm || ''} · ${d.trade?.signal_uid || ('#' + d.trade?.id)}`;
+      } else {
+        tag = d.kind === 'open_order' ? `Açık Emir #${d.trade?.id}` : (d.kind === 'active_signal' ? `Aktif Sinyal ${d.signal?.signal_uid || ''}` : (d.kind === 'live_radar' ? 'Canlı Strateji İzleme' : `Geçmiş ${d.signal?.signal_uid || ''}`));
+      }
       subEl.innerText = `${tag} · ${strat} · ${d.timeframe}`;
     }
+
+    const tp2Btn = document.getElementById('sig-layer-tp2');
+    const tp2Legend = document.getElementById('sig-legend-tp2');
+    const showTp2 = d.has_tp2 !== false;
+    if (tp2Btn) tp2Btn.classList.toggle('hidden', !showTp2);
+    if (tp2Legend) tp2Legend.classList.toggle('hidden', !showTp2);
 
     if (actEl) {
       let btns = '';
@@ -206,7 +223,11 @@
       } else if (d.kind === 'open_order' && d.trade?.id) {
         btns += `<button type="button" onclick="SignalsPage.closeTrade(${d.trade.id})" class="px-2.5 py-1 rounded bg-red-900/80 hover:bg-red-800 border border-red-700 text-red-100 text-xs font-bold">Pozisyonu Kapat</button>`;
       }
-      btns += `<button type="button" onclick="goToCockpitSymbol('${st.esc(d.symbol)}')" class="px-2.5 py-1 rounded bg-dark-950 hover:bg-gray-800 border border-gray-700 text-blue-300 text-xs">Kokpit ↗</button>`;
+      if (d.kind === 'bt_trade') {
+        btns += `<button type="button" onclick="switchTab('btlab')" class="px-2.5 py-1 rounded bg-dark-950 hover:bg-gray-800 border border-gray-700 text-purple-300 text-xs">Lab ↗</button>`;
+      } else {
+        btns += `<button type="button" onclick="goToCockpitSymbol('${st.esc(d.symbol)}')" class="px-2.5 py-1 rounded bg-dark-950 hover:bg-gray-800 border border-gray-700 text-blue-300 text-xs">Kokpit ↗</button>`;
+      }
       actEl.innerHTML = btns;
     }
 

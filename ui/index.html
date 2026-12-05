@@ -1325,6 +1325,28 @@
           <button id="sig-tab-history" type="button" onclick="SignalsPage.setSidebarTab('history')" class="flex-1 py-1.5 rounded text-xs font-semibold text-gray-400 hover:text-white transition">
             Geçmiş (<span id="sig-history-count">0</span>)
           </button>
+          <button id="sig-tab-bt" type="button" onclick="SignalsPage.setSidebarTab('backtest')" class="flex-1 py-1.5 rounded text-xs font-semibold text-gray-400 hover:text-white transition">
+            Backtest (<span id="sig-bt-count">0</span>)
+          </button>
+        </div>
+
+        <div id="sig-bt-controls" class="hidden space-y-1.5 text-[11px]">
+          <select id="sig-bt-run-select" onchange="SignalsBtPanel.setRun(this.value)" class="w-full bg-dark-950 border border-gray-800 rounded px-2 py-1 text-gray-200 font-num"></select>
+          <div class="flex items-center gap-1.5">
+            <select id="sig-bt-outcome-filter" onchange="SignalsBtPanel.setOutcome(this.value)" class="flex-1 min-w-0 bg-dark-950 border border-gray-800 rounded px-2 py-1 text-gray-200">
+              <option value="all">Tümü</option>
+              <option value="win">Kâr (+)</option>
+              <option value="loss">Zarar (-)</option>
+              <option value="open">Açık</option>
+            </select>
+            <select id="sig-bt-sort" onchange="SignalsBtPanel.setSort(this.value)" class="flex-1 min-w-0 bg-dark-950 border border-gray-800 rounded px-2 py-1 text-gray-200">
+              <option value="newest">En Yeni</option>
+              <option value="oldest">En Eski</option>
+              <option value="best_r">En Yüksek R</option>
+              <option value="worst_r">En Kötü R</option>
+            </select>
+          </div>
+          <div id="sig-bt-run-summary" class="bg-dark-950 border border-gray-800/80 rounded p-2 space-y-1"></div>
         </div>
 
         <div class="flex items-center gap-1.5 text-[11px]">
@@ -1385,7 +1407,7 @@
             <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-blue-500"></span> Giriş</span>
             <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-red-500"></span> SL (-1R)</span>
             <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-emerald-400"></span> TP1 (+2R)</span>
-            <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-purple-400"></span> TP2 (+4R)</span>
+            <span id="sig-legend-tp2" class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-purple-400"></span> TP2 (+4R)</span>
             <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-gray-400"></span> Ön Likidite</span>
           </div>
         </div>
@@ -4063,6 +4085,7 @@
   <script src="/static/signals/signals_state.js"></script>
   <script src="/static/signals/signals_chart_overlays.js"></script>
   <script src="/static/signals/signals_sidebar.js"></script>
+  <script src="/static/signals/signals_bt_panel.js"></script>
   <script src="/static/signals/signals_chart.js"></script>
   <script src="/static/signals/signals_inspector.js"></script>
   <script src="/static/signals/signals_page.js"></script>

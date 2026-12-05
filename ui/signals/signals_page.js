@@ -61,7 +61,9 @@
     if (!sel) return;
 
     let url = '';
-    if (sel.kind === 'open_order' && sel.tradeId) {
+    if (sel.kind === 'bt_trade' && sel.runId && sel.tradeId) {
+      url = `/api/v1/signals-view/bt/runs/${sel.runId}/trades/${sel.tradeId}?tf=${st.tf}`;
+    } else if (sel.kind === 'open_order' && sel.tradeId) {
       url = `/api/v1/signals-view/trade/${sel.tradeId}?tf=${st.tf}`;
     } else if (sel.kind === 'live_radar') {
       url = `/api/v1/signals-view/live/${encodeURIComponent(sel.symbol)}?tf=${st.tf}`;
@@ -71,7 +73,7 @@
     if (!url) return;
 
     const cached = !forceRefresh && st.detailCache.get(url);
-    const ttlMs = sel.kind === 'history_signal' ? 300000 : 8000;
+    const ttlMs = (sel.kind === 'history_signal' || sel.kind === 'bt_trade') ? 300000 : 8000;
     if (cached && (Date.now() - cached.ts) < ttlMs) {
       st.detail = cached.data;
       window.SignalsInspector.renderAll(st.detail);
@@ -115,9 +117,20 @@
     loadSelectedDetail();
   }
 
-  function setSidebarTab(tab) {
-    S().sidebarTab = tab === 'history' ? 'history' : 'live';
+  function selectBtTrade(runId, tradeId, symbol) {
+    S().selected = { kind: 'bt_trade', runId: Number(runId), tradeId: Number(tradeId), symbol };
     window.SignalsSidebar.render();
+    loadSelectedDetail();
+  }
+
+  function setSidebarTab(tab) {
+    const allowed = ['live', 'history', 'backtest'];
+    S().sidebarTab = allowed.includes(tab) ? tab : 'live';
+    window.SignalsSidebar.render();
+    if (S().sidebarTab === 'backtest') {
+      if (window.SignalsBtPanel) window.SignalsBtPanel.loadRunTrades(true);
+      return;
+    }
     pickDefaultItem();
   }
 
@@ -128,6 +141,11 @@
 
   function setSymbolFilter(sym) {
     S().symbolFilter = sym || 'ALL';
+    if (S().sidebarTab === 'backtest' && window.SignalsBtPanel) {
+      S().bt.offset = 0;
+      window.SignalsBtPanel.loadRunTrades(true);
+      return;
+    }
     loadFeed(true);
   }
 
@@ -189,6 +207,12 @@
 
   function onTabActivated() {
     window.SignalsChart.resize();
+    if (window.SignalsBtPanel) window.SignalsBtPanel.ensureRunsLoaded().catch(() => {});
+    if (S().sidebarTab === 'backtest' && window.SignalsBtPanel) {
+      window.SignalsBtPanel.loadRunTrades(!S().selected || S().selected.kind !== 'bt_trade');
+      if (S().selected && S().selected.kind === 'bt_trade') loadSelectedDetail(true);
+      return;
+    }
     loadFeed(!S().selected);
     if (S().selected) loadSelectedDetail(true);
   }
@@ -234,6 +258,7 @@
     selectOpenOrder,
     selectSignal,
     selectRadar,
+    selectBtTrade,
     setSidebarTab,
     setFilterMode,
     setSymbolFilter,

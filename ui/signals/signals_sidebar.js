@@ -4,6 +4,7 @@
 
   function itemKey(it) {
     if (!it) return '';
+    if (it.kind === 'bt_trade') return `bt:${it.runId ?? it.run_id}:${it.tradeId ?? it.trade_id}`;
     if (it.kind === 'open_order') return `trade:${it.trade_id}`;
     if (it.kind === 'live_radar') return `radar:${it.symbol}`;
     return `sig:${it.signal_id}`;
@@ -159,18 +160,21 @@
 
     const tabLive = document.getElementById('sig-tab-live');
     const tabHist = document.getElementById('sig-tab-history');
+    const tabBt = document.getElementById('sig-tab-bt');
     const histBar = document.getElementById('sig-hist-filter-row');
-    if (tabLive) {
-      tabLive.className = st.sidebarTab === 'live'
-        ? 'flex-1 py-1.5 rounded text-xs font-bold bg-blue-600 text-white transition'
-        : 'flex-1 py-1.5 rounded text-xs font-semibold text-gray-400 hover:text-white transition';
-    }
-    if (tabHist) {
-      tabHist.className = st.sidebarTab === 'history'
-        ? 'flex-1 py-1.5 rounded text-xs font-bold bg-blue-600 text-white transition'
-        : 'flex-1 py-1.5 rounded text-xs font-semibold text-gray-400 hover:text-white transition';
-    }
+    const btControls = document.getElementById('sig-bt-controls');
+    const activeCls = 'flex-1 py-1.5 rounded text-xs font-bold bg-blue-600 text-white transition';
+    const idleCls = 'flex-1 py-1.5 rounded text-xs font-semibold text-gray-400 hover:text-white transition';
+    if (tabLive) tabLive.className = st.sidebarTab === 'live' ? activeCls : idleCls;
+    if (tabHist) tabHist.className = st.sidebarTab === 'history' ? activeCls : idleCls;
+    if (tabBt) tabBt.className = st.sidebarTab === 'backtest' ? activeCls : idleCls;
     if (histBar) histBar.classList.toggle('hidden', st.sidebarTab !== 'history');
+    if (btControls) btControls.classList.toggle('hidden', st.sidebarTab !== 'backtest');
+
+    if (st.sidebarTab === 'backtest') {
+      if (window.SignalsBtPanel) window.SignalsBtPanel.renderSidebarList();
+      return;
+    }
 
     if (!feed) {
       listEl.innerHTML = '<div class="text-xs text-gray-500 text-center py-6">Sinyaller yükleniyor...</div>';
