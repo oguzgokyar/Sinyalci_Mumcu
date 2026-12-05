@@ -8,8 +8,8 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
 # Uygulama Fazı ve Test Doğrulama Raporu
 
 - durum:: tamamlandi
-- toplam_test:: 603_passed
-- son_guncelleme:: 2026-12-05_sinyaller_sayfasi_ve_moduler_yapi (master 603 passed)
+- toplam_test:: 606_passed
+- son_guncelleme:: 2026-12-06_sinyaller_backtest_gorunumu_ve_dogruluk_denetimi (master 606 passed)
 - kod_kapsami:: tum_moduller_tdd_ile_dogrulandi
 - dal_smc_v2:: 515_passed (dal `smc-v2`, birleştirilmedi; +40 `test_smc_v2.py`, `test_score_symbol.py`, H4 portu, zincir giriş/R bandı testleri; `golden_cycle.json` değişmedi)
 - dal_exp_permanent_edge:: 528_passed (dal `exp/permanent-edge`, birleştirilmedi; +45 `test_market_tf.py`, `test_lot_and_atr_sl.py`, `test_chain_ab_flags.py`, `test_sweep_reversal.py`, `test_sweep_integration.py`)
@@ -47,7 +47,9 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
    - TradingView Lightweight Charts grafikli, 7 sekmeli (Kokpit, İşlemler, Sinyaller, Strateji, Ayarlar, Bilgi Bankası, Backtest Lab) Web Arayüzü (`ui/index.html`, `ui/signals/*.js`, `ui/bt.js`).
 
 ## 2. Test Sonuçları
-toplam_test:: 603_passed
+toplam_test:: 606_passed
+
+> 06.12 Sinyaller → Backtest (Sweep+CHoCH) görünümü & M1 doğruluk denetimi (`master`, +3 test, 603 → 606 passed; `b0fc7c8`, `ebc00ec`, `d0824c5`): izole `src/execution/backtest_view_service.py` (`list_sweep_backtest_runs` B1 `sweep_reversal` filtresi + B2 `🔒 Kilitli Dönem` rozeti, `get_backtest_run_trades` `all/win/loss/open` + `best_r/worst_r` + sayfalama ve B3 `bt_blocked` hariç tutumu, `_verify_trade_truth` 5 maddelik denetim, `build_backtest_trade_detail` `has_tp2=False`), `src/api/signals_routes.py` (`/bt/runs`, `/bt/runs/{id}/trades`, `/bt/runs/{id}/trades/{tid}`), `ui/signals/signals_bt_panel.js` (7. modül) ve `ui/index.html` (`#sig-tab-bt`, `#sig-bt-controls`, `#sig-legend-tp2`). Sıfır fallback: yalnızca `loader.load_mid()` HistData/Dukascopy M1; koşuya özgü `r_min_atr`/`r_max_atr`/`entry_mode` `spec.kv`/`extra.kv`'den okunur. Gerçek DB doğrulaması: `13` Sweep+CHoCH koşusu, `#44`/`#41`/`#36` kâr & zarar örneklerinde `audit.all_ok=True`. Testler: `tests/test_signals_bt_view.py` (3), `tests/test_ui_signals_page.py` (güncellendi). Bkz. [[04_Gelisme_ve_Hafiza/Sinyaller_Backtest_Gorunumu_2026-12-06]].
 
 > 05.12 Sinyaller sayfası & modüler yapı ayrımı (`master`, +8 test, 595 → 603 passed): `src/smc/sweep_anatomy.py` (`extract_sweep_geometry`, `inspect_live_radar_structure`, `evaluate_signal_diagnostics`), `src/execution/signals_view_service.py` (Biquote LRU + RAM önbellek, `meaningful` 68 kayıt / `smc` / `all` filtresi), `src/api/signals_routes.py` (`/api/v1/signals-view`), `ui/signals/*.js` (6 modüler frontend bileşeni; `ZoneRectPrimitive`/`SegmentLinePrimitive` + `TP2` Y-eksen ölçekleme) ve `ui/index.html` (`İşlemler` + `Sinyaller` sekme ayrımı). Testler: `tests/test_signals_view.py` (6), `tests/test_ui_signals_page.py` (2), `tests/test_ui_audit_panel.py` (güncellendi). Bkz. [[04_Gelisme_ve_Hafiza/Sinyaller_Sayfasi_Ve_Moduler_Yapi_2026-12-05]].
 
@@ -87,7 +89,8 @@ Tüm modüller TDD (Test-Driven Development) kırmızı-yeşil-refactor döngüs
 
 | Test dosyası | Kapsam | Test |
 |---|---|---|
-| `tests/test_signals_view.py` + `tests/test_ui_signals_page.py` | `sweep_anatomy` koordinat & teşhis motoru, canlı radar BSL/SSL, `/api/v1/signals-view` (`meaningful`/`smc`/`all`, Biquote/RAM önbellek) ve `İşlemler`/`Sinyaller` modüler UI sözleşmesi | 8 |
+| `tests/test_signals_bt_view.py` | Sinyaller → Backtest: B1 `sweep_reversal` koşu filtresi, B2 `🔒 Kilitli Dönem` rozeti, B3 `bt_blocked` hariç tutumu + kâr/zarar/açık sayımları, `has_tp2=False` ve 5 maddelik M1 doğruluk denetimi (lookahead=0 kurulum, yapısal SL, 1:2R, M1 giriş/çıkış teması) | 3 |
+| `tests/test_signals_view.py` + `tests/test_ui_signals_page.py` | `sweep_anatomy` koordinat & teşhis motoru, canlı radar BSL/SSL, `/api/v1/signals-view` (`meaningful`/`smc`/`all`, Biquote/RAM önbellek) ve `İşlemler`/`Sinyaller` modüler UI sözleşmesi (7 modül + `#sig-tab-bt` kontrolleri) | 8 |
 | `tests/test_fast_tick_and_cache.py` | Açık işlem RAM önbelleği, `manage_symbol_on_tick` `<5 ms` TP/SL çıkış kontrolü, boş WS hub erken çıkışı, Parquet arşiv RAM önbelleği, `on_fast_tick`, `ScreenerEngine` saatlik H1 önbelleği, `TickStreamCoalescer` ve alias yönlendirmesi | 8 |
 | `tests/test_ui_strategy_accordion.py` | Strateji sekmesi akordiyon DOM yapısı, varsayılan kapalı olma durumu, girdi/panel ID koruması (devre kesici dahil), buton event bubbling kalkanı, Günlük Kâr/Zarar kartlarının tek yazıcı kuralı | 5 |
 | `tests/test_live_feed_ws.py` | Dinamik WS `USTEC`/izleme listesi aboneliği, 15 sn bayatlık süzgeci, REST `stale: true`/retry kalkanı, `ScreenerEngine` WS önceliği & `last_bars`, çoklu sembol `market_tick` + `NAS100` 2 ondalık, `ChartDisplayConfig` 200 mum + Biquote arşiv tamamlama + `/market/chart-config` + Strateji 6. akordiyon | 12 |
