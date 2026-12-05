@@ -51,7 +51,10 @@
       <nav class="flex flex-wrap items-center gap-1 bg-dark-900 border border-gray-800 rounded p-1 text-xs">
         <button id="nav-cockpit" onclick="switchTab('cockpit')" class="px-3 py-1.5 rounded font-bold tab-active transition">Canlı Kokpit</button>
         <button id="nav-operations" onclick="switchTab('operations')" class="px-3 py-1.5 rounded text-gray-400 hover:text-white transition flex items-center gap-1.5">
-          <span>İşlemler & Sinyaller</span>
+          <span>İşlemler</span>
+        </button>
+        <button id="nav-signals" onclick="switchTab('signals')" class="px-3 py-1.5 rounded text-gray-400 hover:text-white transition flex items-center gap-1.5">
+          <span>Sinyaller</span>
           <span id="nav-signals-badge" class="bg-blue-600 text-[10px] text-white px-1.5 py-0.2 rounded-full font-bold">0</span>
         </button>
         <button id="nav-strategy" onclick="switchTab('strategy')" class="px-3 py-1.5 rounded text-gray-400 hover:text-white transition">Strateji</button>
@@ -437,7 +440,7 @@
   </div>
 
   <!-- ============================================================== -->
-  <!-- SEKME 1.5: İŞLEMLER & SİNYALLER MASASI (S2 Operasyonel Panel)  -->
+  <!-- SEKME 1.5: İŞLEMLER MASASI (S2 Operasyonel Panel)              -->
   <!-- ============================================================== -->
   <div id="tab-operations" class="hidden space-y-4">
     <!-- Komuta Başlığı & Otopilot Kontrol Barı -->
@@ -447,7 +450,7 @@
           <h2 class="text-sm font-bold text-gray-100">Sinyalci Mumcu • SMC & FSM İşlemler Masası</h2>
           <span class="text-[10px] bg-blue-950 border border-blue-800 text-blue-400 px-2 py-0.5 rounded font-mono">Biquote Canlı Kotasyon</span>
         </div>
-        <p class="text-xs text-gray-400 mt-0.5">Gerçek Zamanlı Fırsat Radarı, Sanal Kasa ve Otomatik Pozisyon İnfazı</p>
+        <p class="text-xs text-gray-400 mt-0.5">Açık Sanal İşlemler, Sanal Kasa ve Denetim Logları</p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2 text-xs">
@@ -533,21 +536,20 @@
         </div>
       </div>
 
-      <!-- Sağ / Üretilen Sinyaller Masası (2 Cols) -->
+      <!-- Sağ / İşlem & Denetim Logları (2 Cols) -->
       <div class="lg:col-span-2 bg-dark-900 border border-gray-800 rounded p-3 flex flex-col shadow-xl">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-gray-800">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="text-xs font-bold text-gray-200">📢 Üretilen Sinyaller</span>
-            <div class="flex gap-1 text-[11px]">
-              <button id="op-sigtab-active" onclick="switchOpSignalsTab('active')" class="px-2 py-0.5 rounded font-bold bg-blue-600 text-white">Etkin Sinyaller (<span id="op-sig-active-count">0</span>)</button>
-              <button id="op-sigtab-closed" onclick="switchOpSignalsTab('closed')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white">Kapanan / Geçmiş (<span id="op-sig-closed-count">0</span>)</button>
-              <button id="op-sigtab-logs" onclick="switchOpSignalsTab('logs')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white">Loglar (<span id="op-sig-logs-count">0</span>)</button>
-            </div>
+            <span class="text-xs font-bold text-gray-200">📜 İşlem &amp; Denetim Logları</span>
+            <span class="text-[11px] bg-dark-950 border border-gray-800 text-blue-300 px-2 py-0.5 rounded font-num">(<span id="op-sig-logs-count">0</span>)</span>
           </div>
-          <span class="text-[10px] text-emerald-400 font-num">Sweep+CHoCH • 1:2R</span>
+          <div class="flex items-center gap-2">
+            <span class="text-[10px] text-emerald-400 font-num">Sweep+CHoCH • 1:2R</span>
+            <button type="button" onclick="switchTab('signals')" class="text-[11px] text-blue-400 hover:text-blue-300 font-semibold">Sinyallere Git ↗</button>
+          </div>
         </div>
 
-        <div id="op-logs-toolbar" class="hidden flex flex-wrap items-center gap-1.5 pb-2 mb-2 border-b border-gray-800/80 text-[11px]">
+        <div id="op-logs-toolbar" class="flex flex-wrap items-center gap-1.5 pb-2 mb-2 border-b border-gray-800/80 text-[11px]">
           <select id="op-logs-cat" onchange="loadOperationLogs()" class="bg-dark-950 border border-gray-800 rounded px-2 py-1 text-gray-200">
             <option value="ALL">Tüm Kategoriler</option>
             <option value="SCAN">Taramalar</option>
@@ -567,7 +569,7 @@
         <div id="op-signals-container" class="space-y-2.5 overflow-y-auto max-h-[380px] text-xs pr-1">
           <!-- Rendered dynamically -->
           <div class="p-4 text-center text-gray-400 bg-dark-950 rounded border border-gray-800/60">
-            Henüz üretilmiş bir sinyal bulunmuyor. Radar otomatik tarama yapıyor.
+            İşlem ve denetim logları yükleniyor...
           </div>
         </div>
       </div>
@@ -1308,6 +1310,98 @@
       <div class="text-xs text-gray-400 text-center py-6">Bilgi bankası yükleniyor...</div>
     </div>
   </div>
+
+  <!-- ============================================================== -->
+  <!-- SEKME 6: SİNYALLER (Canlı & Geçmiş Sinyal Yapısı + Değerlendirme) -->
+  <!-- ============================================================== -->
+  <div id="tab-signals" class="hidden space-y-4">
+    <div class="flex flex-col lg:flex-row gap-4 items-start">
+      <!-- Sol Sidebar: Canlı & Geçmiş Sinyaller -->
+      <aside id="sig-sidebar" class="w-full lg:w-72 xl:w-80 shrink-0 bg-dark-900 border border-gray-800 rounded-lg p-3 shadow-xl space-y-2.5">
+        <div class="flex items-center gap-1 bg-dark-950 border border-gray-800 rounded p-1">
+          <button id="sig-tab-live" type="button" onclick="SignalsPage.setSidebarTab('live')" class="flex-1 py-1.5 rounded text-xs font-bold bg-blue-600 text-white transition">
+            Canlı (<span id="sig-live-count">0</span>)
+          </button>
+          <button id="sig-tab-history" type="button" onclick="SignalsPage.setSidebarTab('history')" class="flex-1 py-1.5 rounded text-xs font-semibold text-gray-400 hover:text-white transition">
+            Geçmiş (<span id="sig-history-count">0</span>)
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5 text-[11px]">
+          <select id="sig-sym-filter" onchange="SignalsPage.setSymbolFilter(this.value)" class="flex-1 bg-dark-950 border border-gray-800 rounded px-2 py-1 text-gray-200 font-num">
+            <option value="ALL">Tüm Pariteler</option>
+            <option value="XAUUSD">XAUUSD</option>
+            <option value="EURUSD">EURUSD</option>
+            <option value="GBPUSD">GBPUSD</option>
+            <option value="USDJPY">USDJPY</option>
+            <option value="NAS100">NAS100</option>
+          </select>
+          <div id="sig-hist-filter-row" class="hidden flex-1">
+            <select id="sig-hist-filter" onchange="SignalsPage.setFilterMode(this.value)" class="w-full bg-dark-950 border border-gray-800 rounded px-2 py-1 text-gray-200">
+              <option value="meaningful">Anlamlı (SMC + İşlemler)</option>
+              <option value="smc">Yalnızca SMC (Sweep)</option>
+              <option value="all">Tüm Geçmiş</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="sig-list-container" class="flex flex-row lg:flex-col gap-2 overflow-x-auto lg:overflow-y-auto no-scrollbar lg:max-h-[calc(100vh-235px)] pr-0.5">
+          <div class="text-xs text-gray-500 text-center py-6">Sinyaller yükleniyor...</div>
+        </div>
+      </aside>
+
+      <!-- Sağ Panel: Sinyal Grafiği & Sinyal Bilgileri -->
+      <section id="sig-workspace" class="flex-1 min-w-0 w-full space-y-4">
+        <!-- Üst Özet & Kontroller -->
+        <div id="sig-detail-header" class="bg-dark-900 border border-gray-800 rounded-lg p-3 shadow-xl flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div id="sig-detail-title" class="text-sm font-black text-white font-num">Sinyal Seçilmedi</div>
+            <div id="sig-detail-subtitle" class="text-[11px] text-gray-400">Soldan bir canlı veya geçmiş sinyal seçin</div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="sig-tf-H4" type="button" onclick="SignalsPage.setTimeframe('H4')" class="px-2.5 py-1 rounded text-xs bg-gray-800 hover:bg-gray-700 text-gray-300">H4</button>
+            <button id="sig-tf-H1" type="button" onclick="SignalsPage.setTimeframe('H1')" class="px-2.5 py-1 rounded text-xs font-bold bg-blue-600 text-white">H1</button>
+            <button id="sig-tf-M15" type="button" onclick="SignalsPage.setTimeframe('M15')" class="px-2.5 py-1 rounded text-xs bg-gray-800 hover:bg-gray-700 text-gray-300">M15</button>
+            <span class="text-gray-700 mx-0.5">|</span>
+            <button id="sig-layer-structure" type="button" onclick="SignalsPage.toggleLayer('structure')" class="px-2 py-0.5 rounded text-[11px] font-bold bg-blue-950 text-blue-300 border border-blue-700">Yapı</button>
+            <button id="sig-layer-fvg" type="button" onclick="SignalsPage.toggleLayer('fvg')" class="px-2 py-0.5 rounded text-[11px] font-bold bg-blue-950 text-blue-300 border border-blue-700">FVG</button>
+            <button id="sig-layer-rr" type="button" onclick="SignalsPage.toggleLayer('rr')" class="px-2 py-0.5 rounded text-[11px] font-bold bg-blue-950 text-blue-300 border border-blue-700">R:R</button>
+            <button id="sig-layer-tp2" type="button" onclick="SignalsPage.toggleLayer('tp2')" class="px-2 py-0.5 rounded text-[11px] text-gray-500 bg-dark-950 border border-gray-800">TP2</button>
+            <button id="sig-layer-liquidity" type="button" onclick="SignalsPage.toggleLayer('liquidity')" class="px-2 py-0.5 rounded text-[11px] font-bold bg-blue-950 text-blue-300 border border-blue-700">Ön Likidite</button>
+          </div>
+
+          <div id="sig-detail-actions" class="flex items-center gap-1.5"></div>
+        </div>
+
+        <!-- Grafik Gösterimi -->
+        <div class="bg-dark-900 border border-gray-800 rounded-lg p-3 shadow-xl space-y-2">
+          <div id="sig-chart-notice" class="hidden text-xs text-amber-300 bg-amber-950/50 border border-amber-800/80 rounded px-3 py-2"></div>
+          <div id="sig-chart-container" class="w-full h-[440px] rounded bg-dark-950 relative"></div>
+          <div id="sig-chart-legend" class="flex flex-wrap items-center gap-3 text-[11px] text-gray-400 pt-1 border-t border-gray-800/80">
+            <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-amber-400"></span> Sweep</span>
+            <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-cyan-400"></span> CHoCH</span>
+            <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-sm bg-purple-400"></span> Bacak FVG</span>
+            <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-blue-500"></span> Giriş</span>
+            <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-red-500"></span> SL (-1R)</span>
+            <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-emerald-400"></span> TP1 (+2R)</span>
+          </div>
+        </div>
+
+        <!-- Sinyal & Yapı Bilgileri (2 Dengeli Kart) -->
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+          <div id="sig-structure-card" class="bg-dark-900 border border-gray-800 rounded-lg p-3.5 shadow-xl space-y-2.5">
+            <div class="text-xs font-bold uppercase tracking-wider text-gray-200 border-b border-gray-800 pb-2">Sinyal Yapısı &amp; Strateji Teşhisi</div>
+            <div id="sig-structure-body" class="space-y-2 text-xs text-gray-400">Yapı bilgisi bekleniyor...</div>
+          </div>
+          <div id="sig-metrics-card" class="bg-dark-900 border border-gray-800 rounded-lg p-3.5 shadow-xl space-y-2.5">
+            <div class="text-xs font-bold uppercase tracking-wider text-gray-200 border-b border-gray-800 pb-2">Emir, Risk &amp; Performans Değerlendirmesi</div>
+            <div id="sig-metrics-body" class="space-y-2 text-xs text-gray-400">Değerlendirme verisi bekleniyor...</div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
   </main>
 </div>
 
@@ -1352,7 +1446,7 @@
     // Tab Switching
     function switchTab(tab) {
       activeTab = tab;
-      ['cockpit', 'operations', 'strategy', 'settings', 'knowledge', 'btlab'].forEach(t => {
+      ['cockpit', 'operations', 'signals', 'strategy', 'settings', 'knowledge', 'btlab'].forEach(t => {
         const el = document.getElementById(`tab-${t}`);
         const nav = document.getElementById(`nav-${t}`);
         if (el) el.classList.add('hidden');
@@ -1368,6 +1462,8 @@
         if (container && container.clientWidth > 0) chart.applyOptions({ width: container.clientWidth });
       } else if (tab === 'operations') {
         loadOperationsData();
+      } else if (tab === 'signals') {
+        if (window.SignalsPage) SignalsPage.onTabActivated();
       } else if (tab === 'strategy') {
         loadStrategyPipeline();
         loadMarketCalendar();
@@ -1729,6 +1825,9 @@
                   <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
                   ${p.fsm_state || 'IN_POSITION'}
                 </span>
+                <button onclick="event.stopPropagation(); window.SignalsPage && SignalsPage.openTrade(${p.id}, '${p.symbol}')" class="text-[11px] bg-blue-950/70 hover:bg-blue-900 border border-blue-800/80 text-blue-200 px-2 py-1 rounded font-semibold transition cursor-pointer" title="Sinyaller sayfasında yapıyı gör">
+                  Yapı ↗
+                </button>
                 <button onclick="event.stopPropagation(); closeSinglePosition(${p.id})" class="text-[11px] bg-[#3b1216] hover:bg-red-900/80 border border-red-800/80 text-red-200 px-3 py-1 rounded font-bold transition shadow-sm cursor-pointer" title="Pozisyonu piyasa fiyatından kapat">
                   Kapat
                 </button>
@@ -1879,6 +1978,7 @@
                   const nextPriceStr = '$' + pxNum.toFixed(sidebarDecimals(symKey));
                   if (sbPrice.textContent !== nextPriceStr) sbPrice.textContent = nextPriceStr;
                 }
+                if (window.SignalsPage) SignalsPage.onWsTick(symKey, pxNum, d.updated_at);
               }
               if (symKey !== normalizeSidebarSymbol(currentSymbol)) {
                 return;
@@ -1941,11 +2041,13 @@
               });
               renderCockpitRadarAnalysis(currentSymbol);
               updateSidebarRadarCells();
+              if (window.SignalsPage) SignalsPage.onRadarTick();
             }
           } else if (msg.event === 'positions_tick') {
             if (msg.data && msg.data.positions) {
               renderPositionsData(msg.data.positions);
               renderOperationsPositionsData(msg.data.positions);
+              if (window.SignalsPage) SignalsPage.onPositionsTick(msg.data.positions);
             }
           } else if (msg.event === 'bt_job_progress') {
             if (window.btLabOnProgress) btLabOnProgress(msg.data);
@@ -1953,15 +2055,15 @@
             const d = msg.data || {};
             if (d.signals_expired) logEvent(`${d.signals_expired} sinyal yaşam döngüsü kuralıyla düştü.`);
             if (activeTab === 'operations') {
-              if (currentOpSignalTab === 'logs') loadOperationLogs();
-              else loadSignals(currentOpSignalTab);
+              loadOperationLogs();
             }
+            if (window.SignalsPage) SignalsPage.onSignalsTick();
             if (activeTab === 'cockpit' && window.activeCockpitSubtab === 'analytics' && window.isCockpitAnalyticsViewingToday && window.isCockpitAnalyticsViewingToday() && window.loadCockpitAnalytics) {
               loadCockpitAnalytics();
             }
           } else if (msg.event === 'audit_event') {
             if (typeof prependAuditLogRow === 'function') prependAuditLogRow(msg.data);
-            if (activeTab === 'operations' && currentOpSignalTab === 'logs') loadOperationLogs();
+            if (activeTab === 'operations') loadOperationLogs();
           }
         } catch(e) {}
       };
@@ -2404,19 +2506,18 @@
     }
 
     // ==========================================
-    // OPERASYONLAR & SİNYALLER MASASI (OPERATE HUB)
+    // İŞLEMLER MASASI (OPERATE HUB)
     // ==========================================
 
-    let currentOpSignalTab = 'active';
+    let currentOpSignalTab = 'logs';
 
     async function loadOperationsData() {
-      const sigTab = currentOpSignalTab === 'logs' ? 'active' : currentOpSignalTab;
       await Promise.all([
         loadOperationsSummary(),
         loadRadarCards(),
         loadOpenPositions(),
-        loadSignals(sigTab),
-        currentOpSignalTab === 'logs' ? loadOperationLogs() : refreshOperationLogsCount()
+        loadOperationLogs(),
+        window.SignalsPage ? SignalsPage.refreshBadge() : Promise.resolve()
       ]);
     }
 
@@ -2600,6 +2701,9 @@
                   <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
                   ${p.fsm_state || 'IN_POSITION'}
                 </span>
+                <button onclick="event.stopPropagation(); window.SignalsPage && SignalsPage.openTrade(${p.id}, '${p.symbol}')" class="text-[11px] bg-blue-950/70 hover:bg-blue-900 border border-blue-800/80 text-blue-200 px-2 py-1 rounded font-semibold transition cursor-pointer" title="Sinyaller sayfasında yapıyı gör">
+                  Yapı ↗
+                </button>
                 <button onclick="event.stopPropagation(); closeSinglePosition(${p.id})" class="text-[11px] bg-[#3b1216] hover:bg-red-900/80 border border-red-800/80 text-red-200 px-3 py-1 rounded font-bold transition shadow-sm cursor-pointer" title="Pozisyonu piyasa fiyatından kapat">
                   Kapat
                 </button>
@@ -2716,12 +2820,14 @@
         const actCount = all.filter(s => s.status === 'ACTIVE').length;
         const cloCount = all.filter(s => s.status !== 'ACTIVE').length;
 
-        document.getElementById('op-sig-active-count').innerText = actCount;
-        document.getElementById('op-sig-closed-count').innerText = cloCount;
-        document.getElementById('nav-signals-badge').innerText = actCount;
-        document.getElementById('op-active-signals-count').innerText = actCount;
+        const elAct = document.getElementById('op-sig-active-count');
+        if (elAct) elAct.innerText = actCount;
+        const elClo = document.getElementById('op-sig-closed-count');
+        if (elClo) elClo.innerText = cloCount;
+        const elOpAct = document.getElementById('op-active-signals-count');
+        if (elOpAct) elOpAct.innerText = actCount;
 
-        if (currentOpSignalTab === 'logs') return;
+        if (!container || currentOpSignalTab === 'logs') return;
 
         if (sigs.length === 0) {
           container.innerHTML = `
@@ -3917,6 +4023,7 @@
       connectWS();
       await loadInitialCockpitLogs();
       loadOperationsData();
+      if (window.SignalsPage) SignalsPage.refreshBadge();
       if (window.loadCockpitAnalytics) loadCockpitAnalytics();
 
       // Polling Periyotları (Canlı fiyat + mum + pozisyon + radar WS üzerinden akar; yedek HTTP seyrek)
@@ -3951,5 +4058,11 @@
   <script src="/static/strategy.js"></script>
   <script src="/static/bt.js"></script>
   <script src="/static/cockpit_analytics.js"></script>
+  <script src="/static/signals/signals_state.js"></script>
+  <script src="/static/signals/signals_chart_overlays.js"></script>
+  <script src="/static/signals/signals_sidebar.js"></script>
+  <script src="/static/signals/signals_chart.js"></script>
+  <script src="/static/signals/signals_inspector.js"></script>
+  <script src="/static/signals/signals_page.js"></script>
 </body>
 </html>
