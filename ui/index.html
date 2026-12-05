@@ -1328,7 +1328,7 @@
         </div>
 
         <div class="flex items-center gap-1.5 text-[11px]">
-          <select id="sig-sym-filter" onchange="SignalsPage.setSymbolFilter(this.value)" class="flex-1 bg-dark-950 border border-gray-800 rounded px-2 py-1 text-gray-200 font-num">
+          <select id="sig-sym-filter" onchange="SignalsPage.setSymbolFilter(this.value)" class="flex-1 min-w-0 bg-dark-950 border border-gray-800 rounded px-2 py-1 text-gray-200 font-num">
             <option value="ALL">Tüm Pariteler</option>
             <option value="XAUUSD">XAUUSD</option>
             <option value="EURUSD">EURUSD</option>
@@ -1336,10 +1336,10 @@
             <option value="USDJPY">USDJPY</option>
             <option value="NAS100">NAS100</option>
           </select>
-          <div id="sig-hist-filter-row" class="hidden flex-1">
+          <div id="sig-hist-filter-row" class="hidden flex-1 min-w-0">
             <select id="sig-hist-filter" onchange="SignalsPage.setFilterMode(this.value)" class="w-full bg-dark-950 border border-gray-800 rounded px-2 py-1 text-gray-200">
-              <option value="meaningful">Anlamlı (SMC + İşlemler)</option>
-              <option value="smc">Yalnızca SMC (Sweep)</option>
+              <option value="meaningful">Anlamlı</option>
+              <option value="smc">Sadece SMC</option>
               <option value="all">Tüm Geçmiş</option>
             </select>
           </div>
@@ -1377,7 +1377,7 @@
         <!-- Grafik Gösterimi -->
         <div class="bg-dark-900 border border-gray-800 rounded-lg p-3 shadow-xl space-y-2">
           <div id="sig-chart-notice" class="hidden text-xs text-amber-300 bg-amber-950/50 border border-amber-800/80 rounded px-3 py-2"></div>
-          <div id="sig-chart-container" class="w-full h-[440px] rounded bg-dark-950 relative"></div>
+          <div id="sig-chart-container" class="w-full h-[390px] rounded bg-dark-950 relative"></div>
           <div id="sig-chart-legend" class="flex flex-wrap items-center gap-3 text-[11px] text-gray-400 pt-1 border-t border-gray-800/80">
             <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-amber-400"></span> Sweep</span>
             <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-cyan-400"></span> CHoCH</span>
@@ -1385,6 +1385,8 @@
             <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-blue-500"></span> Giriş</span>
             <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-red-500"></span> SL (-1R)</span>
             <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-emerald-400"></span> TP1 (+2R)</span>
+            <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-purple-400"></span> TP2 (+4R)</span>
+            <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-gray-400"></span> Ön Likidite</span>
           </div>
         </div>
 

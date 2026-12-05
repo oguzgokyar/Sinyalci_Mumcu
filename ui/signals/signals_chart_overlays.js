@@ -78,11 +78,16 @@
                   if (self.opts.dash) context.setLineDash([4, 3]);
                   context.strokeRect(left, b.top, width, b.height);
                 }
-                if (self.opts.label && width > 34 && b.height >= 12) {
+                if (self.opts.label && width > 42 && b.height >= 12) {
                   context.font = 'bold 10px ui-monospace, monospace';
-                  context.fillStyle = hexToRgba(self.opts.color, 0.95);
+                  const tw = context.measureText(self.opts.label).width;
+                  const lx = Math.max(left + 4, left + width - tw - 10);
+                  const ly = b.top + b.height / 2;
+                  context.fillStyle = 'rgba(6, 9, 14, 0.82)';
+                  context.fillRect(lx - 3, ly - 7, tw + 6, 14);
+                  context.fillStyle = hexToRgba(self.opts.color, 0.98);
                   context.textBaseline = 'middle';
-                  context.fillText(self.opts.label, left + 5, b.top + b.height / 2);
+                  context.fillText(self.opts.label, lx, ly);
                 }
                 context.restore();
               });
@@ -136,9 +141,14 @@
                 context.stroke();
                 if (self.opts.label) {
                   context.font = 'bold 10px ui-monospace, monospace';
+                  const tw = context.measureText(self.opts.label).width;
+                  const lx = Math.max(4, Math.min(s.x1, x2) + 4);
+                  const ly = Math.max(12, s.y - 4);
+                  context.fillStyle = 'rgba(6, 9, 14, 0.84)';
+                  context.fillRect(lx - 3, ly - 11, tw + 6, 13);
                   context.fillStyle = self.opts.color || '#f59e0b';
                   context.textBaseline = 'bottom';
-                  context.fillText(self.opts.label, Math.min(s.x1, x2) + 4, s.y - 3);
+                  context.fillText(self.opts.label, lx, ly);
                 }
                 context.restore();
               });

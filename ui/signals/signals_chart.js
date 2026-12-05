@@ -7,6 +7,7 @@
   let primitives = [];
   let lastBar = null;
   let renderedCandles = [];
+  let activeDetail = null;
 
   function tfSeconds(tf) {
     if (tf === 'M15') return 900;
@@ -56,7 +57,7 @@
       container.innerHTML = '';
       chart = LightweightCharts.createChart(container, {
         width: container.clientWidth > 0 ? container.clientWidth : 720,
-        height: 440,
+        height: 390,
         layout: { background: { color: '#06090e' }, textColor: '#9ca3af' },
         grid: { vertLines: { color: '#111723' }, horzLines: { color: '#111723' } },
         crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
@@ -67,6 +68,29 @@
         upColor: '#0ecb81', downColor: '#f6465d',
         borderVisible: false, wickUpColor: '#0ecb81', wickDownColor: '#f6465d',
         priceFormat: { type: 'price', precision: prec, minMove },
+        autoscaleInfoProvider: (original) => {
+          const res = original();
+          if (!res || !res.priceRange || !activeDetail) return res;
+          const lv = activeDetail.levels || {};
+          const ly = S().layers || {};
+          const pts = [];
+          if (activeDetail.signal && lv.entry != null) {
+            if (lv.sl != null) pts.push(Number(lv.sl));
+            if (ly.rr && lv.tp1 != null) pts.push(Number(lv.tp1));
+            if (ly.tp2 && lv.tp2 != null) pts.push(Number(lv.tp2));
+          }
+          if (!pts.length) return res;
+          let lo = res.priceRange.minValue;
+          let hi = res.priceRange.maxValue;
+          pts.forEach((p) => {
+            if (!Number.isNaN(p)) { lo = Math.min(lo, p); hi = Math.max(hi, p); }
+          });
+          const pad = (hi - lo) * 0.04;
+          return {
+            ...res,
+            priceRange: { minValue: lo - pad, maxValue: hi + pad },
+          };
+        },
       });
       window.addEventListener('resize', resize);
     } else {
@@ -76,6 +100,10 @@
       });
       if (container.clientWidth > 0) chart.applyOptions({ width: container.clientWidth });
     }
+    candleSeries.applyOptions({
+      priceLineVisible: Boolean(activeDetail && activeDetail.is_live),
+      lastValueVisible: Boolean(activeDetail && activeDetail.is_live),
+    });
     return candleSeries;
   }
 
@@ -108,6 +136,7 @@
   function renderDetail(detail) {
     const noticeEl = document.getElementById('sig-chart-notice');
     if (!detail) return;
+    activeDetail = detail;
 
     const series = ensureChart(detail.symbol);
     if (!series) return;
@@ -165,6 +194,7 @@
         label: 'CHoCH',
       }, renderedCandles));
 
+      const tEntryRef = sig ? toChartTime((tr && tr.entry_time) || sig.created_at, tf, renderedCandles) : null;
       if (tSwp1 !== null) {
         marks.push({
           time: tSwp1,
@@ -174,7 +204,7 @@
           text: 'Sweep',
         });
       }
-      if (tChc1 !== null) {
+      if (tChc1 !== null && tChc1 !== tEntryRef) {
         marks.push({
           time: tChc1,
           position: isBuy ? 'aboveBar' : 'belowBar',
