@@ -1,7 +1,7 @@
 # Kullanıcı Girişi, Sayfa Yetkisi, Kokpit Ayrımı ve Fiyat Güvenliği — Plan rev 3
 
 - tarih: 2026-12-06 (rev 1 21:23 UTC → rev 2 → rev 2.1 → rev 2.2 → **rev 3** 22:10 UTC)
-- durum: onay bekliyor ("başla")
+- durum: Faz A uygulandı (06.12, `2666a8e`, 669 passed, canlı); Faz 0 ve sonrası onay bekliyor
 - ilke: **minimum yük, arka planda yeni döngü yok, karar zincirine dokunma, her faz tek başına geri alınabilir**
 - dokunulmayacak: `sweep_reversal.py`, `screener_engine` puanlama, `AutopilotEngine` giriş kapıları ve `evaluate_exit` kuralı, `calculate_trade_metrics`, Backtest motoru, WS tick akışı (`biquote_ws.py` ping/alias)
 
