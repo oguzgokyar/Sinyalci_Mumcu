@@ -7,7 +7,8 @@ tags: [ui, kokpit, analizler, sweep-choch, gunluk-ozet, tdd]
 
 # Canlı Kokpit Alt Sekmeleri (`Canlı Durum` + `Analizler`)
 
-- durum:: tamamlandi
+- durum:: kaldirildi
+- kaldirilma:: 2026-12-06 (`f1e4e56`) — Sinyaller sayfası yerini aldı; bkz. [[04_Gelisme_ve_Hafiza/Kokpit_Analizler_Kaldirma_ve_Ayarlar_Alt_Sayfalari_2026-12-06]]
 - tarih:: 2026-12-01
 - katman:: backend_api + ui_kokpit
 - plan:: `.hermes/plans/2026-12-01_140000-kokpit-canli-durum-ve-analizler-sekmeleri.md`
