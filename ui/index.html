@@ -1587,6 +1587,14 @@
         }));
 
         if (isFullReset || !isChartInitialized) {
+          // Parite/zaman dilimi değişimi: fiyat ekseni elle sürüklendiyse (autoScale=false)
+          // eski aralıkta kalmasın; ondalık hassasiyeti de yeni pariteye göre güncellenir.
+          if (typeof candleSeries.applyOptions === 'function') {
+            candleSeries.applyOptions({
+              priceFormat: { type: 'price', precision, minMove: precision === 2 ? 0.01 : 0.00001 }
+            });
+          }
+          if (chart && typeof chart.priceScale === 'function') chart.priceScale('right').applyOptions({ autoScale: true });
           candleSeries.setData(localizedCandles);
           if (chart && chart.timeScale) {
             chart.timeScale().fitContent();

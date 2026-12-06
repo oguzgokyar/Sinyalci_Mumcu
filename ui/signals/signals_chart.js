@@ -9,6 +9,24 @@
   let renderedCandles = [];
   let activeDetail = null;
   let pendingDetail = null;
+  let viewportKey = null;   // son konumlandırılan kayıt; aynı kayıtta (katman aç/kapa) kullanıcı zoom'u korunur
+
+  // Kayıt kimliği: tür + koşu/işlem/sinyal + parite + zaman dilimi
+  function detailViewportKey(d) {
+    return JSON.stringify([
+      d.kind || null, d.run_id ?? null,
+      (d.trade && d.trade.id) ?? null,
+      (d.signal && (d.signal.id ?? d.signal.signal_uid)) ?? null,
+      d.symbol || null, d.timeframe || null,
+    ]);
+  }
+
+  // Fiyat ekseni sürüklenince LWC rightPriceScale.autoScale=false kalıcı olur; tek grafik
+  // nesnesi tüm kayıtlarda yeniden kullanıldığından yeni kayıtta otomatik ölçek geri açılır.
+  function resetViewport() {
+    try { chart.priceScale('right').applyOptions({ autoScale: true }); } catch (e) {}
+    chart.timeScale().fitContent();
+  }
 
   function tfSeconds(tf) {
     if (tf === 'M15') return 900;
@@ -358,7 +376,11 @@
       ctxPrims.forEach((p) => addPrimitive(p));
     }
 
-    chart.timeScale().fitContent();
+    const key = detailViewportKey(detail);
+    if (key !== viewportKey) {
+      viewportKey = key;
+      resetViewport();
+    }
   }
 
   function onWsPrice(sym, price, updatedAt) {

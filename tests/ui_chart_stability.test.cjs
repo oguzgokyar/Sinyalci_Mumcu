@@ -363,3 +363,89 @@ test('leaving analytics invalidates pending same-symbol day response',async()=>{
  p.resolve({ok:true,json:async()=>({symbol:'EURUSD',day:'2026-11-30',today:'2026-12-05',is_today:false})});await loading;
  assert.equal(e.node('ck-an-date-picker').value,undefined);
 });
+
+// ── Fiyat ekseni otomatik ölçeği: kayıt/parite değişiminde geri açılır ──────────
+function signalsChartWithScale(e) {
+  e.load('ui/signals/signals_state.js');
+  const log = { autoScale: [], fits: 0, priceFormats: [] };
+  const series = { applyOptions(o){ if (o.priceFormat) log.priceFormats.push(o.priceFormat.precision); },
+    setData(){}, setMarkers(){}, removePriceLine(){}, detachPrimitive(){}, createPriceLine(){ return {}; } };
+  const fakeChart = { addCandlestickSeries: () => series, applyOptions(){},
+    priceScale: (id) => ({ applyOptions(o){ if ('autoScale' in o) log.autoScale.push([id, o.autoScale]); } }),
+    timeScale: () => ({ fitContent(){ log.fits += 1; } }) };
+  e.ctx.LightweightCharts = { CrosshairMode:{Normal:0}, createChart: () => fakeChart };
+  e.ctx.SignalsOverlays = {};
+  e.load('ui/signals/signals_chart.js');
+  return log;
+}
+const btDetail = (tradeId, symbol, base) => ({ kind:'bt_trade', run_id:41, symbol, timeframe:'H1', has_candles:true,
+  trade:{ id: tradeId }, candles:[{time:3600,open:base,high:base*1.01,low:base*0.99,close:base}] });
+
+test('signals chart re-enables price autoscale when backtest trade changes', () => {
+  const e = environment(); const log = signalsChartWithScale(e);
+  e.ctx.SignalsChart.renderDetail(btDetail(425, 'XAUUSD', 4000));
+  e.ctx.SignalsChart.renderDetail(btDetail(424, 'NAS100', 27900));
+  e.ctx.SignalsChart.renderDetail(btDetail(423, 'USDJPY', 163));
+  assert.deepEqual(log.autoScale, [['right', true], ['right', true], ['right', true]]);
+});
+
+test('signals chart re-enables price autoscale for same-symbol different trade', () => {
+  const e = environment(); const log = signalsChartWithScale(e);
+  e.ctx.SignalsChart.renderDetail(btDetail(347, 'USDJPY', 156));
+  e.ctx.SignalsChart.renderDetail(btDetail(386, 'USDJPY', 158));
+  assert.equal(log.autoScale.length, 2);
+});
+
+test('signals chart re-enables price autoscale on live radar symbol and timeframe change', () => {
+  const e = environment(); const log = signalsChartWithScale(e);
+  const radar = (symbol, timeframe) => ({ kind:'live_radar', symbol, timeframe, has_candles:true, is_live:true,
+    candles:[{time:3600,open:1,high:2,low:1,close:1.5}] });
+  e.ctx.SignalsChart.renderDetail(radar('XAUUSD', 'H1'));
+  e.ctx.SignalsChart.renderDetail(radar('EURUSD', 'H1'));
+  e.ctx.SignalsChart.renderDetail(radar('EURUSD', 'M15'));
+  assert.equal(log.autoScale.length, 3);
+});
+
+test('signals chart keeps user zoom when only a layer is re-rendered', () => {
+  const e = environment(); const log = signalsChartWithScale(e);
+  const d = btDetail(425, 'XAUUSD', 4000);
+  e.ctx.SignalsChart.renderDetail(d);
+  const fitsAfterFirst = log.fits;
+  e.ctx.SignalsChart.renderDetail(d);   // toggleLayer aynı detail nesnesiyle yeniden çizer
+  e.ctx.SignalsChart.renderDetail({ ...d });   // aynı kayıt, yeni nesne (ör. context eklenmiş)
+  assert.equal(log.autoScale.length, 1);
+  assert.equal(log.fits, fitsAfterFirst);
+});
+
+function loadCockpitFetchWithScale(e) {
+  const html = fs.readFileSync('ui/index.html', 'utf8');
+  const start = html.indexOf('    async function fetchLiveMarketData(');
+  const end = html.indexOf('    function renderPositionsData(', start);
+  vm.runInContext(`let currentSymbol='XAUUSD', currentTimeframe='H1';
+    const marketViewGate=ViewRuntime.latest();
+    let isChartInitialized=false, lastCandleCount=0, lastChartBar=null, lastPrice=null;
+    let activePriceLines=[];
+    function isTwoDecSymbol(s){return /XAU|NAS|US30|USTEC/.test(s);}
+    function normalizeSidebarSymbol(s){return s;}
+    function sidebarDecimals(){return 5;}
+    const livePrices={};
+    window.scaleLog={autoScale:[],precision:[]};
+    const chart={timeScale:()=>({fitContent(){}}),
+      priceScale:id=>({applyOptions(o){if('autoScale' in o)scaleLog.autoScale.push([id,o.autoScale]);}})};
+    const candleSeries={setData(){},update(){},removePriceLine(){},createPriceLine(){},
+      applyOptions(o){if(o.priceFormat)scaleLog.precision.push(o.priceFormat.precision);}};
+  `, e.ctx);
+  vm.runInContext(html.slice(start, end), e.ctx);
+}
+test('cockpit full reset re-enables price autoscale and updates precision', async () => {
+  const e = environment();
+  const payload = sym => ({ json: async () => ({ symbol: sym, candles: [{time:3600,open:1,high:2,low:1,close:1.5}],
+    current_price: 1.5, fvgs: [], obs: [], regime: 'RANGE', guards: null }) });
+  e.ctx.fetch = url => Promise.resolve(payload(url.includes('EURUSD') ? 'EURUSD' : 'XAUUSD'));
+  loadCockpitFetchWithScale(e);
+  await vm.runInContext('fetchLiveMarketData(true)', e.ctx);
+  await vm.runInContext("currentSymbol='EURUSD';fetchLiveMarketData(true)", e.ctx);
+  await vm.runInContext('fetchLiveMarketData(false)', e.ctx);   // periyodik güncelleme: dokunma
+  assert.equal(JSON.stringify(e.ctx.scaleLog.autoScale), JSON.stringify([['right', true], ['right', true]]));
+  assert.equal(JSON.stringify(e.ctx.scaleLog.precision), JSON.stringify([2, 5]));
+});
