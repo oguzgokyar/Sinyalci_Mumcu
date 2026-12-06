@@ -915,214 +915,273 @@
   <!-- ============================================================== -->
   <!-- SEKME 3: UYGULAMA & API AYARLARI                                -->
   <!-- ============================================================== -->
-  <div id="tab-settings" class="hidden space-y-4">
-    <!-- Header with Quick Expand/Collapse & Save All -->
-    <div class="flex flex-wrap items-center justify-between border-b border-gray-800 pb-2 gap-2">
-      <div>
-        <h2 class="text-sm font-bold text-gray-100 flex items-center gap-2">
-          <span>Uygulama, API & Entegrasyon Ayarları</span>
-          <span class="text-[10px] text-gray-400 bg-dark-800 px-2 py-0.5 rounded border border-gray-700">Akordiyon Modu</span>
-        </h2>
-        <p class="text-xs text-gray-400">Tüm harici servisler, API anahtarları ve çalışma parametreleri buradan yönetilir.</p>
-      </div>
-      <div class="flex items-center gap-2">
-        <button type="button" onclick="toggleAllSettingsAccordions(true)" class="bg-dark-800 hover:bg-dark-700 border border-gray-700 text-gray-300 px-2.5 py-1.5 rounded text-xs transition">
-          Hepsini Aç
-        </button>
-        <button type="button" onclick="toggleAllSettingsAccordions(false)" class="bg-dark-800 hover:bg-dark-700 border border-gray-700 text-gray-300 px-2.5 py-1.5 rounded text-xs transition">
-          Hepsini Kapat
-        </button>
-        <button type="button" onclick="saveAllSettings()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-1.5 rounded text-xs transition shadow-lg shadow-blue-900/30">
-          Tüm Ayarları Kaydet
-        </button>
-      </div>
-    </div>
+  <div id="tab-settings" class="hidden">
+    <!-- Ayarlar kabuğu: sol menü (Sistem / Kullanıcı / Admin) + sayfa içeriği — ui/settings/settings_shell.js -->
+    <div class="flex flex-col md:flex-row gap-4 items-start">
+      <nav id="settings-nav" aria-label="Ayarlar sayfaları" class="w-full md:w-48 shrink-0 bg-dark-900 border border-gray-800 rounded-lg p-1.5 shadow-xl md:sticky md:top-4">
+        <div class="hidden md:block px-2 pt-1 pb-2 text-[10px] font-bold text-gray-500 uppercase tracking-wider">Ayarlar</div>
+        <div class="flex flex-row md:flex-col gap-1 overflow-x-auto no-scrollbar">
+          <button id="settings-nav-system" type="button" onclick="switchSettingsPage('system')" data-settings-page="system" aria-current="page" class="settings-nav-btn shrink-0 md:w-full flex items-center gap-2 px-3 py-2 rounded text-xs font-bold text-white bg-blue-600 transition text-left">
+            <span aria-hidden="true">⚙</span><span>Sistem</span>
+          </button>
+          <button id="settings-nav-user" type="button" onclick="switchSettingsPage('user')" data-settings-page="user" class="settings-nav-btn shrink-0 md:w-full flex items-center gap-2 px-3 py-2 rounded text-xs font-semibold text-gray-400 hover:text-white hover:bg-dark-800 transition text-left">
+            <span aria-hidden="true">👤</span><span>Kullanıcı</span>
+          </button>
+          <button id="settings-nav-admin" type="button" onclick="switchSettingsPage('admin')" data-settings-page="admin" class="settings-nav-btn shrink-0 md:w-full flex items-center gap-2 px-3 py-2 rounded text-xs font-semibold text-gray-400 hover:text-white hover:bg-dark-800 transition text-left">
+            <span aria-hidden="true">🛡</span><span>Admin</span>
+          </button>
+        </div>
+      </nav>
 
-    <!-- Accordion Stack (Independent Collapsible Panels) -->
-    <div class="space-y-3 text-xs">
-      <!-- Accordion 1: Broker & Execution -->
-      <div class="bg-dark-900 border border-gray-800 rounded-lg shadow-xl overflow-hidden transition-all">
-        <div onclick="toggleSettingsAccordion('acc-broker', event)" class="flex justify-between items-center p-3.5 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
-          <div class="flex items-center gap-2.5">
-            <svg id="acc-broker-chevron" class="w-4 h-4 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-            </svg>
-            <div class="flex items-center gap-2">
-              <span class="font-bold text-gray-200 text-sm">1. Broker & İnfaz Köprüsü</span>
-              <span class="text-[10px] text-gray-400 font-mono bg-dark-950 px-2 py-0.5 rounded border border-gray-800">MT5 / cTrader / Paper</span>
-              <span class="text-[10px] text-amber-300 bg-amber-950/60 border border-amber-800/70 px-1.5 py-0.5 rounded">Pasif (Paper Modu)</span>
-            </div>
+      <div id="settings-content" class="flex-1 min-w-0 w-full">
+        <!-- Sayfa: Sistem (mevcut uygulama ayarları; ID'ler değişmedi) -->
+        <section id="settings-page-system" data-settings-section="system" class="space-y-4">
+        <!-- Header with Quick Expand/Collapse & Save All -->
+        <div class="flex flex-wrap items-center justify-between border-b border-gray-800 pb-2 gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-gray-100 flex items-center gap-2">
+              <span>Sistem Ayarları</span>
+              <span class="text-[10px] text-gray-400 bg-dark-800 px-2 py-0.5 rounded border border-gray-700">Uygulama, API & Entegrasyon</span>
+            </h2>
+            <p class="text-xs text-gray-400">Tüm harici servisler, API anahtarları ve çalışma parametreleri buradan yönetilir.</p>
           </div>
           <div class="flex items-center gap-2">
-            <button type="button" onclick="event.stopPropagation(); testTarget('broker')" class="text-[11px] bg-dark-950 hover:bg-gray-800 border border-gray-700 text-blue-400 px-2.5 py-1 rounded transition">
-              Bağlantıyı Test Et
+            <button type="button" onclick="toggleAllSettingsAccordions(true)" class="bg-dark-800 hover:bg-dark-700 border border-gray-700 text-gray-300 px-2.5 py-1.5 rounded text-xs transition">
+              Hepsini Aç
+            </button>
+            <button type="button" onclick="toggleAllSettingsAccordions(false)" class="bg-dark-800 hover:bg-dark-700 border border-gray-700 text-gray-300 px-2.5 py-1.5 rounded text-xs transition">
+              Hepsini Kapat
+            </button>
+            <button type="button" onclick="saveAllSettings()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-1.5 rounded text-xs transition shadow-lg shadow-blue-900/30">
+              Tüm Ayarları Kaydet
             </button>
           </div>
         </div>
-        <div id="acc-broker-body" class="hidden p-4 border-t border-gray-800/70 bg-dark-950/40 space-y-3">
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div>
-              <label class="text-gray-400 block mb-1">Broker Türü:</label>
-              <select id="set-broker-type" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-200">
-                <option value="MT5">MetaTrader 5 (MT5)</option>
-                <option value="CTRADER">cTrader Open API</option>
-                <option value="PAPER">Paper Trading (Simülatör)</option>
-              </select>
-            </div>
-            <div>
-              <label class="text-gray-400 block mb-1">Hesap Modu:</label>
-              <select id="set-account-mode" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-200">
-                <option value="DEMO">DEMO</option>
-                <option value="LIVE">LIVE (Canlı)</option>
-              </select>
-            </div>
-          </div>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div>
-              <label class="text-gray-400 block mb-1">Host / IP:</label>
-              <input type="text" id="set-server-host" value="127.0.0.1" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
-            </div>
-            <div>
-              <label class="text-gray-400 block mb-1">Port:</label>
-              <input type="number" id="set-server-port" value="8001" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
-            </div>
-          </div>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div>
-              <label class="text-gray-400 block mb-1">Login ID:</label>
-              <input type="text" id="set-login-id" placeholder="51029384" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
-            </div>
-            <div>
-              <label class="text-gray-400 block mb-1">Şifre / Token:</label>
-              <input type="password" id="set-password" placeholder="••••••••" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
-            </div>
-          </div>
-        </div>
-      </div>
 
-      <!-- Accordion 2: Market Feeds -->
-      <div class="bg-dark-900 border border-gray-800 rounded-lg shadow-xl overflow-hidden transition-all">
-        <div onclick="toggleSettingsAccordion('acc-feeds', event)" class="flex justify-between items-center p-3.5 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
-          <div class="flex items-center gap-2.5">
-            <svg id="acc-feeds-chevron" class="w-4 h-4 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-            </svg>
-            <div class="flex items-center gap-2">
-              <span class="font-bold text-gray-200 text-sm">2. Piyasa Veri Akışları (Data Feeds)</span>
-              <span class="text-[10px] text-gray-400 font-mono bg-dark-950 px-2 py-0.5 rounded border border-gray-800">Biquote / TwelveData / Finnhub</span>
+        <!-- Accordion Stack (Independent Collapsible Panels) -->
+        <div class="space-y-3 text-xs">
+          <!-- Accordion 1: Broker & Execution -->
+          <div class="bg-dark-900 border border-gray-800 rounded-lg shadow-xl overflow-hidden transition-all">
+            <div onclick="toggleSettingsAccordion('acc-broker', event)" class="flex justify-between items-center p-3.5 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
+              <div class="flex items-center gap-2.5">
+                <svg id="acc-broker-chevron" class="w-4 h-4 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                </svg>
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-gray-200 text-sm">1. Broker & İnfaz Köprüsü</span>
+                  <span class="text-[10px] text-gray-400 font-mono bg-dark-950 px-2 py-0.5 rounded border border-gray-800">MT5 / cTrader / Paper</span>
+                  <span class="text-[10px] text-amber-300 bg-amber-950/60 border border-amber-800/70 px-1.5 py-0.5 rounded" data-unwired="broker" title="Bu alan kaydedilir ancak şu an canlı sistem tarafından okunmuyor.">Pasif (Paper Modu)</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="event.stopPropagation(); testTarget('broker')" class="text-[11px] bg-dark-950 hover:bg-gray-800 border border-gray-700 text-blue-400 px-2.5 py-1 rounded transition">
+                  Bağlantıyı Test Et
+                </button>
+              </div>
+            </div>
+            <div id="acc-broker-body" class="hidden p-4 border-t border-gray-800/70 bg-dark-950/40 space-y-3">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label class="text-gray-400 block mb-1">Broker Türü:</label>
+                  <select id="set-broker-type" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-200">
+                    <option value="MT5">MetaTrader 5 (MT5)</option>
+                    <option value="CTRADER">cTrader Open API</option>
+                    <option value="PAPER">Paper Trading (Simülatör)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="text-gray-400 block mb-1">Hesap Modu:</label>
+                  <select id="set-account-mode" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-200">
+                    <option value="DEMO">DEMO</option>
+                    <option value="LIVE">LIVE (Canlı)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label class="text-gray-400 block mb-1">Host / IP:</label>
+                  <input type="text" id="set-server-host" value="127.0.0.1" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
+                </div>
+                <div>
+                  <label class="text-gray-400 block mb-1">Port:</label>
+                  <input type="number" id="set-server-port" value="8001" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
+                </div>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label class="text-gray-400 block mb-1">Login ID:</label>
+                  <input type="text" id="set-login-id" placeholder="51029384" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
+                </div>
+                <div>
+                  <label class="text-gray-400 block mb-1">Şifre / Token:</label>
+                  <input type="password" id="set-password" placeholder="••••••••" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
+                </div>
+              </div>
             </div>
           </div>
-          <div class="flex items-center gap-2">
-            <button type="button" onclick="event.stopPropagation(); testTarget('biquote')" class="text-[11px] bg-dark-950 hover:bg-gray-800 border border-gray-700 text-blue-400 px-2.5 py-1 rounded transition">
-              Piyasa Akışını Test Et
-            </button>
-          </div>
-        </div>
-        <div id="acc-feeds-body" class="hidden p-4 border-t border-gray-800/70 bg-dark-950/40 space-y-3">
-          <div>
-            <label class="text-gray-400 block mb-1">Birincil Veri Sağlayıcı:</label>
-            <select id="set-primary-feed" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-200">
-              <option value="BIQUOTE">Biquote.io (Gerçek Zamanlı WebSocket/REST)</option>
-              <option value="TWELVEDATA">TwelveData API</option>
-              <option value="FINNHUB">Finnhub Market Data</option>
-            </select>
-          </div>
-          <div>
-            <label class="text-gray-400 block mb-1">TwelveData API Anahtarı:</label>
-            <input type="password" id="set-twelvedata-key" placeholder="••••••••" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
-          </div>
-          <div>
-            <label class="text-gray-400 block mb-1">Finnhub API Anahtarı (DXY Benchmark):</label>
-            <input type="password" id="set-finnhub-key" placeholder="••••••••" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
-          </div>
-        </div>
-      </div>
 
-      <!-- Accordion 3: LLM & AI Engine -->
-      <div class="bg-dark-900 border border-gray-800 rounded-lg shadow-xl overflow-hidden transition-all">
-        <div onclick="toggleSettingsAccordion('acc-llm', event)" class="flex justify-between items-center p-3.5 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
-          <div class="flex items-center gap-2.5">
-            <svg id="acc-llm-chevron" class="w-4 h-4 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-            </svg>
-            <div class="flex items-center gap-2">
-              <span class="font-bold text-gray-200 text-sm">3. Yapay Zeka & LLM Sağlayıcı</span>
-              <span class="text-[10px] text-gray-400 font-mono bg-dark-950 px-2 py-0.5 rounded border border-gray-800">OpenRouter / Gemini / Groq</span>
-              <span class="text-[10px] text-amber-300 bg-amber-950/60 border border-amber-800/70 px-1.5 py-0.5 rounded">Pasif (Zincire Bağlı Değil)</span>
+          <!-- Accordion 2: Market Feeds -->
+          <div class="bg-dark-900 border border-gray-800 rounded-lg shadow-xl overflow-hidden transition-all">
+            <div onclick="toggleSettingsAccordion('acc-feeds', event)" class="flex justify-between items-center p-3.5 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
+              <div class="flex items-center gap-2.5">
+                <svg id="acc-feeds-chevron" class="w-4 h-4 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                </svg>
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-gray-200 text-sm">2. Piyasa Veri Akışları (Data Feeds)</span>
+                  <span class="text-[10px] text-gray-400 font-mono bg-dark-950 px-2 py-0.5 rounded border border-gray-800">Biquote / TwelveData / Finnhub</span>
+                  <span class="text-[10px] text-amber-300 bg-amber-950/60 border border-amber-800/70 px-1.5 py-0.5 rounded" data-unwired="feeds" title="Bu alan kaydedilir ancak şu an canlı sistem tarafından okunmuyor.">Yedek sağlayıcı ayarı bağlı değil (canlı: Biquote)</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="event.stopPropagation(); testTarget('biquote')" class="text-[11px] bg-dark-950 hover:bg-gray-800 border border-gray-700 text-blue-400 px-2.5 py-1 rounded transition">
+                  Piyasa Akışını Test Et
+                </button>
+              </div>
+            </div>
+            <div id="acc-feeds-body" class="hidden p-4 border-t border-gray-800/70 bg-dark-950/40 space-y-3">
+              <div>
+                <label class="text-gray-400 block mb-1">Birincil Veri Sağlayıcı:</label>
+                <select id="set-primary-feed" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-200">
+                  <option value="BIQUOTE">Biquote.io (Gerçek Zamanlı WebSocket/REST)</option>
+                  <option value="TWELVEDATA">TwelveData API</option>
+                  <option value="FINNHUB">Finnhub Market Data</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-gray-400 block mb-1">TwelveData API Anahtarı:</label>
+                <input type="password" id="set-twelvedata-key" placeholder="••••••••" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
+              </div>
+              <div>
+                <label class="text-gray-400 block mb-1">Finnhub API Anahtarı (DXY Benchmark):</label>
+                <input type="password" id="set-finnhub-key" placeholder="••••••••" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
+              </div>
             </div>
           </div>
-          <div class="flex items-center gap-2">
-            <button type="button" onclick="event.stopPropagation(); testTarget('llm')" class="text-[11px] bg-dark-950 hover:bg-gray-800 border border-gray-700 text-blue-400 px-2.5 py-1 rounded transition">
-              LLM Test Et
-            </button>
-          </div>
-        </div>
-        <div id="acc-llm-body" class="hidden p-4 border-t border-gray-800/70 bg-dark-950/40 space-y-3">
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div>
-              <label class="text-gray-400 block mb-1">LLM Sağlayıcı:</label>
-              <select id="set-llm-provider" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-200">
-                <option value="openrouter">OpenRouter (Önerilen)</option>
-                <option value="litellm">LiteLLM Proxy</option>
-                <option value="gemini">Google Gemini API</option>
-                <option value="openai">OpenAI</option>
-                <option value="groq">Groq High-Speed</option>
-              </select>
-            </div>
-            <div>
-              <label class="text-gray-400 block mb-1">Model Adı:</label>
-              <input type="text" id="set-llm-model" value="google/gemini-2.0-flash-exp:free" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
-            </div>
-          </div>
-          <div>
-            <label class="text-gray-400 block mb-1">LLM API Anahtarı:</label>
-            <input type="password" id="set-llm-key" placeholder="••••••••" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
-          </div>
-          <div class="text-[11px] text-gray-400">Ekonomik haber duygu analizi ve strateji onay katmanında kullanılır.</div>
-        </div>
-      </div>
 
-      <!-- Accordion 4: Notifications & Blackout Shields -->
-      <div class="bg-dark-900 border border-gray-800 rounded-lg shadow-xl overflow-hidden transition-all">
-        <div onclick="toggleSettingsAccordion('acc-shields', event)" class="flex justify-between items-center p-3.5 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
-          <div class="flex items-center gap-2.5">
-            <svg id="acc-shields-chevron" class="w-4 h-4 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-            </svg>
-            <div class="flex items-center gap-2">
-              <span class="font-bold text-gray-200 text-sm">4. Bildirimler & Piyasa Kalkanları</span>
-              <span class="text-[10px] text-gray-400 font-mono bg-dark-950 px-2 py-0.5 rounded border border-gray-800">Telegram / News Blackout</span>
-              <span class="text-[10px] text-emerald-300 bg-emerald-950/60 border border-emerald-800/70 px-1.5 py-0.5 rounded">Haber Karartma Aktif</span>
+          <!-- Accordion 3: LLM & AI Engine -->
+          <div class="bg-dark-900 border border-gray-800 rounded-lg shadow-xl overflow-hidden transition-all">
+            <div onclick="toggleSettingsAccordion('acc-llm', event)" class="flex justify-between items-center p-3.5 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
+              <div class="flex items-center gap-2.5">
+                <svg id="acc-llm-chevron" class="w-4 h-4 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                </svg>
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-gray-200 text-sm">3. Yapay Zeka & LLM Sağlayıcı</span>
+                  <span class="text-[10px] text-gray-400 font-mono bg-dark-950 px-2 py-0.5 rounded border border-gray-800">OpenRouter / Gemini / Groq</span>
+                  <span class="text-[10px] text-amber-300 bg-amber-950/60 border border-amber-800/70 px-1.5 py-0.5 rounded" data-unwired="llm" title="Bu alan kaydedilir ancak şu an canlı sistem tarafından okunmuyor.">Pasif (Zincire Bağlı Değil)</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="event.stopPropagation(); testTarget('llm')" class="text-[11px] bg-dark-950 hover:bg-gray-800 border border-gray-700 text-blue-400 px-2.5 py-1 rounded transition">
+                  LLM Test Et
+                </button>
+              </div>
+            </div>
+            <div id="acc-llm-body" class="hidden p-4 border-t border-gray-800/70 bg-dark-950/40 space-y-3">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label class="text-gray-400 block mb-1">LLM Sağlayıcı:</label>
+                  <select id="set-llm-provider" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-200">
+                    <option value="openrouter">OpenRouter (Önerilen)</option>
+                    <option value="litellm">LiteLLM Proxy</option>
+                    <option value="gemini">Google Gemini API</option>
+                    <option value="openai">OpenAI</option>
+                    <option value="groq">Groq High-Speed</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="text-gray-400 block mb-1">Model Adı:</label>
+                  <input type="text" id="set-llm-model" value="google/gemini-2.0-flash-exp:free" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
+                </div>
+              </div>
+              <div>
+                <label class="text-gray-400 block mb-1">LLM API Anahtarı:</label>
+                <input type="password" id="set-llm-key" placeholder="••••••••" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
+              </div>
+              <div class="text-[11px] text-gray-400">Ekonomik haber duygu analizi ve strateji onay katmanında kullanılır.</div>
             </div>
           </div>
-          <div class="flex items-center gap-2">
-            <button type="button" onclick="event.stopPropagation(); testTarget('telegram')" class="text-[11px] bg-dark-950 hover:bg-gray-800 border border-gray-700 text-blue-400 px-2.5 py-1 rounded transition">
-              Test Bildirimi Gönder
-            </button>
+
+          <!-- Accordion 4: Notifications & Blackout Shields -->
+          <div class="bg-dark-900 border border-gray-800 rounded-lg shadow-xl overflow-hidden transition-all">
+            <div onclick="toggleSettingsAccordion('acc-shields', event)" class="flex justify-between items-center p-3.5 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
+              <div class="flex items-center gap-2.5">
+                <svg id="acc-shields-chevron" class="w-4 h-4 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                </svg>
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-gray-200 text-sm">4. Bildirimler & Piyasa Kalkanları</span>
+                  <span class="text-[10px] text-gray-400 font-mono bg-dark-950 px-2 py-0.5 rounded border border-gray-800">Telegram / News Blackout</span>
+                  <span class="text-[10px] text-emerald-300 bg-emerald-950/60 border border-emerald-800/70 px-1.5 py-0.5 rounded" data-wired="news-blackout" title="Haber karartma dakikaları canlı haber kalkanına anında uygulanır.">Haber Karartma Aktif</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="event.stopPropagation(); testTarget('telegram')" class="text-[11px] bg-dark-950 hover:bg-gray-800 border border-gray-700 text-blue-400 px-2.5 py-1 rounded transition">
+                  Test Bildirimi Gönder
+                </button>
+              </div>
+            </div>
+            <div id="acc-shields-body" class="hidden p-4 border-t border-gray-800/70 bg-dark-950/40 space-y-3">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label class="text-gray-400 block mb-1">Telegram Bot Token: <span class="text-[10px] text-amber-300 bg-amber-950/60 border border-amber-800/70 px-1.5 py-0.5 rounded" data-unwired="telegram" title="Bu alan kaydedilir ancak şu an canlı sistem tarafından okunmuyor.">bağlı değil</span></label>
+                  <input type="password" id="set-tg-token" placeholder="••••••••" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
+                </div>
+                <div>
+                  <label class="text-gray-400 block mb-1">Telegram Chat ID:</label>
+                  <input type="text" id="set-tg-chat" placeholder="123456789" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
+                </div>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label class="text-gray-400 block mb-1">Haber Öncesi Karartma (Dk):</label>
+                  <input type="number" id="set-news-before" value="45" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
+                </div>
+                <div>
+                  <label class="text-gray-400 block mb-1">Haber Sonrası Karartma (Dk):</label>
+                  <input type="number" id="set-news-after" value="15" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-        <div id="acc-shields-body" class="hidden p-4 border-t border-gray-800/70 bg-dark-950/40 space-y-3">
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div>
-              <label class="text-gray-400 block mb-1">Telegram Bot Token:</label>
-              <input type="password" id="set-tg-token" placeholder="••••••••" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
+        </section><!-- /#settings-page-system -->
+
+        <!-- Sayfa: Kullanıcı (giriş sistemi ile dolacak) -->
+        <section id="settings-page-user" data-settings-section="user" class="hidden space-y-4">
+          <div class="border-b border-gray-800 pb-2">
+            <h2 class="text-sm font-bold text-gray-100">Kullanıcı Ayarları</h2>
+            <p class="text-xs text-gray-400">Profil, şifre değiştirme, aktif oturumlarınız ve giriş geçmişiniz (IP · cihaz · konum).</p>
+          </div>
+          <div id="settings-user-placeholder" class="bg-dark-900 border border-dashed border-gray-700 rounded-lg p-6 text-center space-y-1.5">
+            <div class="text-sm font-bold text-gray-200">Giriş sistemi henüz etkin değil</div>
+            <p class="text-xs text-gray-400">Kullanıcı adı ve şifre ile giriş açıldığında bu sayfada profilinizi, şifrenizi ve oturumlarınızı yönetebileceksiniz.</p>
+          </div>
+        </section><!-- /#settings-page-user -->
+
+        <!-- Sayfa: Admin (yalnız admin; kullanıcı ve güvenlik yönetimi) -->
+        <section id="settings-page-admin" data-settings-section="admin" class="hidden space-y-4">
+          <div class="border-b border-gray-800 pb-2">
+            <h2 class="text-sm font-bold text-gray-100">Admin Kontrolleri</h2>
+            <p class="text-xs text-gray-400">Kullanıcılar ve sayfa izinleri, aktif oturumlar, giriş ve erişim kayıtları.</p>
+          </div>
+          <div id="settings-admin-placeholder" class="grid grid-cols-1 lg:grid-cols-3 gap-3 text-xs">
+            <div class="bg-dark-900 border border-dashed border-gray-700 rounded-lg p-4 space-y-1">
+              <div class="font-bold text-gray-200">Kullanıcılar &amp; İzinler</div>
+              <p class="text-gray-400">Uzman ekleme, pasifleştirme, şifre sıfırlama ve sayfa bazlı görüntüleme izinleri.</p>
             </div>
-            <div>
-              <label class="text-gray-400 block mb-1">Telegram Chat ID:</label>
-              <input type="text" id="set-tg-chat" placeholder="123456789" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
+            <div class="bg-dark-900 border border-dashed border-gray-700 rounded-lg p-4 space-y-1">
+              <div class="font-bold text-gray-200">Aktif Oturumlar &amp; Girişler</div>
+              <p class="text-gray-400">Kim, hangi IP, cihaz ve konumdan bağlı; oturumu tek tıkla kapatma.</p>
+            </div>
+            <div class="bg-dark-900 border border-dashed border-gray-700 rounded-lg p-4 space-y-1">
+              <div class="font-bold text-gray-200">Erişim Kayıtları</div>
+              <p class="text-gray-400">Sayfa açılışları ve reddedilen istekler (403 / 429).</p>
             </div>
           </div>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div>
-              <label class="text-gray-400 block mb-1">Haber Öncesi Karartma (Dk):</label>
-              <input type="number" id="set-news-before" value="45" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
-            </div>
-            <div>
-              <label class="text-gray-400 block mb-1">Haber Sonrası Karartma (Dk):</label>
-              <input type="number" id="set-news-after" value="15" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
-            </div>
-          </div>
-        </div>
+          <p class="text-[11px] text-gray-500">Giriş sistemi etkinleştirildiğinde bu bölümler aktif olur.</p>
+        </section><!-- /#settings-page-admin -->
       </div>
     </div>
   </div>
@@ -1457,6 +1516,9 @@
       const activeNav = document.getElementById(`nav-${tab}`);
       if (activeEl) activeEl.classList.remove('hidden');
       if (activeNav) activeNav.className = "px-3 py-1.5 rounded font-bold tab-active transition flex items-center gap-1.5";
+      // Ayarlar kendi sol menüsünü kullanır: sağdaki kasa/parite kenar çubuğu yalnız orada gizlenir
+      const watchSidebar = document.getElementById('sidebar-watchlist');
+      if (watchSidebar) watchSidebar.classList.toggle('hidden', tab === 'settings');
 
       if (tab === 'cockpit' && chart) {
         const container = document.getElementById('chart-container');
@@ -1472,7 +1534,8 @@
         loadSignalLifecycleSettings();
         loadChartDisplayConfig();
       } else if (tab === 'settings') {
-        loadSettingsForForm();
+        if (window.onSettingsTabActivated) onSettingsTabActivated();
+        else loadSettingsForForm();
       } else if (tab === 'knowledge') {
         loadKnowledgeBase();
       } else if (tab === 'btlab') {
@@ -4071,6 +4134,7 @@
   <script src="/static/strategy.js"></script>
   <script src="/static/strategy_guide.js"></script>
   <script src="/static/bt.js"></script>
+  <script src="/static/settings/settings_shell.js"></script>
   <script src="/static/signals/signals_state.js"></script>
   <script src="/static/signals/signals_chart_overlays.js"></script>
   <script src="/static/signals/signals_event_context.js"></script>

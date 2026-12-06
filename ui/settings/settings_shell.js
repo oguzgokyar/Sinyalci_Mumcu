@@ -1,0 +1,52 @@
+// ui/settings/settings_shell.js — Ayarlar sekmesi kabuğu: sol menü + Sistem / Kullanıcı / Admin alt sayfaları
+// Yalnız açık sayfanın verisi yüklenir; arka planda yoklama (polling) yoktur.
+(function () {
+  const PAGES = ['system', 'user', 'admin'];
+  const STORAGE_KEY = 'sinyalci.settingsPage';
+  const ACTIVE_CLS = 'settings-nav-btn shrink-0 md:w-full flex items-center gap-2 px-3 py-2 rounded text-xs font-bold text-white bg-blue-600 transition text-left';
+  const IDLE_CLS = 'settings-nav-btn shrink-0 md:w-full flex items-center gap-2 px-3 py-2 rounded text-xs font-semibold text-gray-400 hover:text-white hover:bg-dark-800 transition text-left';
+
+  // Sayfa açıldığında çağrılacak yükleyiciler (Kullanıcı/Admin giriş sistemiyle dolar)
+  const loaders = {
+    system: () => { if (typeof window.loadSettingsForForm === 'function') window.loadSettingsForForm(); },
+    user: () => {},
+    admin: () => {},
+  };
+
+  function readStored() {
+    try {
+      const v = window.localStorage && window.localStorage.getItem(STORAGE_KEY);
+      return PAGES.includes(v) ? v : null;
+    } catch (_) { return null; }
+  }
+
+  function writeStored(v) {
+    try { if (window.localStorage) window.localStorage.setItem(STORAGE_KEY, v); } catch (_) { /* yoksay */ }
+  }
+
+  function switchSettingsPage(page, opts) {
+    const target = PAGES.includes(page) ? page : 'system';
+    window.activeSettingsPage = target;
+    PAGES.forEach((p) => {
+      const section = document.getElementById(`settings-page-${p}`);
+      const btn = document.getElementById(`settings-nav-${p}`);
+      if (section) section.classList.toggle('hidden', p !== target);
+      if (btn) {
+        btn.className = p === target ? ACTIVE_CLS : IDLE_CLS;
+        if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-current', p === target ? 'page' : 'false');
+      }
+    });
+    writeStored(target);
+    if (!(opts && opts.skipLoad)) loaders[target]();
+    return target;
+  }
+
+  // Ayarlar sekmesi her açıldığında: son seçilen sayfayı göster ve yalnız onu yükle
+  function onSettingsTabActivated() {
+    return switchSettingsPage(window.activeSettingsPage || readStored() || 'system');
+  }
+
+  window.SETTINGS_PAGES = PAGES;
+  window.switchSettingsPage = switchSettingsPage;
+  window.onSettingsTabActivated = onSettingsTabActivated;
+})();

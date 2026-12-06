@@ -209,6 +209,33 @@ test('switching back to cockpit resizes chart without a subtab flag',()=>{
  assert.equal(widths.length,1);
 });
 
+test('settings shell shows one page and loads only the active page',()=>{
+ const e=environment();let loads=0;e.ctx.loadSettingsForForm=()=>{loads++;};
+ const store={};e.ctx.localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v;}};
+ e.load('ui/settings/settings_shell.js');
+ assert.equal(e.ctx.onSettingsTabActivated(),'system');assert.equal(loads,1);
+ assert.equal(e.node('settings-page-system').classList.contains('hidden'),false);
+ assert.equal(e.node('settings-page-user').classList.contains('hidden'),true);
+ assert.equal(e.ctx.switchSettingsPage('admin'),'admin');assert.equal(loads,1);
+ assert.equal(e.node('settings-page-admin').classList.contains('hidden'),false);
+ assert.equal(e.node('settings-page-system').classList.contains('hidden'),true);
+ assert.match(e.node('settings-nav-admin').className,/bg-blue-600/);
+ assert.doesNotMatch(e.node('settings-nav-system').className,/bg-blue-600/);
+ assert.equal(e.ctx.switchSettingsPage('bogus'),'system');assert.equal(loads,2);
+ e.ctx.switchSettingsPage('user');e.ctx.activeSettingsPage=undefined;
+ assert.equal(e.ctx.onSettingsTabActivated(),'user');assert.equal(loads,2);
+});
+
+test('watchlist sidebar hidden only on settings tab',()=>{
+ const e=environment();const h=fs.readFileSync('ui/index.html','utf8');
+ const a=h.indexOf('    function switchTab(tab) {'),b=h.indexOf('    function isTwoDecSymbol(',a);
+ vm.runInContext(`let activeTab='cockpit';let chart=null;function loadOperationsData(){}function loadSettingsForForm(){}function loadKnowledgeBase(){}`+h.slice(a,b),e.ctx);
+ const side=e.node('sidebar-watchlist');
+ vm.runInContext("switchTab('settings')",e.ctx);assert.equal(side.classList.contains('hidden'),true);
+ vm.runInContext("switchTab('knowledge')",e.ctx);assert.equal(side.classList.contains('hidden'),false);
+ vm.runInContext("switchTab('settings');switchTab('operations')",e.ctx);assert.equal(side.classList.contains('hidden'),false);
+});
+
 test('width observer skips zero and deduplicates positive widths', async () => {
   const e = environment(); let callback, disconnected = false;
   e.ctx.ResizeObserver = class {
