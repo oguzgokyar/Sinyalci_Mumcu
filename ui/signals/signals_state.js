@@ -4,6 +4,7 @@
   const DEFAULT_LAYERS = {
     structure: true, fvg: true, rr: true, tp2: false, liquidity: true,
     news: false, sessions: false,
+    focus: true,   // R3: seviyesi olan kayıtta kurulum odağı (false → tüm pencere)
   };
 
   function loadLayers() {

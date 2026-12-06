@@ -27,7 +27,7 @@ tags: [index, mimari, smc, forex, emtia]
 - [[02_Cekirdek_Moduller/Tuzak_ve_Inducement_Filtresi]] — Photon & Phantom İnducement (IDM) kuralı; likidite süpürmeyen tuzak OB'lerin elenmesi.
 - [[02_Cekirdek_Moduller/CISD_Giris_Tetikleyicisi]] — TTrades CISD (Change in State of Delivery) ve Candle 2 Closure objektif tetikleme modelleri.
 - [[02_Cekirdek_Moduller/Sinyal_Yasam_Dongusu_TTL]] — Sinyal yaşam süresi: sembol bazlı TTL, H1 tavanı, R cinsinden fiyat kayması, SL/TP teması, kurulum bozulması; Strateji sekmesinden ayarlanabilir.
-- [[02_Cekirdek_Moduller/Karar_Zinciri_ve_Strateji_Sayfasi]] — Tek karar zinciri (INVARIANT 8): 6 adım, eleme kodları, döngü izi ve günlük huni, `/strategy/pipeline`, Strateji sayfası ve değişiklik günlüğü.
+- [[02_Cekirdek_Moduller/Karar_Zinciri_ve_Strateji_Sayfasi]] — Tek karar zinciri (INVARIANT 8): 6 adım, eleme kodları, döngü izi ve günlük huni, `/strategy/pipeline`, Strateji sayfası (`Özet` + `Grafik` etkileşimli rehber alt sekmeleri) ve değişiklik günlüğü.
 - [[02_Cekirdek_Moduller/Risk_ve_Yurutme_Motoru]] — Sabit %0.75-1.0 risk, dinamik ATR stop-loss, 1:2.0R'da %50 kâr realizasyonu ve runner izleme.
 
 ## 03. AI / ML & Piyasa Kalkanları
@@ -38,6 +38,7 @@ tags: [index, mimari, smc, forex, emtia]
 ## 04. Geliştirme Hafızası & Metodoloji Sentezi
 - [[04_Gelisme_ve_Hafiza/Backtest_Haber_Ve_Seans_Denetimi_2026-12-06]] — Ücretsiz TradingView 4 yıllık takvim (`tv_4y_20261205`, 45.594 olay), ±15 dk haber/seans denetimi, H1/H4 bar-içi çizim, Lab adaptörü ve Sinyaller giriş `lot_size` görünümü; 651 pytest + 31 Node PASS.
 - [[04_Gelisme_ve_Hafiza/Grafik_Kararliligi_ve_Istek_Yarislari_2026-12-05]] — R1: son seçim kazanır, geç boş/yanlış cevap engeli, ResizeObserver grafik boyutu; 607 pytest + 24 Node, Chromium desktop/mobil PASS; motor değişmedi.
+- [[04_Gelisme_ve_Hafiza/Grafik_Kurulum_Odagi_2026-12-06]] — R3: Sinyaller grafiği seviyeli kayıtlarda kurulum odağı (yapı başı − 3 … çıkış + 3 bar) + işaret boşluğu kelepçesi + `Odak` çipi; H4 SL–TP bant payı medyan %29 → %45, kötüleşen 0/160; 39 Node, CDP PASS.
 - [[04_Gelisme_ve_Hafiza/Grafik_Fiyat_Ekseni_Otomatik_Olcek_2026-12-06]] — R2: fiyat ekseni sürüklenince kalan `autoScale=false` yeni kayıt/parite/TF seçiminde geri açılır (Sinyaller Canlı/Geçmiş/Backtest + Kokpit), katman toggle zoom'u korur; 651 pytest + 29 Node, CDP PASS.
 - [[04_Gelisme_ve_Hafiza/Canli_Piyasa_Verisi_ve_PnL_Hata_Cozumleri]] — Canlı Biquote WebSocket akışı, SignalR ping kalp atışı, dinamik PnL metrikleri ve devre kesici iyileştirmeleri.
 - [[04_Gelisme_ve_Hafiza/Canli_Kokpit_Islem_Karti_UI_Modernizasyonu]] — İki panelli canlı işlem kartı tasarımı, sol yön vurgu şeridi ve dinamik Risk/Ödül slider çubuğu entegrasyonu.

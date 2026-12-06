@@ -247,6 +247,11 @@
       actEl.innerHTML = btns;
     }
 
+    // R3 Odak çipi yalnızca seviyesi olan kayıtlarda (canlı radarda odaklanacak kurulum yok)
+    const focusBtn = document.getElementById('sig-layer-focus');
+    const hasLevels = Boolean(d.signal && d.levels && d.levels.entry != null && d.kind !== 'live_radar');
+    if (focusBtn) focusBtn.classList.toggle('hidden', !hasLevels);
+
     // Zaman dilimi & katman çiplerini güncelle
     ['H4', 'H1', 'M15'].forEach((t) => {
       const btn = document.getElementById(`sig-tf-${t}`);

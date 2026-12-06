@@ -449,3 +449,142 @@ test('cockpit full reset re-enables price autoscale and updates precision', asyn
   assert.equal(JSON.stringify(e.ctx.scaleLog.autoScale), JSON.stringify([['right', true], ['right', true]]));
   assert.equal(JSON.stringify(e.ctx.scaleLog.precision), JSON.stringify([2, 5]));
 });
+
+// ── R3 Kurulum odağı: görünür zaman aralığı kurulum başı−3 … çıkış+3 bar (≥24 bar) ──
+const F_T0 = 1700002800; // saat başı (UTC)
+const fIso = (i) => new Date((F_T0 + i * 3600) * 1000).toISOString();
+const fCandles = (n = 100) => Array.from({ length: n }, (_, i) => ({
+  time: F_T0 + i * 3600, open: 1, high: 1.01, low: 0.99, close: 1,
+}));
+function focusDetail({ swept, sweep, fvg, entry, exit, kind = 'bt_trade', id = 425, noStructure = false } = {}) {
+  return {
+    kind, run_id: 41, symbol: 'XAUUSD', timeframe: 'H1', has_candles: true,
+    candles: fCandles(),
+    levels: { entry: 1, sl: 0.99, tp1: 1.02 },
+    signal: { id: null, signal_uid: 'BT-' + id, direction: 'BUY', created_at: fIso(entry) },
+    trade: { id, entry_time: fIso(entry), exit_time: exit == null ? null : fIso(exit) },
+    structure: noStructure ? null : {
+      strategy_core: 'sweep_reversal', direction: 'BUY',
+      swept_swing_time: fIso(swept), sweep_time: fIso(sweep),
+      choch_ref_time: fIso(sweep), choch_time: fIso(sweep + 1), fvg_start_time: fIso(fvg),
+    },
+  };
+}
+function focusChart(e) {
+  e.load('ui/signals/signals_state.js');
+  const log = { ranges: [], fits: 0, autoScale: 0 };
+  const series = { applyOptions(){}, setData(){}, setMarkers(){}, removePriceLine(){},
+    detachPrimitive(){}, attachPrimitive(){}, createPriceLine(){ return {}; } };
+  const fakeChart = { addCandlestickSeries: () => series, applyOptions(){},
+    priceScale: () => ({ applyOptions(o){ if (o.autoScale) log.autoScale += 1; } }),
+    timeScale: () => ({ fitContent(){ log.fits += 1; },
+      setVisibleLogicalRange(r){ log.ranges.push(JSON.stringify(r)); } }) };
+  e.ctx.LightweightCharts = { CrosshairMode:{Normal:0}, createChart: () => fakeChart };
+  class P { constructor(o){ this.o = o; } }
+  e.ctx.SignalsOverlays = { ZoneRectPrimitive: P, SegmentLinePrimitive: P };
+  e.load('ui/signals/signals_chart.js');
+  return log;
+}
+const rng = (from, to) => JSON.stringify({ from, to });
+
+test('focus range spans setup start minus 3 to exit plus 3 bars', () => {
+  const e = environment(); focusChart(e);
+  const d = focusDetail({ swept: 35, sweep: 40, fvg: 42, entry: 45, exit: 60 });
+  assert.equal(JSON.stringify(e.ctx.SignalsChart.focusRange(d, d.candles)), rng(32, 63));
+});
+
+test('focus range extends to minimum 24 bars for short trades', () => {
+  const e = environment(); focusChart(e);
+  const d = focusDetail({ swept: 50, sweep: 51, fvg: 51, entry: 52, exit: 54 });
+  assert.equal(JSON.stringify(e.ctx.SignalsChart.focusRange(d, d.candles)), rng(34, 57));
+});
+
+test('focus range for open trade ends at last candle plus right margin', () => {
+  const e = environment(); focusChart(e);
+  const d = focusDetail({ swept: 85, sweep: 86, fvg: 87, entry: 90, exit: null, kind: 'open_order' });
+  assert.equal(JSON.stringify(e.ctx.SignalsChart.focusRange(d, d.candles)), rng(78, 101));
+});
+
+test('missing structure times fall back to entry time', () => {
+  const e = environment(); focusChart(e);
+  const d = focusDetail({ entry: 45, exit: 60, noStructure: true });
+  assert.equal(JSON.stringify(e.ctx.SignalsChart.focusRange(d, d.candles)), rng(40, 63));
+});
+
+test('live radar has no focus range and uses fitContent', () => {
+  const e = environment(); const log = focusChart(e);
+  const d = { kind: 'live_radar', symbol: 'XAUUSD', timeframe: 'H1', has_candles: true, is_live: true,
+    candles: fCandles(), levels: {}, signal: null, trade: null, structure: null };
+  assert.equal(e.ctx.SignalsChart.focusRange(d, d.candles), null);
+  e.ctx.SignalsChart.renderDetail(d);
+  assert.equal(log.ranges.length, 0); assert.equal(log.fits, 1); assert.equal(log.autoScale, 1);
+});
+
+test('render applies focus only on record change, same record keeps zoom', () => {
+  const e = environment(); const log = focusChart(e);
+  const a = focusDetail({ swept: 35, sweep: 40, fvg: 42, entry: 45, exit: 60, id: 425 });
+  e.ctx.SignalsChart.renderDetail(a);
+  e.ctx.SignalsChart.renderDetail(a);            // katman aç/kapa
+  e.ctx.SignalsChart.renderDetail({ ...a });     // aynı kayıt, yeni nesne
+  assert.deepEqual([...log.ranges], [rng(32, 63)]);
+  e.ctx.SignalsChart.renderDetail(focusDetail({ swept: 10, sweep: 12, fvg: 13, entry: 15, exit: 30, id: 424 }));
+  assert.deepEqual([...log.ranges], [rng(32, 63), rng(7, 33)]);
+  assert.equal(log.fits, 0);
+});
+
+test('focus toggle off restores full window, on re-focuses', () => {
+  const e = environment(); const log = focusChart(e);
+  const d = focusDetail({ swept: 35, sweep: 40, fvg: 42, entry: 45, exit: 60 });
+  e.ctx.SignalsChart.renderDetail(d);
+  e.ctx.SignalsState.layers.focus = false;
+  assert.equal(e.ctx.SignalsChart.focusRange(d, d.candles), null);
+  e.ctx.SignalsChart.refocus();
+  assert.equal(log.fits, 1);
+  e.ctx.SignalsState.layers.focus = true;
+  e.ctx.SignalsChart.refocus();
+  assert.deepEqual([...log.ranges], [rng(32, 63), rng(32, 63)]);
+});
+
+test('focus layer defaults on and its chip hides for records without levels', () => {
+  const e = environment(); e.load('ui/signals/signals_state.js');
+  assert.equal(e.ctx.SignalsState.layers.focus, true);
+  e.load('ui/signals/signals_inspector.js');
+  const chip = e.node('sig-layer-focus');
+  e.ctx.SignalsInspector.renderHeader({ kind: 'live_radar', symbol: 'XAUUSD', timeframe: 'H1', signal: null, levels: {} });
+  assert.equal(chip.classList.contains('hidden'), true);
+  e.ctx.SignalsInspector.renderHeader({ kind: 'bt_trade', symbol: 'XAUUSD', timeframe: 'H1', has_tp2: false,
+    run_meta: {}, trade: { id: 1 }, signal: { direction: 'BUY' }, levels: { entry: 1, sl: 0.99, tp1: 1.02 } });
+  assert.equal(chip.classList.contains('hidden'), false);
+});
+
+test('page toggleLayer focus refocuses without full re-render', async () => {
+  const e = pageEnvironment(); let refocus = 0;
+  e.ctx.SignalsChart.refocus = () => { refocus += 1; };
+  e.ctx.SignalsInspector.renderHeader = () => {};
+  e.ctx.SignalsState.apiJson = async () => ({ symbol: 'XAUUSD', kind: 'bt_trade' });
+  e.ctx.SignalsPage.selectBtTrade(41, 425, 'XAUUSD'); await settle();
+  const before = e.renders.length;
+  e.ctx.SignalsPage.toggleLayer('focus');
+  assert.equal(refocus, 1);
+  assert.equal(e.renders.length, before);
+});
+
+test('level autoscale caps marker margins so wide focused bars do not squeeze the band', () => {
+  const e = environment(); e.load('ui/signals/signals_state.js');
+  let provider;
+  const series = { applyOptions(){}, setData(){}, setMarkers(){}, removePriceLine(){},
+    detachPrimitive(){}, attachPrimitive(){}, createPriceLine(){ return {}; } };
+  const fakeChart = { addCandlestickSeries: (o) => { provider = o.autoscaleInfoProvider; return series; },
+    applyOptions(){}, priceScale: () => ({ applyOptions(){} }),
+    timeScale: () => ({ fitContent(){}, setVisibleLogicalRange(){} }) };
+  e.ctx.LightweightCharts = { CrosshairMode:{Normal:0}, createChart: () => fakeChart };
+  class P { constructor(o){ this.o = o; } }
+  e.ctx.SignalsOverlays = { ZoneRectPrimitive: P, SegmentLinePrimitive: P };
+  e.load('ui/signals/signals_chart.js');
+  e.ctx.SignalsChart.renderDetail(focusDetail({ swept: 35, sweep: 40, fvg: 42, entry: 45, exit: 60 }));
+  const out = provider(() => ({ priceRange: { minValue: 0.995, maxValue: 1.005 }, margins: { above: 48, below: 48 } }));
+  assert.equal(out.margins.above, 20); assert.equal(out.margins.below, 20);
+  assert.ok(out.priceRange.minValue < 0.99 && out.priceRange.maxValue > 1.02);
+  const small = provider(() => ({ priceRange: { minValue: 0.995, maxValue: 1.005 }, margins: { above: 12, below: 9 } }));
+  assert.equal(small.margins.above, 12); assert.equal(small.margins.below, 9);
+});

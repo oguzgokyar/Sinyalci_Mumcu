@@ -66,3 +66,16 @@ def test_operations_renamed_and_signals_tab_isolated():
         assert f'id="{elem_id}"' in html, f"#{elem_id} eksik"
 
     assert html.count("<div") == html.count("</div>")
+
+
+def test_setup_focus_toggle_wired():
+    """R3: kurulum odağı düğmesi var, varsayılan açık ve grafiğe bağlı."""
+    html = UI_HTML.read_text(encoding="utf-8")
+    btn = re.search(r'<button id="sig-layer-focus"[^>]*>(.*?)</button>', html, re.DOTALL)
+    assert btn is not None, "#sig-layer-focus eksik"
+    assert "SignalsPage.toggleLayer('focus')" in btn.group(0)
+    assert "Odak" in btn.group(1)
+    state = (SIGNALS_DIR / "signals_state.js").read_text(encoding="utf-8")
+    assert re.search(r"focus:\s*true", state)
+    chart = (SIGNALS_DIR / "signals_chart.js").read_text(encoding="utf-8")
+    assert "setVisibleLogicalRange" in chart and "focusRange" in chart

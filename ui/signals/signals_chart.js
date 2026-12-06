@@ -23,9 +23,70 @@
 
   // Fiyat ekseni sürüklenince LWC rightPriceScale.autoScale=false kalıcı olur; tek grafik
   // nesnesi tüm kayıtlarda yeniden kullanıldığından yeni kayıtta otomatik ölçek geri açılır.
-  function resetViewport() {
+  // R3: seviyesi olan kayıtta görünür aralık kurulum odağına daraltılır; LWC otomatik ölçeği
+  // yalnızca görünür mumlara uyduğundan SL–Giriş–TP bandı dikeyde de büyür. Mum gizlenmez.
+  function resetViewport(detail) {
     try { chart.priceScale('right').applyOptions({ autoScale: true }); } catch (e) {}
-    chart.timeScale().fitContent();
+    const range = detail ? focusRange(detail, renderedCandles) : null;
+    if (range) chart.timeScale().setVisibleLogicalRange(range);
+    else chart.timeScale().fitContent();
+  }
+
+  const FOCUS_MARGIN_BARS = 3;
+  const FOCUS_OPEN_RIGHT_BARS = 2;
+  const FOCUS_MIN_BARS = 24;
+  const LEVEL_MARKER_MARGIN_PX = 20;
+
+  function isoSec(iso) {
+    if (!iso) return null;
+    const ms = new Date(iso).getTime();
+    return Number.isNaN(ms) ? null : Math.floor(ms / 1000);
+  }
+
+  // Zamanı içeren mumun indeksi (mum açılışı <= t olan son mum); saat dilimi kaymasından bağımsız.
+  function barIndexAt(candles, sec) {
+    let idx = 0;
+    for (let i = 0; i < candles.length; i += 1) {
+      const t = candles[i].rawTime ?? candles[i].time;
+      if (t <= sec) idx = i; else break;
+    }
+    return idx;
+  }
+
+  // Kurulum odağı: yapı başlangıcı − 3 bar … çıkış + 3 bar (açık kayıtta son mum + 2), en az 24 bar.
+  // Seviyesi olmayan kayıtta (canlı radar) veya Odak kapalıyken null → tüm pencere.
+  function focusRange(detail, candles) {
+    const st = S();
+    if (!st.layers || st.layers.focus === false) return null;
+    if (!detail || !detail.signal || !candles || !candles.length) return null;
+    const lv = detail.levels || {};
+    if (lv.entry == null || detail.kind === 'live_radar') return null;
+    const tr = detail.trade || {};
+    const sig = detail.signal || {};
+    const s = detail.structure || {};
+    const entrySec = isoSec(tr.entry_time || sig.created_at);
+    const starts = [s.swept_swing_time, s.choch_ref_time, s.fvg_start_time, s.sweep_time]
+      .map(isoSec).filter((x) => x !== null);
+    if (entrySec !== null) starts.push(entrySec);
+    if (!starts.length) return null;
+    const last = candles.length - 1;
+    let from = barIndexAt(candles, Math.min(...starts)) - FOCUS_MARGIN_BARS;
+    const exitSec = isoSec(tr.exit_time || sig.closed_at);
+    let to = exitSec !== null
+      ? barIndexAt(candles, exitSec) + FOCUS_MARGIN_BARS
+      : last + FOCUS_OPEN_RIGHT_BARS;
+    if (to - from + 1 < FOCUS_MIN_BARS) from = to - FOCUS_MIN_BARS + 1;
+    if (from < 0) {
+      from = 0;
+      to = Math.max(to, FOCUS_MIN_BARS - 1);
+    }
+    return { from, to };
+  }
+
+  // Odak düğmesi: aynı kayıtta görünümü anında yeniden konumlar (katman toggle'larından farklı olarak).
+  function refocus() {
+    if (!chart || !activeDetail || !renderedCandles.length) return;
+    resetViewport(activeDetail);
   }
 
   function tfSeconds(tf) {
@@ -105,9 +166,16 @@
             if (!Number.isNaN(p)) { lo = Math.min(lo, p); hi = Math.max(hi, p); }
           });
           const pad = (hi - lo) * 0.04;
+          // R3: odakta mumlar genişleyince LWC işaret (Sweep/Giriş okları) boşluğunu bar
+          // genişliğiyle büyütür (≈48 px); bu SL–TP bandını ezer. Seviyeli kayıtta 20 px ile sınırla.
+          const m = res.margins;
+          const margins = m
+            ? { above: Math.min(m.above, LEVEL_MARKER_MARGIN_PX), below: Math.min(m.below, LEVEL_MARKER_MARGIN_PX) }
+            : m;
           return {
             ...res,
             priceRange: { minValue: lo - pad, maxValue: hi + pad },
+            ...(margins ? { margins } : {}),
           };
         },
       });
@@ -379,7 +447,7 @@
     const key = detailViewportKey(detail);
     if (key !== viewportKey) {
       viewportKey = key;
-      resetViewport();
+      resetViewport(detail);
     }
   }
 
@@ -409,5 +477,5 @@
   const chartContainer = document.getElementById('sig-chart-container');
   if (chartContainer) window.ViewRuntime.observeWidth(chartContainer, resize);
 
-  window.SignalsChart = { renderDetail, resize, onWsPrice };
+  window.SignalsChart = { renderDetail, resize, onWsPrice, focusRange, refocus };
 })();

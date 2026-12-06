@@ -191,6 +191,14 @@
     const st = S();
     st.layers[name] = !st.layers[name];
     st.saveLayers(st.layers);
+    if (name === 'focus') {
+      // Odak çizimleri değiştirmez; yalnızca görünümü anında yeniden konumlar (zoom bilinçli sıfırlanır).
+      if (st.detail && renderedSelectionKey === selectionKey()) {
+        window.SignalsInspector.renderHeader(st.detail);
+        window.SignalsChart.refocus();
+      }
+      return;
+    }
     if (st.detail && renderedSelectionKey === selectionKey()) {
       const needsContextFetch = (name === 'news' || name === 'sessions')
         && st.layers[name]
