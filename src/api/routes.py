@@ -176,24 +176,6 @@ def get_daily_stats_today():
     return autopilot_engine.update_daily_ledger()
 
 
-@router.get("/cockpit/analytics")
-def get_cockpit_analytics(
-    day: Optional[str] = Query(None, description="YYYY-MM-DD"),
-    symbol: Optional[str] = Query(None, description="Seçili parite (ör. EURUSD)"),
-):
-    """Canlı Kokpit › Analizler sekmesi için strateji, likidite, dönem ve gün otopsisi."""
-    from datetime import date as _date
-    from fastapi import HTTPException
-    from src.execution.cockpit_analytics import build_cockpit_analytics
-
-    if day is not None:
-        try:
-            _date.fromisoformat(day)
-        except ValueError:
-            raise HTTPException(status_code=422, detail="Geçersiz tarih formatı (YYYY-MM-DD bekleniyor).")
-    target_sym = symbol or live_engine.primary_symbol
-    return build_cockpit_analytics(autopilot_engine, day=day, symbol=target_sym)
-
 
 @router.get("/operations/market-calendar")
 def get_market_calendar(start: Optional[str] = None, days: int = 14):

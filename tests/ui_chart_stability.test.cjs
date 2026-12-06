@@ -195,16 +195,18 @@ test('cockpit rejects late same symbol old timeframe', async () => {
 });
 
 
-test('analytics rejects late day response',async()=>{
- const e=environment(),a=deferred(),b=deferred();
- e.ctx.currentSymbol='EURUSD';
- e.ctx.fetch=url=>url.includes('2026-11-30')?a.promise:b.promise;
- e.load('ui/cockpit_analytics.js');
- const p=e.ctx.loadCockpitAnalytics('2026-11-30'),q=e.ctx.loadCockpitAnalytics('2026-12-01');
- const data=day=>({symbol:'EURUSD',day,today:'2026-12-05',is_today:false,can_go_next:true});
- b.resolve({ok:true,json:async()=>data('2026-12-01')});await q;
- a.resolve({ok:true,json:async()=>data('2026-11-30')});await p;
- assert.equal(e.node('ck-an-date-picker').value,'2026-12-01');
+
+test('switching back to cockpit resizes chart without a subtab flag',()=>{
+ const e=environment();const h=fs.readFileSync('ui/index.html','utf8');
+ const a=h.indexOf('    function switchTab(tab) {'),b=h.indexOf('    function isTwoDecSymbol(',a);
+ const widths=[];
+ vm.runInContext(`let activeTab='operations';let chart={applyOptions(o){widths.push(o.width);}};function loadOperationsData(){}`+h.slice(a,b),Object.assign(e.ctx,{widths}));
+ e.node('chart-container').clientWidth=760;
+ vm.runInContext("switchTab('operations');switchTab('cockpit')",e.ctx);
+ assert.deepEqual(JSON.stringify(widths),JSON.stringify([760]));
+ e.node('chart-container').clientWidth=0;
+ vm.runInContext("switchTab('cockpit')",e.ctx);
+ assert.equal(widths.length,1);
 });
 
 test('width observer skips zero and deduplicates positive widths', async () => {
@@ -354,14 +356,6 @@ test('background feed error cannot overwrite backtest list',async()=>{
  e.ctx.SignalsState.apiJson=async()=>{throw Error('offline');};
  await e.ctx.SignalsPage.loadFeed(false);
  assert.equal(e.node('sig-list-container').innerHTML,'BACKTEST');
-});
-test('leaving analytics invalidates pending same-symbol day response',async()=>{
- const e=environment(),p=deferred();e.ctx.currentSymbol='EURUSD';
- e.ctx.fetch=()=>p.promise;e.load('ui/cockpit_analytics.js');
- const loading=e.ctx.loadCockpitAnalytics('2026-11-30');
- e.ctx.switchCockpitSubtab('live');e.ctx.currentSymbol='XAUUSD';e.ctx.currentSymbol='EURUSD';
- p.resolve({ok:true,json:async()=>({symbol:'EURUSD',day:'2026-11-30',today:'2026-12-05',is_today:false})});await loading;
- assert.equal(e.node('ck-an-date-picker').value,undefined);
 });
 
 // ── Fiyat ekseni otomatik ölçeği: kayıt/parite değişiminde geri açılır ──────────
