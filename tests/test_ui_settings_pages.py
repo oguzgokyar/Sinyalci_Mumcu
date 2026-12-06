@@ -72,8 +72,8 @@ def test_shell_script_wired_and_settings_tab_uses_it():
     m = re.search(r"function switchTab\(tab\) \{.*?\n    \}\n", h, re.DOTALL)
     assert m is not None, "switchTab bulunamadı"
     assert "onSettingsTabActivated()" in m.group(0)
-    assert "getElementById('sidebar-watchlist')" in m.group(0)
-    assert "toggle('hidden', tab === 'settings')" in m.group(0)
+    # Ayarlar da diğer sekmelerle aynı yerleşimi kullanır: sağ kenar çubuğu hiçbir sekmede gizlenmez
+    assert "sidebar-watchlist" not in m.group(0)
 
 
 def test_shell_js_syntax():

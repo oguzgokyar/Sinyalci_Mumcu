@@ -226,14 +226,14 @@ test('settings shell shows one page and loads only the active page',()=>{
  assert.equal(e.ctx.onSettingsTabActivated(),'user');assert.equal(loads,2);
 });
 
-test('watchlist sidebar hidden only on settings tab',()=>{
+test('watchlist sidebar stays visible on every tab including settings',()=>{
  const e=environment();const h=fs.readFileSync('ui/index.html','utf8');
  const a=h.indexOf('    function switchTab(tab) {'),b=h.indexOf('    function isTwoDecSymbol(',a);
  vm.runInContext(`let activeTab='cockpit';let chart=null;function loadOperationsData(){}function loadSettingsForForm(){}function loadKnowledgeBase(){}`+h.slice(a,b),e.ctx);
  const side=e.node('sidebar-watchlist');
- vm.runInContext("switchTab('settings')",e.ctx);assert.equal(side.classList.contains('hidden'),true);
- vm.runInContext("switchTab('knowledge')",e.ctx);assert.equal(side.classList.contains('hidden'),false);
- vm.runInContext("switchTab('settings');switchTab('operations')",e.ctx);assert.equal(side.classList.contains('hidden'),false);
+ for (const t of ['settings','knowledge','settings','operations','settings']) {
+   vm.runInContext(`switchTab('${t}')`,e.ctx);assert.equal(side.classList.contains('hidden'),false,t);
+ }
 });
 
 test('width observer skips zero and deduplicates positive widths', async () => {

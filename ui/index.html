@@ -962,19 +962,19 @@
         <div class="space-y-3 text-xs">
           <!-- Accordion 1: Broker & Execution -->
           <div class="bg-dark-900 border border-gray-800 rounded-lg shadow-xl overflow-hidden transition-all">
-            <div onclick="toggleSettingsAccordion('acc-broker', event)" class="flex justify-between items-center p-3.5 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
-              <div class="flex items-center gap-2.5">
-                <svg id="acc-broker-chevron" class="w-4 h-4 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div onclick="toggleSettingsAccordion('acc-broker', event)" class="flex justify-between items-center gap-3 p-3.5 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <svg id="acc-broker-chevron" class="w-4 h-4 shrink-0 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
                 </svg>
-                <div class="flex items-center gap-2">
-                  <span class="font-bold text-gray-200 text-sm">1. Broker & İnfaz Köprüsü</span>
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+                  <span class="font-bold text-gray-200 text-sm whitespace-nowrap">1. Broker & İnfaz Köprüsü</span>
                   <span class="text-[10px] text-gray-400 font-mono bg-dark-950 px-2 py-0.5 rounded border border-gray-800">MT5 / cTrader / Paper</span>
                   <span class="text-[10px] text-amber-300 bg-amber-950/60 border border-amber-800/70 px-1.5 py-0.5 rounded" data-unwired="broker" title="Bu alan kaydedilir ancak şu an canlı sistem tarafından okunmuyor.">Pasif (Paper Modu)</span>
                 </div>
               </div>
-              <div class="flex items-center gap-2">
-                <button type="button" onclick="event.stopPropagation(); testTarget('broker')" class="text-[11px] bg-dark-950 hover:bg-gray-800 border border-gray-700 text-blue-400 px-2.5 py-1 rounded transition">
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="event.stopPropagation(); testTarget('broker')" class="text-[11px] whitespace-nowrap bg-dark-950 hover:bg-gray-800 border border-gray-700 text-blue-400 px-2.5 py-1 rounded transition">
                   Bağlantıyı Test Et
                 </button>
               </div>
@@ -1022,19 +1022,19 @@
 
           <!-- Accordion 2: Market Feeds -->
           <div class="bg-dark-900 border border-gray-800 rounded-lg shadow-xl overflow-hidden transition-all">
-            <div onclick="toggleSettingsAccordion('acc-feeds', event)" class="flex justify-between items-center p-3.5 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
-              <div class="flex items-center gap-2.5">
-                <svg id="acc-feeds-chevron" class="w-4 h-4 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div onclick="toggleSettingsAccordion('acc-feeds', event)" class="flex justify-between items-center gap-3 p-3.5 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <svg id="acc-feeds-chevron" class="w-4 h-4 shrink-0 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
                 </svg>
-                <div class="flex items-center gap-2">
-                  <span class="font-bold text-gray-200 text-sm">2. Piyasa Veri Akışları (Data Feeds)</span>
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+                  <span class="font-bold text-gray-200 text-sm whitespace-nowrap">2. Piyasa Veri Akışları (Data Feeds)</span>
                   <span class="text-[10px] text-gray-400 font-mono bg-dark-950 px-2 py-0.5 rounded border border-gray-800">Biquote / TwelveData / Finnhub</span>
                   <span class="text-[10px] text-amber-300 bg-amber-950/60 border border-amber-800/70 px-1.5 py-0.5 rounded" data-unwired="feeds" title="Bu alan kaydedilir ancak şu an canlı sistem tarafından okunmuyor.">Yedek sağlayıcı ayarı bağlı değil (canlı: Biquote)</span>
                 </div>
               </div>
-              <div class="flex items-center gap-2">
-                <button type="button" onclick="event.stopPropagation(); testTarget('biquote')" class="text-[11px] bg-dark-950 hover:bg-gray-800 border border-gray-700 text-blue-400 px-2.5 py-1 rounded transition">
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="event.stopPropagation(); testTarget('biquote')" class="text-[11px] whitespace-nowrap bg-dark-950 hover:bg-gray-800 border border-gray-700 text-blue-400 px-2.5 py-1 rounded transition">
                   Piyasa Akışını Test Et
                 </button>
               </div>
@@ -1061,19 +1061,19 @@
 
           <!-- Accordion 3: LLM & AI Engine -->
           <div class="bg-dark-900 border border-gray-800 rounded-lg shadow-xl overflow-hidden transition-all">
-            <div onclick="toggleSettingsAccordion('acc-llm', event)" class="flex justify-between items-center p-3.5 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
-              <div class="flex items-center gap-2.5">
-                <svg id="acc-llm-chevron" class="w-4 h-4 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div onclick="toggleSettingsAccordion('acc-llm', event)" class="flex justify-between items-center gap-3 p-3.5 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <svg id="acc-llm-chevron" class="w-4 h-4 shrink-0 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
                 </svg>
-                <div class="flex items-center gap-2">
-                  <span class="font-bold text-gray-200 text-sm">3. Yapay Zeka & LLM Sağlayıcı</span>
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+                  <span class="font-bold text-gray-200 text-sm whitespace-nowrap">3. Yapay Zeka & LLM Sağlayıcı</span>
                   <span class="text-[10px] text-gray-400 font-mono bg-dark-950 px-2 py-0.5 rounded border border-gray-800">OpenRouter / Gemini / Groq</span>
                   <span class="text-[10px] text-amber-300 bg-amber-950/60 border border-amber-800/70 px-1.5 py-0.5 rounded" data-unwired="llm" title="Bu alan kaydedilir ancak şu an canlı sistem tarafından okunmuyor.">Pasif (Zincire Bağlı Değil)</span>
                 </div>
               </div>
-              <div class="flex items-center gap-2">
-                <button type="button" onclick="event.stopPropagation(); testTarget('llm')" class="text-[11px] bg-dark-950 hover:bg-gray-800 border border-gray-700 text-blue-400 px-2.5 py-1 rounded transition">
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="event.stopPropagation(); testTarget('llm')" class="text-[11px] whitespace-nowrap bg-dark-950 hover:bg-gray-800 border border-gray-700 text-blue-400 px-2.5 py-1 rounded transition">
                   LLM Test Et
                 </button>
               </div>
@@ -1105,19 +1105,19 @@
 
           <!-- Accordion 4: Notifications & Blackout Shields -->
           <div class="bg-dark-900 border border-gray-800 rounded-lg shadow-xl overflow-hidden transition-all">
-            <div onclick="toggleSettingsAccordion('acc-shields', event)" class="flex justify-between items-center p-3.5 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
-              <div class="flex items-center gap-2.5">
-                <svg id="acc-shields-chevron" class="w-4 h-4 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div onclick="toggleSettingsAccordion('acc-shields', event)" class="flex justify-between items-center gap-3 p-3.5 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <svg id="acc-shields-chevron" class="w-4 h-4 shrink-0 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
                 </svg>
-                <div class="flex items-center gap-2">
-                  <span class="font-bold text-gray-200 text-sm">4. Bildirimler & Piyasa Kalkanları</span>
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+                  <span class="font-bold text-gray-200 text-sm whitespace-nowrap">4. Bildirimler & Piyasa Kalkanları</span>
                   <span class="text-[10px] text-gray-400 font-mono bg-dark-950 px-2 py-0.5 rounded border border-gray-800">Telegram / News Blackout</span>
                   <span class="text-[10px] text-emerald-300 bg-emerald-950/60 border border-emerald-800/70 px-1.5 py-0.5 rounded" data-wired="news-blackout" title="Haber karartma dakikaları canlı haber kalkanına anında uygulanır.">Haber Karartma Aktif</span>
                 </div>
               </div>
-              <div class="flex items-center gap-2">
-                <button type="button" onclick="event.stopPropagation(); testTarget('telegram')" class="text-[11px] bg-dark-950 hover:bg-gray-800 border border-gray-700 text-blue-400 px-2.5 py-1 rounded transition">
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="event.stopPropagation(); testTarget('telegram')" class="text-[11px] whitespace-nowrap bg-dark-950 hover:bg-gray-800 border border-gray-700 text-blue-400 px-2.5 py-1 rounded transition">
                   Test Bildirimi Gönder
                 </button>
               </div>
@@ -1516,9 +1516,6 @@
       const activeNav = document.getElementById(`nav-${tab}`);
       if (activeEl) activeEl.classList.remove('hidden');
       if (activeNav) activeNav.className = "px-3 py-1.5 rounded font-bold tab-active transition flex items-center gap-1.5";
-      // Ayarlar kendi sol menüsünü kullanır: sağdaki kasa/parite kenar çubuğu yalnız orada gizlenir
-      const watchSidebar = document.getElementById('sidebar-watchlist');
-      if (watchSidebar) watchSidebar.classList.toggle('hidden', tab === 'settings');
 
       if (tab === 'cockpit' && chart) {
         const container = document.getElementById('chart-container');
