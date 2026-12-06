@@ -58,3 +58,32 @@ def test_cockpit_card_shows_chain_not_ai_score():
 def test_div_balance():
     h = _h()
     assert h.count("<div") == h.count("</div>")
+
+
+def test_strategy_subtabs_and_guide_module():
+    h = _h()
+    for token in (
+        'id="strategy-subtabs"',
+        'id="strat-subtab-btn-summary"',
+        'id="strat-subtab-btn-guide"',
+        'id="strat-subtab-summary"',
+        'id="strat-subtab-guide"',
+        "switchStrategySubtab('summary')",
+        "switchStrategySubtab('guide')",
+        '<script src="/static/strategy_guide.js"></script>',
+    ):
+        assert token in h, token
+    assert re.search(r'id="strat-subtab-btn-summary"[^>]*>\s*Özet\s*</button>', h)
+    assert re.search(r'id="strat-subtab-btn-guide"[^>]*>\s*Grafik\s*</button>', h)
+    assert h.index('id="strat-subtab-summary"') < h.index('id="strat-chain"') < h.index('id="strat-subtab-guide"')
+
+    guide_js = Path("ui/strategy_guide.js")
+    assert guide_js.exists(), "ui/strategy_guide.js oluşturulmalı"
+    g = guide_js.read_text(encoding="utf-8")
+    for fn in ("function switchStrategySubtab", "function renderStrategyGuide", "function esc", "renderBull", "renderBear"):
+        assert fn in g, fn
+    assert "esc(" in g
+    assert "sweep_params" in g and "sweep_weights" in g and "shields" in g
+
+    strat_js = JS.read_text(encoding="utf-8")
+    assert "renderStrategyGuide" in strat_js

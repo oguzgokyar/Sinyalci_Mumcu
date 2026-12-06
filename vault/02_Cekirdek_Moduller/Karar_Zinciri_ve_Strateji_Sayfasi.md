@@ -47,14 +47,10 @@ Kaldırılanlar (28.11):
   - Servis yeniden başlarsa ilk `/strategy/pipeline` çağrısı bugünün günlüğünü okuyup bellekle birleştirir.
 - `/strategy/pipeline` alanları: `stages` (sade açıklama + koddan kural metni + ⚠ `STAGE_NOTES`), `params`, `symbols`, `funnel`, `recent` (son 20 sinyal + işlem sonucu, `signal_uid` ile), `changes`, `autopilot_enabled`.
 
-## Sayfa
-Strateji sekmesi (adı yalnızca "Strateji") yukarıdan aşağı:
-1. Zincir şeması (6 kutu, haber kaynağı rozeti)
-2. "Şu an semboller nerede?"
-3. Günlük huni
-4. Son kararlar
-5. Değişiklik günlüğü
-6. Zincir ve grafik ayarları: kasa/devre kesici, sinyal ömrü, pariteler, devre kesici, takvim, kokpit grafik mum sayısı (`50–500`, varsayılan `200`; `ChartDisplayConfig`)
+- **Sayfa**
+Strateji sekmesi (adı yalnızca "Strateji") iki alt sekmeye ayrılır (`#strategy-subtabs`):
+1. **`Özet`** (`#strat-subtab-summary`, varsayılan): Zincir şeması (6 kutu, haber kaynağı rozeti), "Şu an semboller nerede?", Günlük huni, Son kararlar, Değişiklik günlüğü ve 6 adet sıcak ayar akordiyonu (`Zincir Ayarları`, kokpit mum sayısı dahil).
+2. **`Grafik`** (`#strat-subtab-guide`, `ui/strategy_guide.js`): Canlı `GET /api/v1/strategy/pipeline` (`params.sweep_params`, `params.sweep_weights`, `params.shields`, `params.watchlist`) üzerinden beslenen `Alış (BULL)` / `Satış (BEAR)` etkileşimli `Sweep + CHoCH` SVG kurulum grafiği, `85/100` puan çubuğu, gösterge & risk değerleri, işlem kesen kalkanlar ve 5 adımlı emir açılış akışı.
 
 Kokpitteki "Karar Zinciri" kartı zincirin seçili semboldeki son kararını gösterir. Eski `x/12 Skor` ve "CatBoost Onaylı" kaldırıldı. HMM rejimi yalnızca bilgi olarak duruyor ("karara katılmaz").
 

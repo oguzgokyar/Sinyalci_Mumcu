@@ -276,3 +276,35 @@ def test_stages_with_rules_sweep_reversal_closes_legacy_notes(tmp_path):
     assert "SL yapısal" in sig["rule"] and "1–4.5 ATR" in sig["rule"]
     assert "Lot dinamik" in risk["rule"]
     assert all(s["notes"] == [] for s in st)
+
+
+def test_chain_params_exposes_sweep_guide_fields(tmp_path):
+    from src.common.settings_schema import ChainExperimentConfig
+    eng, _ = make(tmp_path)
+    eng.save_chain_experiment_config(ChainExperimentConfig(
+        strategy_core="sweep_reversal",
+        entry_mode="confirm",
+        sl_mode="structural",
+        lot_mode="risk_pct",
+        closed_only=True,
+        r_min_atr=1.0,
+        r_max_atr=4.5,
+    ))
+    p = eng.chain_params()
+    assert p["sweep_params"]["swing_k"] == 2
+    assert p["sweep_params"]["sweep_lookback_bars"] == 36
+    assert p["sweep_params"]["choch_window_bars"] == 8
+    assert p["sweep_params"]["max_setup_age_h1"] == 12
+    assert p["sweep_params"]["fvg_min_gap_atr"] == 0.3
+    assert p["sweep_params"]["sl_buffer_atr"] == 0.25
+    assert p["sweep_params"]["atr_period"] == 14
+    assert p["sweep_params"]["min_bars"] == 40
+    assert p["sweep_weights"] == {"sweep_choch": 40, "confirm": 20, "r_band": 25}
+    assert p["shields"]["feed_drift_atr"] == 0.25
+    assert p["shields"]["bar_grace_min"] == 3
+    assert p["shields"]["news_before_min"] == 45
+    assert p["shields"]["news_after_min"] == 15
+    assert "rollover_label" in p["shields"]
+    assert p["shields"]["day_boundary"] == "tsi"
+    assert isinstance(p["watchlist"], list) and len(p["watchlist"]) > 0
+

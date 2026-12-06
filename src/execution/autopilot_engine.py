@@ -1006,8 +1006,15 @@ class AutopilotEngine:
 
     def chain_params(self) -> Dict[str, Any]:
         """Zincirin şu an geçerli sayısal kuralları (sayfa yalnızca bunu gösterir; kendi sayısı yoktur)."""
-        from src.execution.screener_engine import SCORE_WEIGHTS, DIRECTION_MIN_SCORE
+        from src.execution.screener_engine import SCORE_WEIGHTS, SWEEP_WEIGHTS, DIRECTION_MIN_SCORE
+        from src.smc import sweep_reversal as sr
         exp = getattr(self, "exp_cfg", None)
+        sp = sr.Params(r_min_atr=exp.r_min_atr, r_max_atr=exp.r_max_atr) if exp else sr.Params()
+        ng = getattr(self, "news_guard", None)
+        news_before = int(ng.blackout_before.total_seconds() // 60) if ng and hasattr(ng, "blackout_before") else 45
+        news_after = int(ng.blackout_after.total_seconds() // 60) if ng and hasattr(ng, "blackout_after") else 15
+        cal = getattr(self, "calendar_cfg", None)
+        roll_mode = cal.rollover_mode if cal else "utc_fixed"
         return {
             "timeframe": "H1",
             "strategy_core": exp.strategy_core if exp else "legacy",
@@ -1018,6 +1025,31 @@ class AutopilotEngine:
             "r_max_atr": exp.r_max_atr if exp else 4.5,
             "closed_only": exp.closed_only if exp else False,
             "score_weights": SCORE_WEIGHTS,
+            "sweep_weights": dict(SWEEP_WEIGHTS),
+            "sweep_params": {
+                "swing_k": sp.swing_k,
+                "sweep_lookback_bars": sp.sweep_lookback_bars,
+                "choch_window_bars": sp.choch_window_bars,
+                "max_setup_age_h1": sp.max_setup_age_h1,
+                "fvg_min_gap_atr": sp.fvg_min_gap_atr,
+                "sl_buffer_atr": sp.sl_buffer_atr,
+                "atr_period": sp.atr_period,
+                "min_bars": sp.min_bars,
+            },
+            "shields": {
+                "feed_drift_atr": MAX_FEED_DRIFT_ATR,
+                "bar_grace_min": int(BAR_GRACE.total_seconds() // 60),
+                "news_before_min": news_before,
+                "news_after_min": news_after,
+                "rollover_mode": roll_mode,
+                "rollover_label": market_calendar.ROLLOVER_LABEL.get(roll_mode, roll_mode),
+                "calendar_enabled": bool(cal.enabled) if cal else False,
+                "block_holidays": bool(cal.block_holidays) if cal else False,
+                "block_closed_sessions": bool(cal.block_closed_sessions) if cal else False,
+                "block_weekly_open": bool(cal.block_weekly_open) if cal else False,
+                "day_boundary": self.circuit_cfg.day_boundary,
+            },
+            "watchlist": list(self.get_watchlist()),
             "direction_min_score": DIRECTION_MIN_SCORE,
             "min_signal_score": chain.MIN_SIGNAL_SCORE,
             "fixed_sl": {"FX": chain.fixed_sl_distance("EURUSD"), "JPY": chain.fixed_sl_distance("USDJPY"),

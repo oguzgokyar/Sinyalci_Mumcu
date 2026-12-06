@@ -116,6 +116,7 @@
       const d = await res.json();
       lastPipeline = d;
       renderStages(d); renderSymbols(d); renderFunnel(d); renderRecent(d); renderChanges(d);
+      if (window.renderStrategyGuide) window.renderStrategyGuide(d);
       const up = document.getElementById('strat-chain-updated');
       if (up) up.innerText = `Güncellendi ${fmtTime(new Date().toISOString())} · Otopilot ${d.autopilot_enabled ? 'açık' : 'kapalı'}`;
       updateChainBadge();
