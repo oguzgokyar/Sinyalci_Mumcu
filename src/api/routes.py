@@ -513,11 +513,7 @@ async def get_market_state(symbol: Optional[str] = Query(None), timeframe: str =
         tf = TimeFrame.H1
 
     if symbol and symbol.upper().strip() != live_engine.primary_symbol:
-        sym = symbol.upper().strip()
-        live_engine.primary_symbol = sym
-        live_engine.fast_current_price = None
-        live_engine.cached_bars.clear()
-        live_engine.benchmark_symbol = "DXY"
+        sym = live_engine.set_primary_symbol(symbol, benchmark="DXY")
         await live_engine.ws_client.ensure_subscribed([sym])
         await live_engine.update_all_timeframes()
 
@@ -526,12 +522,8 @@ async def get_market_state(symbol: Optional[str] = Query(None), timeframe: str =
 
 @router.post("/market/symbol")
 async def change_symbol(symbol: str = Query("EURUSD")):
-    sym = symbol.upper().strip()
     benchmark = "DXY"  # DXY is standard inverse benchmark with 100% live Biquote data
-    live_engine.primary_symbol = sym
-    live_engine.fast_current_price = None
-    live_engine.cached_bars.clear()
-    live_engine.benchmark_symbol = benchmark
+    sym = live_engine.set_primary_symbol(symbol, benchmark=benchmark)
     await live_engine.ws_client.ensure_subscribed([sym])
     await live_engine.update_all_timeframes()
     return {"status": "ok", "symbol": sym, "benchmark": benchmark}

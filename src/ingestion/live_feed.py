@@ -276,6 +276,8 @@ class LiveMarketEngine:
         self.last_hmm_fit_bar_time: Optional[datetime] = None
         self.is_hmm_fitted: bool = False
         self.fast_current_price: Optional[float] = None
+        # fast_current_price'ın ait olduğu sembol (Faz A): yalnız eşleşen sembol için fiyat kaynağıdır
+        self.fast_price_symbol: Optional[str] = None
         self.chart_candle_limit: int = 200
         # Takvim kararı (tatil/kapalı seans/rollover) otopilottan gelir: calendar_block(sym, now), calendar_cfg
         self.calendar_source = None
@@ -321,16 +323,7 @@ class LiveMarketEngine:
         if norm_sym == norm_prim:
             p = tick.get("mid") or tick.get("bid")
             if p and p > 0:
-                self.fast_current_price = p
-                # Update the latest candle's close/high/low in real-time
-                for tf_bars in self.cached_bars.values():
-                    if tf_bars:
-                        tf_bars[-1].close = p
-                        if p > tf_bars[-1].high:
-                            tf_bars[-1].high = p
-                        elif p < tf_bars[-1].low:
-                            tf_bars[-1].low = p
-                self.last_update_time = datetime.now(timezone.utc)
+                self._apply_primary_price(self.primary_symbol, p)
 
         if self.on_fast_tick is not None:
             try:
@@ -338,48 +331,71 @@ class LiveMarketEngine:
             except Exception:
                 pass
 
+    @staticmethod
+    def _norm(sym: Optional[str]) -> str:
+        u = str(sym or "").strip().upper()
+        return SYMBOL_ALIAS_MAP.get(u, u)
+
+    def set_primary_symbol(self, symbol: str, benchmark: Optional[str] = None) -> str:
+        """Kokpit sembolünü değiştirir; eski sembolün fiyatı, etiketi ve mumları temizlenir."""
+        sym = str(symbol).strip().upper()
+        self.primary_symbol = sym
+        self.fast_current_price = None
+        self.fast_price_symbol = None
+        self.cached_bars.clear()
+        if benchmark:
+            self.benchmark_symbol = benchmark
+        return sym
+
+    def _apply_primary_price(self, symbol: str, p: float) -> bool:
+        """Fiyatı yalnız hâlâ birincil sembolse yazar (await sırasında sembol değişmiş olabilir)."""
+        if self._norm(symbol) != self._norm(self.primary_symbol):
+            return False
+        self.fast_current_price = p
+        self.fast_price_symbol = self.primary_symbol
+        # Update the latest candle's close/high/low in real-time
+        for tf_bars in self.cached_bars.values():
+            if tf_bars:
+                tf_bars[-1].close = p
+                if p > tf_bars[-1].high:
+                    tf_bars[-1].high = p
+                elif p < tf_bars[-1].low:
+                    tf_bars[-1].low = p
+        self.last_update_time = datetime.now(timezone.utc)
+        return True
+
     async def update_fast_quote(self) -> Optional[float]:
         """Ultra-fast quote lookup (uses fresh cached WS tick first, falls back to REST)."""
-        ws_tick = self.ws_client.get_latest_tick(self.primary_symbol, max_age_seconds=10.0)
+        sym = self.primary_symbol
+        ws_tick = self.ws_client.get_latest_tick(sym, max_age_seconds=10.0)
         if ws_tick:
             p = ws_tick.get("mid") or ws_tick.get("bid")
             if p and p > 0:
-                self.fast_current_price = p
-                for tf_bars in self.cached_bars.values():
-                    if tf_bars:
-                        tf_bars[-1].close = p
-                        if p > tf_bars[-1].high:
-                            tf_bars[-1].high = p
-                        elif p < tf_bars[-1].low:
-                            tf_bars[-1].low = p
-                self.last_update_time = datetime.now(timezone.utc)
+                self._apply_primary_price(sym, p)
                 return p
 
-        # Fallback to REST
-        p = await asyncio.to_thread(fetch_biquote_quote, self.primary_symbol)
+        # Fallback to REST — beklerken sembol değişirse sonuç atılır (Faz A)
+        p = await asyncio.to_thread(fetch_biquote_quote, sym)
         if p and p > 0:
-            self.fast_current_price = p
-            for tf_bars in self.cached_bars.values():
-                if tf_bars:
-                    tf_bars[-1].close = p
-                    if p > tf_bars[-1].high:
-                        tf_bars[-1].high = p
-                    elif p < tf_bars[-1].low:
-                        tf_bars[-1].low = p
-            self.last_update_time = datetime.now(timezone.utc)
-        return self.fast_current_price
+            self._apply_primary_price(sym, p)
+        return self.fast_current_price if self._norm(self.fast_price_symbol) == self._norm(self.primary_symbol) else None
 
     async def update_all_timeframes(self):
         target_count = max(50, min(500, int(getattr(self, "chart_candle_limit", 200) or 200)))
+        sym = self.primary_symbol
         # 1. Fetch live bars for primary symbol across H4, H1, M15
         for tf in [TimeFrame.H4, TimeFrame.H1, TimeFrame.M15]:
-            bars = await asyncio.to_thread(fetch_biquote_bars, self.primary_symbol, tf, target_count)
+            bars = await asyncio.to_thread(fetch_biquote_bars, sym, tf, target_count)
             if bars:
-                bars = await asyncio.to_thread(_prepend_biquote_archive_bars, self.primary_symbol, tf, bars, target_count)
+                bars = await asyncio.to_thread(_prepend_biquote_archive_bars, sym, tf, bars, target_count)
+                if self.primary_symbol != sym:
+                    return   # Faz A: beklerken Kokpit sembolü değişti; eski sembolün barları yazılmaz
                 self.cached_bars[tf] = bars
 
         # 2. Fetch live DXY bars for SMT
         dxy_bars = await asyncio.to_thread(fetch_biquote_bars, self.benchmark_symbol, TimeFrame.H1, 30)
+        if self.primary_symbol != sym:
+            return   # Faz A: yapı/rejim hesabı yeni sembolün kendi yenilemesinde yapılır
 
         # 3. Compute Real SMC structures on H1 bars
         h1_bars = self.cached_bars.get(TimeFrame.H1, [])

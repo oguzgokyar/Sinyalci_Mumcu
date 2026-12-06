@@ -617,10 +617,13 @@ class AutopilotEngine:
                     if p and p > 0:
                         return float(p)
 
-        # 2. LiveEngine fast current price (if symbol matches)
-        if hasattr(self, "live_engine") and self.live_engine:
-            if self.live_engine.primary_symbol == sym and self.live_engine.fast_current_price:
-                return float(self.live_engine.fast_current_price)
+        # 2. LiveEngine fast current price — yalnız fiyatın etiketi istenen sembolse (Faz A: Kokpit sembol
+        #    değişimi sırasında başka sembolün fiyatı buraya sızamaz; etiketsiz değer kullanılmaz)
+        le = getattr(self, "live_engine", None)
+        if le is not None and getattr(le, "fast_current_price", None):
+            tag = str(getattr(le, "fast_price_symbol", None) or "").upper()
+            if tag and SYMBOL_ALIAS_MAP.get(tag, tag) == api_sym:
+                return float(le.fast_current_price)
 
         # 3. Direct fast snapshot REST
         fast_p = fetch_biquote_quote(sym)
