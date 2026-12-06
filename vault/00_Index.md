@@ -36,6 +36,7 @@ tags: [index, mimari, smc, forex, emtia]
 - [[03_AI_ve_Filtreler/Basari_Artirma_ve_SMT_Korelasyonu]] — SMT Divergence (EURUSD/DXY, XAUUSD/US10Y), CME vadeli veri, kısıtlılıklar ve altın denge formülü.
 
 ## 04. Geliştirme Hafızası & Metodoloji Sentezi
+- [[04_Gelisme_ve_Hafiza/Fiyat_Guvenligi_Sembol_Yarisi_2026-12-06]] — Faz A: Kokpit sembol değişimi sırasında başka sembolün fiyatı `fast_current_price`'a sızıp açık pozisyonu yanlış `SL_HIT` ile kapatabiliyordu; sembol etiketi + `await` sonrası kontrol + `get_realtime_price` 2. katman etiket şartı; 669 pytest, canlı CDP PASS.
 - [[04_Gelisme_ve_Hafiza/Kokpit_Analizler_Kaldirma_ve_Ayarlar_Alt_Sayfalari_2026-12-06]] — Kokpit `Analizler` alt sekmesi + `/cockpit/analytics` kaldırıldı (Sinyaller yerini aldı; `activeCockpitSubtab` tuzağı kapatıldı); Ayarlar sol menü + `Sistem` / `Kullanıcı` / `Admin` alt sayfaları, bağlı olmayan alan rozetleri; 661 pytest + 40 Node, CDP PASS.
 - [[04_Gelisme_ve_Hafiza/Backtest_Haber_Ve_Seans_Denetimi_2026-12-06]] — Ücretsiz TradingView 4 yıllık takvim (`tv_4y_20261205`, 45.594 olay), ±15 dk haber/seans denetimi, H1/H4 bar-içi çizim, Lab adaptörü ve Sinyaller giriş `lot_size` görünümü; 651 pytest + 31 Node PASS.
 - [[04_Gelisme_ve_Hafiza/Grafik_Kararliligi_ve_Istek_Yarislari_2026-12-05]] — R1: son seçim kazanır, geç boş/yanlış cevap engeli, ResizeObserver grafik boyutu; 607 pytest + 24 Node, Chromium desktop/mobil PASS; motor değişmedi.

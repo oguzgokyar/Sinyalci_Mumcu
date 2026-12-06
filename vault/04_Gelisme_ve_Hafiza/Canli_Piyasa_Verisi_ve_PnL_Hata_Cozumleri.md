@@ -50,7 +50,7 @@ tags: [pnl, biquote, websocket, troubleshooting, bugfix, smc, kokpit]
 
 ### 2. Canlı Fiyat Önceliklendirme (`get_realtime_price`)
 1. **Biquote WebSocket Tick:** $\le 15$ saniye taze ise doğrudan sub-second tick kullanılır.
-2. **LiveEngine Anlık Fiyat:** Aktif parite ise motorun hafızasındaki anlık fiyat.
+2. **LiveEngine Anlık Fiyat:** Yalnız `fast_price_symbol` etiketi istenen sembolle (alias dahil) eşleşirse; etiketsiz değer kullanılmaz (06.12 Faz A, Kokpit sembol değişimi yarışı → [[04_Gelisme_ve_Hafiza/Fiyat_Guvenligi_Sembol_Yarisi_2026-12-06]]).
 3. **Biquote REST Snapshot:** Hızlı sub-second REST sorgusu.
 4. **Screener Radar Önbelleği / Giriş Fiyatı:** Fallback. Sadece gösterim içindir; karar veren çağrılar (`allow_cache=False, fallback_price=None`) bu adımları atlar → [[04_Gelisme_ve_Hafiza/Sinyal_Yasam_Dongusu_Hata_Cozumleri]].
 
