@@ -23,6 +23,7 @@ os.environ["SINYALCI_NEWS_ARCHIVE_DIR"] = str(_TMP / "news_archive")
 os.environ["SINYALCI_BT_EXPERIMENTS_DIR"] = str(_TMP / "bt_experiments")
 os.environ["SINYALCI_BT_JOBS_DIR"] = str(_TMP / "bt_jobs")
 os.environ["SINYALCI_CALENDAR_HISTORY_DIR"] = str(_TMP / "calendar_history")
+os.environ["SINYALCI_NOTES_DIR"] = str(_TMP / "notes")
 # Giriş sistemi: mevcut testler açık rotaları varsayar → kapalı; auth testleri kendi env'ini açar.
 os.environ["SINYALCI_AUTH_MODE"] = "off"
 os.environ["SINYALCI_AUTH_DB"] = str(_TMP / "auth_test.db")

@@ -13,6 +13,7 @@ tags: [index, mimari, smc, forex, emtia]
 ---
 
 ## 01. Sistem Mimarisi & Altyapı
+- [[01_Mimari/Notlar_Sayfasi_ve_Markdown_Deposu]] — Notlar: ortak sağ watchlist, başlık/içerik panelleri; data/notes Markdown CRUD, etiketler, admin/uzman yetkileri, revizyon ve atomik yazma (fast deploy ile canlı; günlük yerel yedek).
 - [[01_Mimari/Sistem_Mimarisi]] — Çoklu zaman dilimi (D1 $\to$ H4 $\to$ H1 $\to$ M15) hiyerarşisi ve genel veri akışı.
 - [[01_Mimari/Veri_ve_Depolama_Plani]] — MT5/cTrader beslemesi, Redis (hot) + QuestDB (warm) + DuckDB (cold) katmanları ve sıfır lookahead garantisi.
 - [[01_Mimari/Veri_Akisi_Gelistirme_Plani]] — Dinamik piyasa verisi, Biquote SignalR WS, NewsGuard FairEconomy takvimi ve cTrader Gateway uygulama spesifikasyonu (PRD).
@@ -36,6 +37,7 @@ tags: [index, mimari, smc, forex, emtia]
 - [[03_AI_ve_Filtreler/Basari_Artirma_ve_SMT_Korelasyonu]] — SMT Divergence (EURUSD/DXY, XAUUSD/US10Y), CME vadeli veri, kısıtlılıklar ve altın denge formülü.
 
 ## 04. Geliştirme Hafızası & Metodoloji Sentezi
+- [[04_Gelisme_ve_Hafiza/Notlar_Veri_Kaybi_ve_Istek_Yarisi_Korumalari]] — Seçim/detail kimlik uyumu, revizyon yenileme, belirsiz POST, debounce iptali, geçersiz Unicode/revizyon ve özel dosya kontrolleri; TDD RED→GREEN.
 - [[04_Gelisme_ve_Hafiza/SMC_Yapisal_Duzeltmeler_Paket_AB_2026-12-07]] — Paket A (`sweep_reversal` CHoCH/FVG 3 yapısal hata, E20 Run #47) ve Paket B (`structure_engine` / `fvg_engine` / `live_feed` lookahead, `is_swept`, başlangıç trendi, OB ters mum & `MT %50` mitigasyonu, `isOpen` filtresi).
 - [[04_Gelisme_ve_Hafiza/Ayarlar_Strateji_Sayfasi_ve_Uzman_Oturumlari_2026-12-07]] — Menü "Ayarlar"; Strateji sekmesindeki zincir ayarları Ayarlar → Strateji sayfasına (aynı ID'ler, + Haber Kalkanı, salt okunur aktif çekirdek kartı), mum sayısı Sistem'e; uzman yalnız aktif oturumlarını görür (`/me/security` giriş geçmişi admin'e); 711 pytest + 46 Node, CDP PASS.
 - [[04_Gelisme_ve_Hafiza/Uzman_Erisimi_Giris_ve_Yetki_2026-12-07]] — Panel giriş zorunlu: admin her şey, uzman yalnız admin'in seçtiği sayfaları görür (tüm yazma uçları admin); scrypt + HMAC çerez + ASGI kapı (varsayılan kapalı), WS süzgeci, giriş kaydı IP/cihaz/konum (yerel DB-IP), Ayarlar → Kullanıcı/Admin; 703 pytest, canlı 81/81.

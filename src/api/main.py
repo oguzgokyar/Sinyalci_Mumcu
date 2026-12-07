@@ -347,6 +347,8 @@ def create_app() -> FastAPI:
     app.include_router(bt_router)
     from src.api.signals_routes import signals_router
     app.include_router(signals_router)
+    from src.api.notes_routes import notes_router
+    app.include_router(notes_router)
 
     ui_dir = Path("ui")
     if ui_dir.exists():

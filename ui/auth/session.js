@@ -2,8 +2,8 @@
 // Asıl koruma sunucudadır (AuthGate); buradaki gizleme yalnız kullanıcı deneyimi içindir.
 (function () {
   const TAB_PAGE = { cockpit: 'cockpit', operations: 'operations', signals: 'signals', strategy: 'strategy',
-    knowledge: 'knowledge', btlab: 'btlab', settings: '*' };
-  const TAB_ORDER = ['cockpit', 'operations', 'signals', 'strategy', 'knowledge', 'btlab', 'settings'];
+    knowledge: 'knowledge', btlab: 'btlab', notes: 'notes', settings: '*' };
+  const TAB_ORDER = ['cockpit', 'operations', 'signals', 'strategy', 'knowledge', 'btlab', 'notes', 'settings'];
 
   // Uzmanda gizlenen yazma kontrolleri (dinamik kartlar dahil: onclick öneki ile)
   const EXPERT_HIDE = [
@@ -18,6 +18,7 @@
     '[onclick^="SignalsBtPanel.analyzeRunContext"]', '[onclick^="btLabToggleFlag"]', '[onclick^="btLabSubmit"]',
     '[onclick^="btLabHoldout"]', '[onclick^="btLabBaseRun"]',
     '#settings-nav-system', '#settings-nav-admin', '#settings-nav-strategy', '#strat-settings-link',
+    '#notes-new-btn', '#notes-edit-btn', '#notes-delete-btn', '#notes-save-btn', '#notes-cancel-btn', '#notes-tag-add-btn',
   ];
 
   const state = { me: null, ready: null };
@@ -114,14 +115,16 @@
     const orig = window.switchTab;
     if (typeof orig !== 'function' || orig.__sessionWrapped) return;
     const wrapped = function (tab) {
-      if (!canSeeTab(tab)) return;
+      if (!canSeeTab(tab)) return false;
+      const res = orig.apply(this, arguments);
+      if (res === false) return false;
       if (state.me && state.me.role !== 'admin' && state.me.auth_enabled !== false) {
         try {
           origFetch('/api/v1/me/page-open', { method: 'POST', credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ page: tab }) });
         } catch (_) { /* yoksay */ }
       }
-      return orig.apply(this, arguments);
+      return res;
     };
     wrapped.__sessionWrapped = true;
     window.switchTab = wrapped;

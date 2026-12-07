@@ -17,12 +17,14 @@ PAGES: Dict[str, Dict[str, object]] = {
     "strategy": {"label": "Strateji", "sensitive": True},
     "knowledge": {"label": "SMC Bilgi Bankası", "sensitive": False},
     "btlab": {"label": "Backtest Lab (yalnız görüntüleme)", "sensitive": True},
+    "notes": {"label": "Notlar", "sensitive": True},
 }
 
 # Arayüz sekmesi → izin anahtarı (Ayarlar her girişte açıktır; içinde uzman yalnız 'Kullanıcı' sayfasını görür)
 TAB_PAGE = {
     "cockpit": "cockpit", "operations": "operations", "signals": "signals",
     "strategy": "strategy", "knowledge": "knowledge", "btlab": "btlab",
+    "notes": "notes",
 }
 
 PUBLIC_EXACT = {"/login", "/logout", "/api/v1/auth/login", "/api/v1/health", "/favicon.ico"}
@@ -51,6 +53,7 @@ PAGE_API_MAP: Dict[str, Tuple[str, ...]] = {
     "strategy": ("/api/v1/strategy/pipeline",),   # zincir ayarları Ayarlar → Strateji'de (yalnız admin)
     "knowledge": ("/api/v1/knowledge",),
     "btlab": ("/api/v1/bt/", "/api/v1/signals-view/bt/"),
+    "notes": ("/api/v1/notes",),
 }
 
 # Ön ek eşleşmesinde istisnalar: bu yollar sayfa iznine rağmen yalnız admin

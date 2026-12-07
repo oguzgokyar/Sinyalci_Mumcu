@@ -8,8 +8,8 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
 # Uygulama Fazı ve Test Doğrulama Raporu
 
 - durum:: tamamlandi
-- toplam_test:: 720_passed
-- son_guncelleme:: 2026-12-07_smc_yapisal_duzeltmeler_paket_ab (master; 720 passed; Node 53)
+- toplam_test:: 754_passed
+- son_guncelleme:: 2026-12-07_notlar_canli (754 pytest; 79 Node, bunun 26 tanesi Notlar; fast deploy)
 - kod_kapsami:: tum_moduller_tdd_ile_dogrulandi
 - dal_smc_v2:: 515_passed (dal `smc-v2`, birleştirilmedi; +40 `test_smc_v2.py`, `test_score_symbol.py`, H4 portu, zincir giriş/R bandı testleri; `golden_cycle.json` değişmedi)
 - dal_exp_permanent_edge:: 528_passed (dal `exp/permanent-edge`, birleştirilmedi; +45 `test_market_tf.py`, `test_lot_and_atr_sl.py`, `test_chain_ab_flags.py`, `test_sweep_reversal.py`, `test_sweep_integration.py`)
@@ -44,9 +44,11 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
 6. **Backend API & Web Kokpiti (`src/api/`, `ui/`):**
    - FastAPI REST uçları (`/api/v1/strategy`, `/positions`, `/market/state`, `/screener/radar`, `/operations/summary`, izole `/api/v1/signals-view`).
    - Olay güdümlü WebSocket hub (`/ws` üzerinden `market_tick` ve `positions_tick`).
-   - TradingView Lightweight Charts grafikli, 7 sekmeli (Kokpit, İşlemler, Sinyaller, Strateji, Ayarlar, Bilgi Bankası, Backtest Lab) Web Arayüzü (`ui/index.html`, `ui/signals/*.js`, `ui/bt.js`).
+   - TradingView Lightweight Charts grafikli, 8 sekmeli (Kokpit, İşlemler, Sinyaller, Strateji, Ayarlar, Bilgi Bankası, Backtest Lab, Notlar) Web Arayüzü (`ui/index.html`, `ui/signals/*.js`, `ui/bt.js`).
 
 ## 2. Test Sonuçları
+
+> 07.12 Notlar (fast deploy, canlı): başlangıç 720 → **754 pytest passed**, mevcut 2 uyarı; ayrıca **79 Node passed** (26 Notlar + 46 grafik/UI + 7 olay bağlamı). `test_notes_store.py` 14 + `test_notes_api.py` 5 + `test_notes_edge_cases.py` 6 + `test_ui_notes_page.py` 6 + `test_ui_notes_runtime.py` 1 wrapper. Atomik UTF-8 MD CRUD, etiket/filtre/pagination, revision çakışması, auth 401/403, boyut/symlink/özel dosya güvenliği; taslak ve async yarış korumaları. İzole Chromium 1440/390: CRUD/GET readback/reload/409/dirty-watchlist/sil PASS, 0 JS exception, 0 sayfa yatay taşması. Canlı fast deploy (build yok): yerel+HTTPS admin CRUD/disk/trash, uzman GET ve yazma 403, izinsiz 403, anonim 401, 409 doğrulandı. Kalıcı Docker volume ve yerel günlük SHA-256 ZIP yedeği doğrulandı; `test_notes_backup.py` +2. Bkz. [[01_Mimari/Notlar_Sayfasi_ve_Markdown_Deposu]].
 
 > 07.12 Paket A & Paket B SMC yapısal düzeltmeler (`master`, pytest 711 → 720): +3 `tests/test_sweep_reversal.py` (`choch_ref` sweep sonrası + kırılmamış olmalı, bacak FVG `start_idx + 2` — 3/3 uygulama öncesi RED), +3 `tests/test_structure_engine.py` (swing onay gecikmesi/önek-eşdeğerlik, `is_swept` yalnız fitil süpürmesinde ve ilk kırılım `BOS`, ters-renk OB önceliği + `MT %50` mitigasyonu), +2 `tests/test_fvg_engine.py` (kesit izolasyonu + ters zaman sıralama), +1 `tests/test_live_feed_closed.py` (`update_all_timeframes` `is_open=True` mumu dışlar). V5 `journal_check` `2026-12-04` (23.435 aday) + `2026-12-06` (9.085 aday): 0 sapma. Bkz. [[04_Gelisme_ve_Hafiza/SMC_Yapisal_Duzeltmeler_Paket_AB_2026-12-07]].
 
@@ -103,10 +105,12 @@ toplam_test:: 654_passed
 > 27.11 backtest altyapısı (BT0–BT7, başka oturum) 313'e çıkardı. HistData veri kaynağı: +27 test — `tests/backtest/test_histdata.py` (form/anahtar, NY duvar saati→UTC ve DST günleri, ZIP), `test_histdata_store.py` (ay bazında kaynak seçimi, ASK'nin yalnız Dukascopy BID ile eşlenmesi, birleştirme), `test_histdata_fetch.py` (indirme planı, aya taşan saatler, parite kayması, Dukascopy iş listesi). Bkz. [[04_Gelisme_ve_Hafiza/HistData_Veri_Kaynagi_2026-11-27]].
 > 26.11 acil düzeltmeler (A1–A8): +47 test — `test_isolation.py`, `test_close_all.py`, `test_cooldown.py`, `test_breaker_recheck.py`, `test_daily_pnl.py`, `test_entry_gate.py`, `test_ob_lifecycle.py`, `test_news_service.py`. Test oturumu artık canlı DB/ayar/takvim dosyalarına dokunmaz (`tests/conftest.py`); panik testi yeniden etkin. Bkz. [[04_Gelisme_ve_Hafiza/Acil_Duzeltmeler_2026-11-26]].
 
-Tüm modüller TDD (Test-Driven Development) kırmızı-yeşil-refactor döngüsüyle doğrulanmıştır. `PYTHONPATH=. .venv/bin/pytest tests -q` ile 114 testin tamamı yeşildir (Hermes ortamında `PYTHONPATH=.` zorunlu).
+Güncel tam paket: `PYTHONPATH=. .venv/bin/pytest tests/ -q` ile **754 passed**, iki mevcut uyarı. Node alt testleri bu pytest toplamına ayrıca eklenmez (Hermes ortamında `PYTHONPATH=.` zorunlu).
 
 | Test dosyası | Kapsam | Test |
 |---|---|---|
+| `tests/test_notes_backup.py` | Aktif/trash ZIP+manifest geri yükleme doğrulaması ve symlink reddi | 2 pytest |
+| `tests/test_notes_store.py` + `test_notes_api.py` + `test_notes_edge_cases.py` + `test_ui_notes_page.py` + `test_ui_notes_runtime.py` | MD dosya CRUD/etiket/revision/atomiklik/auth/boyut/symlink/özel dosya; yerleşim, taslak ve istek yarışı | 32 pytest / 26 Node |
 | `tests/test_sweep_reversal.py` + `test_structure_engine.py` + `test_fvg_engine.py` + `test_live_feed_closed.py` (07.12 Paket A & B) | `sweep_reversal`/`sweep_anatomy` 3 yapısal CHoCH/FVG düzeltmesi, `structure_engine` onay/sweep/OB-MT/lookahead=0, `fvg_engine` sıralama/kesit ve `live_feed` `isOpen` filtresi | +9 |
 | `tests/test_auth_access.py` + `test_ui_settings_pages.py` + `ui_chart_stability.test.cjs` (07.12 Ayarlar → Strateji) | Uzman `/me/security` `logins=[]`/admin geçmişi korur, `strategy` izni ayar okumalarını açmaz, Ayarlar 4 sayfa (Strateji varsayılan), zincir akordiyonları + Haber Kalkanı Strateji'de, mum sayısı Sistem'de, Strateji sekmesi yalnız pipeline yükler, haber kaydı tam yük | +8 pytest / +5 Node |
 | `tests/backtest/test_calendar_history_provider.py` + `test_calendar_history_store.py` | TradingView ücretsiz 4 yıllık sağlayıcı sözleşmesi, 2000-satır bisect, EUR eşlemesi, tentative koruması, atomik publish, resume, `UNKNOWN` kapsam | 12 |

@@ -7,6 +7,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="/static/lightweight-charts.js"></script>
   <script src="/static/view_runtime.js"></script>
+  <link rel="stylesheet" href="/static/notes/notes.css" />
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -62,6 +63,7 @@
         <button id="nav-settings" onclick="switchTab('settings')" class="px-3 py-1.5 rounded text-gray-400 hover:text-white transition">Ayarlar</button>
         <button id="nav-knowledge" onclick="switchTab('knowledge')" class="px-3 py-1.5 rounded text-gray-400 hover:text-white transition">SMC Bilgi Bankası</button>
         <button id="nav-btlab" onclick="switchTab('btlab')" class="px-3 py-1.5 rounded text-gray-400 hover:text-white transition">Backtest Lab</button>
+        <button id="nav-notes" onclick="switchTab('notes')" class="px-3 py-1.5 rounded text-gray-400 hover:text-white transition">Notlar</button>
       </nav>
     </div>
 
@@ -1463,6 +1465,93 @@
       </section>
     </div>
   </div>
+
+  <!-- ============================================================== -->
+  <!-- SEKME 7: NOTLAR (Markdown Not Deposu)                            -->
+  <!-- ============================================================== -->
+  <div id="tab-notes" class="hidden space-y-3">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-800 pb-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <h2 class="text-sm font-bold text-gray-100">Notlar</h2>
+        <span id="notes-total-badge" class="text-[11px] px-2 py-0.5 rounded bg-dark-900 border border-gray-800 text-gray-300 font-num">0 not</span>
+        <span id="notes-malformed-badge" class="hidden text-[11px] px-2 py-0.5 rounded bg-amber-950/70 border border-amber-800 text-amber-300 font-num"></span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="notes-refresh-btn" type="button" class="px-2.5 py-1 rounded text-xs bg-dark-900 border border-gray-700 text-gray-300 hover:text-white hover:border-gray-500 transition">Yenile</button>
+        <button id="notes-new-btn" type="button" class="hidden px-3 py-1 rounded text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition">+ Yeni Not</button>
+      </div>
+    </div>
+
+    <div id="notes-workspace" class="flex flex-col md:flex-row gap-4 items-start">
+      <!-- Sol Panel: Başlık Listesi (~240px) -->
+      <aside id="notes-list-panel" class="w-full md:w-60 shrink-0 bg-dark-900 border border-gray-800 rounded-lg p-3 shadow-xl space-y-2.5">
+        <input id="notes-search-input" type="search" maxlength="200" placeholder="Başlıkta ara..." class="w-full bg-dark-950 border border-gray-800 rounded px-2.5 py-1.5 text-xs text-gray-100 placeholder-gray-500 focus:outline-none focus:border-blue-500" />
+        <select id="notes-tag-filter" aria-label="Etiket filtresi" class="w-full bg-dark-950 border border-gray-800 rounded px-2 py-1.5 text-xs text-gray-200 focus:outline-none focus:border-blue-500">
+          <option value="">Tüm etiketler</option>
+        </select>
+        <div id="notes-list-status" class="text-[11px] text-gray-400 font-num"></div>
+        <div id="notes-list-items" class="notes-list-scroll space-y-1.5"></div>
+        <div id="notes-pagination" class="hidden pt-2 border-t border-gray-800 flex items-center justify-between gap-2">
+          <button id="notes-load-more-btn" type="button" class="w-full py-1.5 rounded text-xs font-semibold bg-dark-950 border border-gray-700 text-gray-200 hover:border-blue-500 hover:text-white transition">Daha fazla yükle</button>
+        </div>
+      </aside>
+
+      <!-- Sağ Panel: Seçili Not / Editör -->
+      <section id="notes-detail-panel" class="flex-1 min-w-0 w-full bg-dark-900 border border-gray-800 rounded-lg p-4 shadow-xl space-y-3">
+        <div class="flex items-center justify-between gap-2 md:hidden">
+          <button id="notes-mobile-back-btn" type="button" class="px-2.5 py-1 rounded text-xs font-semibold bg-dark-950 border border-gray-700 text-gray-200 hover:text-white">← Listeye Dön</button>
+        </div>
+
+        <div id="notes-banner" class="hidden rounded border px-3 py-2 text-xs"></div>
+
+        <div id="notes-empty-state" class="py-12 text-center text-xs text-gray-400">
+          Bir not seçin veya yeni not oluşturun.
+        </div>
+
+        <div id="notes-read-view" class="hidden space-y-3">
+          <div class="flex flex-wrap items-start justify-between gap-2 border-b border-gray-800 pb-3">
+            <div class="min-w-0 flex-1 space-y-1">
+              <h3 id="notes-read-title" class="text-base font-bold text-gray-100 break-words"></h3>
+              <div id="notes-read-meta" class="text-[11px] text-gray-400 font-num"></div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button id="notes-edit-btn" type="button" class="hidden px-3 py-1 rounded text-xs font-semibold bg-dark-950 border border-gray-700 text-gray-200 hover:border-blue-500 hover:text-white transition">Düzenle</button>
+              <button id="notes-delete-btn" type="button" class="hidden px-3 py-1 rounded text-xs font-semibold bg-red-950/70 border border-red-800 text-red-300 hover:bg-red-900/70 hover:text-white transition">Sil</button>
+            </div>
+          </div>
+          <div id="notes-read-tags" class="flex flex-wrap gap-1.5"></div>
+          <pre id="notes-read-content" class="notes-content-pre bg-dark-950 border border-gray-800/80 rounded-md p-3 text-gray-200"></pre>
+        </div>
+
+        <div id="notes-edit-view" class="hidden space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-800 pb-2">
+            <span id="notes-edit-mode-label" class="text-xs font-bold uppercase tracking-wider text-blue-300">Not Düzenle</span>
+            <span id="notes-edit-counters" class="text-[11px] text-gray-400 font-num"></span>
+          </div>
+          <label class="block text-xs text-gray-400 space-y-1">
+            <span>Başlık</span>
+            <input id="notes-title-input" type="text" maxlength="160" placeholder="Not başlığı..." class="w-full bg-dark-950 border border-gray-800 rounded px-3 py-2 text-sm text-gray-100 focus:outline-none focus:border-blue-500" />
+          </label>
+          <div class="space-y-1.5">
+            <div class="text-xs text-gray-400">Etiketler (virgülle ayırın veya ekleyin)</div>
+            <div id="notes-edit-tags-chips" class="flex flex-wrap gap-1.5"></div>
+            <div class="flex items-center gap-2">
+              <input id="notes-tags-input" type="text" placeholder="Örn: SMC, XAUUSD, Kurulum" class="flex-1 bg-dark-950 border border-gray-800 rounded px-2.5 py-1.5 text-xs text-gray-100 focus:outline-none focus:border-blue-500" />
+              <button id="notes-tag-add-btn" type="button" class="px-2.5 py-1.5 rounded text-xs font-semibold bg-dark-950 border border-gray-700 text-gray-200 hover:border-blue-500 transition">+ Ekle</button>
+            </div>
+          </div>
+          <label class="block text-xs text-gray-400 space-y-1">
+            <span>Markdown İçerik</span>
+            <textarea id="notes-content-input" placeholder="Markdown metnini yazın..." class="notes-editor-textarea w-full bg-dark-950 border border-gray-800 rounded p-3 text-xs text-gray-100 focus:outline-none focus:border-blue-500"></textarea>
+          </label>
+          <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+            <button id="notes-cancel-btn" type="button" class="px-3 py-1.5 rounded text-xs font-semibold bg-dark-950 border border-gray-700 text-gray-300 hover:text-white transition">Vazgeç</button>
+            <button id="notes-save-btn" type="button" class="px-4 py-1.5 rounded text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition disabled:bg-gray-800 disabled:text-gray-500 disabled:cursor-not-allowed">Kaydet</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
   </main>
 </div>
 
@@ -1507,8 +1596,11 @@
 
     // Tab Switching
     function switchTab(tab) {
+      if (activeTab === 'notes' && tab !== 'notes' && window.NotesPage && typeof window.NotesPage.beforeLeave === 'function') {
+        if (!window.NotesPage.beforeLeave()) return false;
+      }
       activeTab = tab;
-      ['cockpit', 'operations', 'signals', 'strategy', 'settings', 'knowledge', 'btlab'].forEach(t => {
+      ['cockpit', 'operations', 'signals', 'strategy', 'settings', 'knowledge', 'btlab', 'notes'].forEach(t => {
         const el = document.getElementById(`tab-${t}`);
         const nav = document.getElementById(`nav-${t}`);
         if (el) el.classList.add('hidden');
@@ -1536,7 +1628,10 @@
         loadKnowledgeBase();
       } else if (tab === 'btlab') {
         if (window.loadBtLab) loadBtLab();
+      } else if (tab === 'notes') {
+        if (window.NotesPage) NotesPage.onTabActivated();
       }
+      return true;
     }
 
     function isTwoDecSymbol(sym) {
@@ -3619,8 +3714,8 @@
     }
 
     function goToCockpitSymbol(symbol) {
+      if (activeTab !== 'cockpit' && switchTab('cockpit') === false) return;
       selectSymbol(symbol);
-      switchTab('cockpit');
     }
 
     async function focusTradeChart(symbol, tf = 'M15') {
@@ -4142,5 +4237,7 @@
   <script src="/static/signals/signals_chart.js"></script>
   <script src="/static/signals/signals_inspector.js"></script>
   <script src="/static/signals/signals_page.js"></script>
+  <script src="/static/notes/notes_state.js"></script>
+  <script src="/static/notes/notes_page.js"></script>
 </body>
 </html>

@@ -1,0 +1,35 @@
+/* ui/notes/notes.css — Tüm stiller yalnız #tab-notes kapsamındadır */
+#tab-notes .notes-list-scroll {
+  max-height: calc(100vh - 280px);
+  overflow-y: auto;
+}
+
+#tab-notes .notes-content-pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
+#tab-notes .notes-editor-textarea {
+  min-height: 360px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+@media (max-width: 767px) {
+  #tab-notes.notes-mobile-detail #notes-list-panel {
+    display: none;
+  }
+
+  #tab-notes:not(.notes-mobile-detail) #notes-detail-panel {
+    display: none;
+  }
+
+  #tab-notes .notes-list-scroll {
+    max-height: 60vh;
+  }
+}
