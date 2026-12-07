@@ -81,6 +81,8 @@ def detect_fvgs(
     n = len(df)
     if n < 3:
         return []
+    if not df["timestamp"].is_sorted():
+        df = df.sort("timestamp")
 
     atr = calculate_atr(df, period=atr_period)
     fvgs: List[FVG] = []

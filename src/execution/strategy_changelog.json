@@ -1,5 +1,13 @@
 [
   {
+    "date": "2026-12-07",
+    "kind": "zincir",
+    "title": "Sweep+CHoCH yapısal referans/FVG ve Kokpit SMC görünüm düzeltmeleri",
+    "what": "Canlı karar motorunda (sweep_reversal) CHoCH referansı artık yalnızca süpürülen swing sonrasında oluşan ve önceden gövdeyle kırılmamış karşı pivotlardan seçilir; bacak FVG araması sweep mumundan önceye taşmaz (start_idx + 2). Kokpit POI/FVG kartında (structure_engine, fvg_engine, live_feed) yalnızca kapanmış mumlar işlenir, swing onayı gecikmesiz kırılmaz, is_swept yalnız fitil süpürmesinde işaretlenir, OB ters mum önceliği ve MT %50 mitigasyonu izlenir.",
+    "why": "E20 yapısal denetimi (2023-01→2026-08): süpürme öncesi veya zaten kırılmış CHoCH referansları ile sweep öncesi FVG başlangıçları elendi; 5 paritede Max DD 19.98R → 16.33R düştü, XAUUSD +0.181R → +0.282R ve GBPUSD +0.081R → +0.169R iyileşti (5 parite K8 belirsiz).",
+    "evidence": "vault/04_Gelisme_ve_Hafiza/SMC_Yapisal_Duzeltmeler_Paket_AB_2026-12-07.md"
+  },
+  {
     "date": "2026-12-02",
     "kind": "zincir",
     "title": "Sweep+CHoCH puanı = kırılım toplamı; takılma nedenleri ve elle uygulama paritesi",

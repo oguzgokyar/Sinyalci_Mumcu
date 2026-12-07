@@ -397,10 +397,11 @@ class LiveMarketEngine:
         if self.primary_symbol != sym:
             return   # Faz A: yapı/rejim hesabı yeni sembolün kendi yenilemesinde yapılır
 
-        # 3. Compute Real SMC structures on H1 bars
+        # 3. Compute Real SMC structures on CLOSED H1 bars only (no forming-bar repaint)
         h1_bars = self.cached_bars.get(TimeFrame.H1, [])
-        if len(h1_bars) >= 10:
-            df_h1 = bars_to_polars(h1_bars)
+        h1_closed = [b for b in h1_bars if not getattr(b, "is_open", False)]
+        if len(h1_closed) >= 10:
+            df_h1 = bars_to_polars(h1_closed)
             self.latest_fvgs = detect_fvgs(df_h1, symbol=self.primary_symbol, timeframe=TimeFrame.H1)
             self.latest_swings = detect_swings(df_h1, symbol=self.primary_symbol, timeframe=TimeFrame.H1, window=1)
             _, self.latest_obs = detect_structure_and_obs(df_h1, self.latest_swings, symbol=self.primary_symbol, timeframe=TimeFrame.H1)
@@ -445,7 +446,7 @@ class LiveMarketEngine:
             if not recent_swept and self.latest_obs:
                 recent_swept = any(ob.has_swept_liquidity for ob in self.latest_obs[-3:])
 
-            h4_bars = self.cached_bars.get(TimeFrame.H4, [])
+            h4_bars = [b for b in self.cached_bars.get(TimeFrame.H4, []) if not getattr(b, "is_open", False)]
             htf_trend_aligned = False
             if len(h4_bars) >= 10:
                 df_h4 = bars_to_polars(h4_bars)

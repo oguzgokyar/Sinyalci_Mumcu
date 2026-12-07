@@ -8,8 +8,8 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
 # Uygulama Fazı ve Test Doğrulama Raporu
 
 - durum:: tamamlandi
-- toplam_test:: 711_passed
-- son_guncelleme:: 2026-12-07_ayarlar_strateji_sayfasi_uzman_oturumlari (master; 711 passed; Node 46)
+- toplam_test:: 720_passed
+- son_guncelleme:: 2026-12-07_smc_yapisal_duzeltmeler_paket_ab (master; 720 passed; Node 53)
 - kod_kapsami:: tum_moduller_tdd_ile_dogrulandi
 - dal_smc_v2:: 515_passed (dal `smc-v2`, birleştirilmedi; +40 `test_smc_v2.py`, `test_score_symbol.py`, H4 portu, zincir giriş/R bandı testleri; `golden_cycle.json` değişmedi)
 - dal_exp_permanent_edge:: 528_passed (dal `exp/permanent-edge`, birleştirilmedi; +45 `test_market_tf.py`, `test_lot_and_atr_sl.py`, `test_chain_ab_flags.py`, `test_sweep_reversal.py`, `test_sweep_integration.py`)
@@ -47,6 +47,8 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
    - TradingView Lightweight Charts grafikli, 7 sekmeli (Kokpit, İşlemler, Sinyaller, Strateji, Ayarlar, Bilgi Bankası, Backtest Lab) Web Arayüzü (`ui/index.html`, `ui/signals/*.js`, `ui/bt.js`).
 
 ## 2. Test Sonuçları
+
+> 07.12 Paket A & Paket B SMC yapısal düzeltmeler (`master`, pytest 711 → 720): +3 `tests/test_sweep_reversal.py` (`choch_ref` sweep sonrası + kırılmamış olmalı, bacak FVG `start_idx + 2` — 3/3 uygulama öncesi RED), +3 `tests/test_structure_engine.py` (swing onay gecikmesi/önek-eşdeğerlik, `is_swept` yalnız fitil süpürmesinde ve ilk kırılım `BOS`, ters-renk OB önceliği + `MT %50` mitigasyonu), +2 `tests/test_fvg_engine.py` (kesit izolasyonu + ters zaman sıralama), +1 `tests/test_live_feed_closed.py` (`update_all_timeframes` `is_open=True` mumu dışlar). V5 `journal_check` `2026-12-04` (23.435 aday) + `2026-12-06` (9.085 aday): 0 sapma. Bkz. [[04_Gelisme_ve_Hafiza/SMC_Yapisal_Duzeltmeler_Paket_AB_2026-12-07]].
 
 > 07.12 Uzman erişimi — giriş, rol ve sayfa izinleri (`master` `d354317`, pytest 669 → 703): +32 `tests/test_auth_access.py` (scrypt/HMAC/kilit/son admin/şifre değişimi oturum düşürür/XFF/UA/GeoIP/her GET rotası sınıflandırılmış/her yazma ucu uzmana kapalı/WS 4401 + süzgeç/CORS joker yok/health minimal), +3 `test_ui_settings_pages.py`, Node +1 (uzman yalnız Kullanıcı sayfası); ayrıca kenar çubuğu Ayarlar'da görünür (`882af87`). Canlı: yerel + https 81/81 kontrol, CDP admin/uzman 1440+390 0 JS hatası. Bkz. [[04_Gelisme_ve_Hafiza/Uzman_Erisimi_Giris_ve_Yetki_2026-12-07]].
 
@@ -105,6 +107,7 @@ Tüm modüller TDD (Test-Driven Development) kırmızı-yeşil-refactor döngüs
 
 | Test dosyası | Kapsam | Test |
 |---|---|---|
+| `tests/test_sweep_reversal.py` + `test_structure_engine.py` + `test_fvg_engine.py` + `test_live_feed_closed.py` (07.12 Paket A & B) | `sweep_reversal`/`sweep_anatomy` 3 yapısal CHoCH/FVG düzeltmesi, `structure_engine` onay/sweep/OB-MT/lookahead=0, `fvg_engine` sıralama/kesit ve `live_feed` `isOpen` filtresi | +9 |
 | `tests/test_auth_access.py` + `test_ui_settings_pages.py` + `ui_chart_stability.test.cjs` (07.12 Ayarlar → Strateji) | Uzman `/me/security` `logins=[]`/admin geçmişi korur, `strategy` izni ayar okumalarını açmaz, Ayarlar 4 sayfa (Strateji varsayılan), zincir akordiyonları + Haber Kalkanı Strateji'de, mum sayısı Sistem'de, Strateji sekmesi yalnız pipeline yükler, haber kaydı tam yük | +8 pytest / +5 Node |
 | `tests/backtest/test_calendar_history_provider.py` + `test_calendar_history_store.py` | TradingView ücretsiz 4 yıllık sağlayıcı sözleşmesi, 2000-satır bisect, EUR eşlemesi, tentative koruması, atomik publish, resume, `UNKNOWN` kapsam | 12 |
 | `tests/backtest/test_session_context.py` + `test_trade_event_context.py` | NY DST, nakit seans vs CFD, banka tatili vs FX, koşu kuralı, ±15dk sınırlar, M1 çıkış sınır teması, union maruziyet, hafta sonu taşıma, OPEN sansürü | 17 |

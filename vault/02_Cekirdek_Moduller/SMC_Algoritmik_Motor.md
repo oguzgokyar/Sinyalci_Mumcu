@@ -33,10 +33,11 @@ Bir mumun sıradan bir hareket yerine kurumsal itki sayılması için 2 katı g�
 - **Mitigasyon:** Fiyatın MT seviyesine fitil atıp tepki vermesi.
 - **Geçersizlik (Breaker Block):** Mum gövdesinin OB seviyesini ters yönde kırması. İptal edilen blok ters yönlü direnç/destek haline gelir.
 
-### 3.1 Uygulama durumu (26.11.2026)
-- `structure_engine.detect_structure_and_obs`: OB mumundan sonra bir **gövde kapanışı** uzak kenarın ötesindeyse `invalidated=True` olur (fitil geçişi süpürmedir, geçersizlik değildir).
-- `has_swept_liquidity` / `is_extreme` artık sabit `True` değil; gerçek tespit henüz yok, varsayılan `False`.
-- Screener yalnızca geçerli OB'lere temas puanı verir ve adaya `ob_top/ob_bottom/ob_created_at` yazar. Otopilot bölge başına tek işlem açar (KV `traded_zones`, 7 gün).
+### 3.1 Uygulama durumu (07.12.2026 — Paket A & B güncellemesi)
+- `sweep_reversal.find_setup` / `sweep_anatomy.extract_sweep_geometry`: `choch_ref` artık `swp.sw_idx < s.idx < swp.idx` ve sweep öncesi gövdeyle kırılmamış olma şartını taşır; `_find_leg_fvg` `start_idx + 2`'den başlar (E20).
+- `structure_engine.detect_structure_and_obs(..., window=1)`: swing onayı `i > s.index + window` olmadan aktive edilmez (lookahead yok), `is_swept` yalnızca fitil süpürmesinde atanır, başlangıç trendi `None`, OB ters renkli mum öncelikli + tekil + `MT %50` mitigasyonlu (`ob.mitigated`), uzak kenar gövde kapanışı `invalidated=True`.
+- `fvg_engine.detect_fvgs`: zaman sıralı normalizasyon ve kesit (prefix) izolasyonu; `live_feed.update_all_timeframes` yalnız `is_open=False` kapanmış mumları işler.
+- `has_swept_liquidity` / `is_extreme` varsayılan `False` kalır. Canlı strateji çekirdeği `sweep_reversal` (`obs_count=0`) olup `structure_engine` / `fvg_engine` yalnızca Kokpit POI/FVG kartını besler.
 
 ## 4. Break of Structure (BOS) vs Change of Character (CHoCH)
 - **BOS (Trend Devamı):** Mevcut trend yönündeki bir önceki Swing High/Low seviyesinin kırılması.

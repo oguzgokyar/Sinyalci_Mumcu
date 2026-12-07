@@ -36,6 +36,7 @@ tags: [index, mimari, smc, forex, emtia]
 - [[03_AI_ve_Filtreler/Basari_Artirma_ve_SMT_Korelasyonu]] — SMT Divergence (EURUSD/DXY, XAUUSD/US10Y), CME vadeli veri, kısıtlılıklar ve altın denge formülü.
 
 ## 04. Geliştirme Hafızası & Metodoloji Sentezi
+- [[04_Gelisme_ve_Hafiza/SMC_Yapisal_Duzeltmeler_Paket_AB_2026-12-07]] — Paket A (`sweep_reversal` CHoCH/FVG 3 yapısal hata, E20 Run #47) ve Paket B (`structure_engine` / `fvg_engine` / `live_feed` lookahead, `is_swept`, başlangıç trendi, OB ters mum & `MT %50` mitigasyonu, `isOpen` filtresi).
 - [[04_Gelisme_ve_Hafiza/Ayarlar_Strateji_Sayfasi_ve_Uzman_Oturumlari_2026-12-07]] — Menü "Ayarlar"; Strateji sekmesindeki zincir ayarları Ayarlar → Strateji sayfasına (aynı ID'ler, + Haber Kalkanı, salt okunur aktif çekirdek kartı), mum sayısı Sistem'e; uzman yalnız aktif oturumlarını görür (`/me/security` giriş geçmişi admin'e); 711 pytest + 46 Node, CDP PASS.
 - [[04_Gelisme_ve_Hafiza/Uzman_Erisimi_Giris_ve_Yetki_2026-12-07]] — Panel giriş zorunlu: admin her şey, uzman yalnız admin'in seçtiği sayfaları görür (tüm yazma uçları admin); scrypt + HMAC çerez + ASGI kapı (varsayılan kapalı), WS süzgeci, giriş kaydı IP/cihaz/konum (yerel DB-IP), Ayarlar → Kullanıcı/Admin; 703 pytest, canlı 81/81.
 - [[04_Gelisme_ve_Hafiza/Fiyat_Guvenligi_Sembol_Yarisi_2026-12-06]] — Faz A: Kokpit sembol değişimi sırasında başka sembolün fiyatı `fast_current_price`'a sızıp açık pozisyonu yanlış `SL_HIT` ile kapatabiliyordu; sembol etiketi + `await` sonrası kontrol + `get_realtime_price` 2. katman etiket şartı; 669 pytest, canlı CDP PASS.

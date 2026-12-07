@@ -143,7 +143,7 @@ def detect_sweeps(bars: Sequence, sw_list: Sequence[Swing], max_lookback: int = 
 
 def _find_leg_fvg(bars: Sequence, atrs: Sequence[float], start_idx: int, end_idx: int,
                   direction: str, min_gap_atr: float) -> Optional[tuple]:
-    lo_i = max(2, start_idx)
+    lo_i = max(2, start_idx + 2)
     for k in range(end_idx, lo_i - 1, -1):
         a = atrs[k] or (bars[k].high - bars[k].low)
         if direction == "BULL":
@@ -157,6 +157,15 @@ def _find_leg_fvg(bars: Sequence, atrs: Sequence[float], start_idx: int, end_idx
                 if gap >= min_gap_atr * a:
                     return (bars[k].high, bars[k - 2].low)
     return None
+
+
+def _is_swing_broken_before(bars: Sequence, sw: Swing, before_idx: int, want: str) -> bool:
+    for m in range(sw.idx + 1, before_idx):
+        if want == "BULL" and bars[m].close > sw.price:
+            return True
+        if want == "BEAR" and bars[m].close < sw.price:
+            return True
+    return False
 
 
 def find_setup(bars: Sequence, params: Params = Params()) -> Optional[Setup]:
@@ -179,7 +188,13 @@ def find_setup(bars: Sequence, params: Params = Params()) -> Optional[Setup]:
         choch_level = None
 
         for b_idx in range(swp.idx, max_b + 1):
-            cands = [s for s in sw_list if s.kind == opp_kind and s.confirmed_idx < b_idx and s.idx < swp.idx]
+            cands = [
+                s for s in sw_list
+                if s.kind == opp_kind
+                and s.confirmed_idx < b_idx
+                and swp.sw_idx < s.idx < swp.idx
+                and not _is_swing_broken_before(bars, s, b_idx, want)
+            ]
             if not cands:
                 continue
             ref = cands[-1]

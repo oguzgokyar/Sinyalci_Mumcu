@@ -44,3 +44,26 @@ def test_fvg_detection_and_mitigation():
 
     # Bar 4 low is 1.0505, which is lower than CE (1.0515), so it should be marked mitigated!
     assert bullish_fvg.mitigated == True
+
+
+def test_fvg_prefix_no_lookahead_leak_into_earlier_slice():
+    df = create_sample_bars()
+    # At bar 2 (right as FVG completes, before bar 3/4 tap CE), FVG exists and must NOT be mitigated yet
+    fvgs_at_2 = detect_fvgs(df.slice(0, 3), symbol="EURUSD", timeframe=TimeFrame.H1, min_gap_atr_ratio=0.2)
+    assert len(fvgs_at_2) == 1
+    assert fvgs_at_2[0].mitigated is False
+
+    # Passing full df with bar 3/4 tapping CE marks it mitigated
+    fvgs_at_4 = detect_fvgs(df, symbol="EURUSD", timeframe=TimeFrame.H1, min_gap_atr_ratio=0.2)
+    assert fvgs_at_4[0].created_at == fvgs_at_2[0].created_at
+    assert fvgs_at_4[0].mitigated is True
+
+
+def test_fvg_handles_out_of_order_timestamps_and_stays_prefix_equivalent():
+    df = create_sample_bars()
+    # Reverse input df; detect_fvgs should normalize chronological order rather than miscomputing gap
+    fvgs_rev = detect_fvgs(df.reverse(), symbol="EURUSD", timeframe=TimeFrame.H1, min_gap_atr_ratio=0.2)
+    fvgs_ok = detect_fvgs(df, symbol="EURUSD", timeframe=TimeFrame.H1, min_gap_atr_ratio=0.2)
+    assert len(fvgs_rev) == len(fvgs_ok) == 1
+    assert fvgs_rev[0].bottom == pytest.approx(fvgs_ok[0].bottom)
+    assert fvgs_rev[0].top == pytest.approx(fvgs_ok[0].top)

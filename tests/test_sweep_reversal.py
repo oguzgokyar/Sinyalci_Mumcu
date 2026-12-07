@@ -99,3 +99,67 @@ def test_no_lookahead_prefix_equivalence(t):
         pre, sr.swings(pre, 2), 36
     )
     assert sr.find_setup(pre, sr.Params()) == sr.find_setup(full[: t + 1], sr.Params())
+
+
+def test_choch_ref_must_be_after_swept_swing():
+    # Swept swing (bar 6) öncesi yüksek swing (bar 2: 1.012) CHoCH referansı seçilmemeli.
+    rows = [
+        (1.000, 1.003, 0.999, 1.002),  # 0
+        (1.002, 1.006, 1.001, 1.005),  # 1
+        (1.005, 1.012, 1.004, 1.006),  # 2: eski Swing High 1.012 (bar 6'dan önce!)
+        (1.006, 1.007, 1.000, 1.001),  # 3
+        (1.001, 1.002, 0.995, 0.996),  # 4
+        (0.996, 0.998, 0.992, 0.993),  # 5
+        (0.993, 0.995, 0.990, 0.994),  # 6: Swing Low 0.990
+        (0.994, 1.000, 0.993, 0.996),  # 7: küçük hareket, swing yok
+        (0.996, 1.001, 0.994, 0.997),  # 8
+        (0.997, 1.002, 0.992, 0.993),  # 9
+        (0.993, 0.995, 0.985, 0.992),  # 10: Sweep low 0.985
+        (0.992, 1.008, 0.991, 1.007),  # 11
+        (1.007, 1.015, 1.003, 1.014),  # 12: eski bar 2'yi kırar ama sw_idx(6) sonrası karşı swing yok -> None
+    ]
+    assert sr.find_setup(mk(rows), P) is None
+
+
+def test_choch_ref_must_not_be_already_broken():
+    # Bar 7 internal high (1.005), bar 9'da onaylanır.
+    # Bar 10 gövdeyle kırar (1.006 > 1.005), bar 11 (1.007) bar 10'u ve bar 12 (1.008) bar 11'i swing olmaktan düşürür.
+    # Bar 12 (sweep_idx) 0.990'ı süpürür, FVG bar 13..15'te oluşur, bar 15 bar 7'yi kırar -> bar 7 zaten kırık olduğu için None!
+    rows = [
+        (1.000, 1.003, 0.999, 1.002),   # 0
+        (1.002, 1.006, 1.001, 1.005),   # 1
+        (1.005, 1.010, 1.004, 1.006),   # 2
+        (1.006, 1.007, 1.000, 1.001),   # 3
+        (1.001, 1.002, 0.995, 0.996),   # 4
+        (0.996, 0.998, 0.992, 0.993),   # 5
+        (0.993, 0.995, 0.990, 0.994),   # 6: Swing Low 0.990
+        (0.994, 1.005, 0.993, 1.004),   # 7: internal high 1.005
+        (1.004, 1.004, 0.996, 0.997),   # 8
+        (0.997, 1.004, 0.995, 1.003),   # 9: bar 7 onaylandı
+        (1.003, 1.0065, 1.001, 1.006),  # 10: bar 7 (1.005) gövdeyle kırıldı!
+        (1.006, 1.007, 0.993, 0.994),   # 11: high=1.007 > bar10
+        (0.994, 1.008, 0.985, 0.992),   # 12: Sweep 0.990, high=1.008 > bar11
+        (0.992, 1.000, 0.991, 0.999),   # 13: FVG bar 1 (high=1.000)
+        (0.999, 1.004, 0.998, 1.0035),  # 14: FVG bar 2 (close > 1.000)
+        (1.0035, 1.009, 1.002, 1.008),  # 15: FVG bar 3 (low=1.002 > 1.000) + bar 7 (1.005) kırılımı
+    ]
+    assert sr.find_setup(mk(rows), P) is None
+
+
+def test_leg_fvg_cannot_start_before_sweep_bar():
+    # FVG bar 9-10-11 (k=11 -> k-2=9 < sweep_idx=10) kabul edilmemeli; sadece sweep_idx..choch_idx içi sayılmalı.
+    rows = [
+        (1.000, 1.003, 0.999, 1.002),  # 0
+        (1.002, 1.006, 1.001, 1.005),  # 1
+        (1.005, 1.010, 1.004, 1.006),  # 2
+        (1.006, 1.007, 1.000, 1.001),  # 3
+        (1.001, 1.002, 0.995, 0.996),  # 4
+        (0.996, 0.998, 0.992, 0.993),  # 5
+        (0.993, 0.995, 0.990, 0.994),  # 6: Swing Low 0.990
+        (0.994, 1.008, 0.993, 1.007),  # 7: internal high 1.008
+        (1.007, 1.007, 0.996, 0.997),  # 8
+        (0.997, 0.9975, 0.992, 0.993), # 9: high=0.9975
+        (0.993, 0.999, 0.985, 0.998),  # 10: Sweep low 0.985, close=0.998 > 0.9975
+        (0.998, 1.011, 0.9985, 1.010), # 11: low=0.9985 > bar9.high(0.9975) -> FVG 9..11 (k=11), CHoCH close 1.010 > 1.008
+    ]
+    assert sr.find_setup(mk(rows), P) is None
