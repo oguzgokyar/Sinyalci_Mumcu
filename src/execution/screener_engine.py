@@ -100,7 +100,8 @@ def score_bars(ticker: str, bars: List[OHLCVBar], timeframe: TimeFrame = TimeFra
         px = float(live_price) if (live_price is not None and live_price > 0) else float(c_bars[-1].close)
         closes = [b.close for b in c_bars]
         techs = calculate_technicals(closes)
-        p = sr.Params(r_min_atr=exp_cfg.r_min_atr, r_max_atr=exp_cfg.r_max_atr)
+        p = sr.Params(r_min_atr=exp_cfg.r_min_atr, r_max_atr=exp_cfg.r_max_atr,
+                      fvg_after_choch=bool(getattr(exp_cfg, "fvg_after_choch", False)))
         ev = sr.evaluate(c_bars, live_price=px, params=p, entry_mode=exp_cfg.entry_mode)
         ok = ev.code is None and ev.direction in ("BUY", "SELL")
         # Puan = kırılımın toplamı (tek kaynak): NO_DATA/NO_ZONE 0, WAIT_ZONE 40, R_BAND 60, hazır 85

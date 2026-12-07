@@ -336,7 +336,8 @@ def _verify_trade_truth(
     buy = str(trade["direction"]).upper() in ("BUY", "BULLISH")
 
     # 1. Lookahead=0 kurulum denetimi — koşunun KENDİ r_min/r_max/entry_mode değerleriyle
-    p = sr.Params(r_min_atr=float(cfg["r_min_atr"]), r_max_atr=float(cfg["r_max_atr"]))
+    p = sr.Params(r_min_atr=float(cfg["r_min_atr"]), r_max_atr=float(cfg["r_max_atr"]),
+                  fvg_after_choch=bool(cfg.get("fvg_after_choch", False)))
     ev = sr.evaluate(h1_until_entry, entry_px, params=p, entry_mode=str(cfg["entry_mode"]))
     setup_ok = ev.code is None
 
@@ -499,7 +500,8 @@ def build_backtest_trade_detail(
 
     # Yapısal geometri YALNIZCA giriş anındaki kapanmış H1 mumlarıyla (lookahead=0)
     h1_until_entry = market.bars(sym, et, limit=100, include_forming=False)
-    params = sr.Params(r_min_atr=float(cfg["r_min_atr"]), r_max_atr=float(cfg["r_max_atr"]))
+    params = sr.Params(r_min_atr=float(cfg["r_min_atr"]), r_max_atr=float(cfg["r_max_atr"]),
+                       fvg_after_choch=bool(cfg.get("fvg_after_choch", False)))
     entry_px = float(trade["entry_price"])
     sl_px = float(trade["stop_loss"])
     tp1_px = float(trade["take_profit"])

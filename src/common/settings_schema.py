@@ -245,3 +245,4 @@ class ChainExperimentConfig(BaseModel):
     block_hours_utc: List[int] = Field(default_factory=list)
     max_trades_per_symbol_day: Optional[int] = None
     entry_mode: Literal["confirm", "retest"] = "confirm"
+    fvg_after_choch: bool = False  # E21: FVG'nin 3. mumu CHoCH'ten sonra kapanabilir (varsayılan = canlı davranış)

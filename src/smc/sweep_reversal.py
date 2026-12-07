@@ -18,6 +18,10 @@ class Params:
     r_max_atr: float = 3.0
     atr_period: int = 14
     min_bars: int = 40
+    # E21 (Lab adayı, varsayılan KAPALI = bugünkü canlı davranış): FVG'nin 3. mumu CHoCH mumundan
+    # SONRA kapanabilir (ICT: displacement/MSS mumu FVG'nin ORTA mumudur). Giriş tetikleyicisi
+    # FVG'yi tamamlayan mumun kapanışıdır; retest modunda "dokunuş" FVG tamamlandıktan sonra aranır.
+    fvg_after_choch: bool = False
 
 
 @dataclass(frozen=True)
@@ -51,6 +55,7 @@ class Setup:
     fvg_top: float
     atr14: float
     sl: float
+    fvg_end_idx: int = -1  # FVG'yi tamamlayan (3.) mumun indeksi; -1 = bilinmiyor
 
 
 @dataclass(frozen=True)
@@ -141,8 +146,9 @@ def detect_sweeps(bars: Sequence, sw_list: Sequence[Swing], max_lookback: int = 
     return out
 
 
-def _find_leg_fvg(bars: Sequence, atrs: Sequence[float], start_idx: int, end_idx: int,
-                  direction: str, min_gap_atr: float) -> Optional[tuple]:
+def _find_leg_fvg_k(bars: Sequence, atrs: Sequence[float], start_idx: int, end_idx: int,
+                    direction: str, min_gap_atr: float) -> Optional[tuple]:
+    """(alt, üst, k) — k FVG'yi tamamlayan 3. mumun indeksi."""
     lo_i = max(2, start_idx + 2)
     for k in range(end_idx, lo_i - 1, -1):
         a = atrs[k] or (bars[k].high - bars[k].low)
@@ -150,13 +156,19 @@ def _find_leg_fvg(bars: Sequence, atrs: Sequence[float], start_idx: int, end_idx
             if bars[k].low > bars[k - 2].high and bars[k - 1].close > bars[k - 2].high:
                 gap = bars[k].low - bars[k - 2].high
                 if gap >= min_gap_atr * a:
-                    return (bars[k - 2].high, bars[k].low)
+                    return (bars[k - 2].high, bars[k].low, k)
         else:
             if bars[k].high < bars[k - 2].low and bars[k - 1].close < bars[k - 2].low:
                 gap = bars[k - 2].low - bars[k].high
                 if gap >= min_gap_atr * a:
-                    return (bars[k].high, bars[k - 2].low)
+                    return (bars[k].high, bars[k - 2].low, k)
     return None
+
+
+def _find_leg_fvg(bars: Sequence, atrs: Sequence[float], start_idx: int, end_idx: int,
+                  direction: str, min_gap_atr: float) -> Optional[tuple]:
+    r = _find_leg_fvg_k(bars, atrs, start_idx, end_idx, direction, min_gap_atr)
+    return (r[0], r[1]) if r else None
 
 
 def _is_swing_broken_before(bars: Sequence, sw: Swing, before_idx: int, want: str) -> bool:
@@ -207,7 +219,11 @@ def find_setup(bars: Sequence, params: Params = Params()) -> Optional[Setup]:
         if choch_idx is None or choch_level is None:
             continue
 
-        fvg = _find_leg_fvg(bars, atrs, swp.idx, choch_idx, want, params.fvg_min_gap_atr)
+        fvg = _find_leg_fvg_k(bars, atrs, swp.idx, choch_idx, want, params.fvg_min_gap_atr)
+        if fvg is None and params.fvg_after_choch and choch_idx + 1 <= n - 1:
+            # Önce eski kural (üstteki çağrı) denenir; yalnız o başarısızsa CHoCH'ten sonraki
+            # TEK mum (3. mum = choch_idx+1, kapanmış) kabul edilir → eski kurulumlar değişmez.
+            fvg = _find_leg_fvg_k(bars, atrs, swp.idx, choch_idx + 1, want, params.fvg_min_gap_atr)
         if fvg is None:
             continue
 
@@ -236,6 +252,7 @@ def find_setup(bars: Sequence, params: Params = Params()) -> Optional[Setup]:
             fvg_top=fvg[1],
             atr14=atr_now,
             sl=sl,
+            fvg_end_idx=fvg[2],
         )
     return None
 
@@ -249,12 +266,15 @@ def evaluate(bars: Sequence, live_price: float, params: Params = Params(), entry
         return EvalResult("NO_ZONE", None, None, atr_now, None, None, None, "Sweep+CHoCH kurulumu yok")
 
     n = len(bars)
+    # Tetik mumu: eski kurulumlarda CHoCH mumu (fvg_end_idx <= choch_idx); E21'de FVG'yi
+    # CHoCH'ten sonra tamamlayan mum. max() eski davranışı birebir korur.
+    trigger_idx = max(setup.choch_idx, setup.fvg_end_idx)
     if entry_mode == "confirm":
-        if setup.choch_idx != n - 1:
+        if trigger_idx != n - 1:
             return EvalResult("WAIT_ZONE", None, setup.sl, setup.atr14, setup.fvg_bottom, setup.fvg_top, setup.sweep_time,
                               "CHoCH teyit mumu kapandı/eski")
     else:
-        touched = any(bars[j].low <= setup.fvg_top and bars[j].high >= setup.fvg_bottom for j in range(setup.choch_idx + 1, n))
+        touched = any(bars[j].low <= setup.fvg_top and bars[j].high >= setup.fvg_bottom for j in range(trigger_idx + 1, n))
         if touched or not (setup.fvg_bottom <= live_price <= setup.fvg_top):
             return EvalResult("WAIT_ZONE", None, setup.sl, setup.atr14, setup.fvg_bottom, setup.fvg_top, setup.sweep_time,
                               "Dönüş FVG bölgesi bekleniyor")
