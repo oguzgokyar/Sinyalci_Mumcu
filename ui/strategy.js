@@ -117,6 +117,7 @@
       lastPipeline = d;
       renderStages(d); renderSymbols(d); renderFunnel(d); renderRecent(d); renderChanges(d);
       if (window.renderStrategyGuide) window.renderStrategyGuide(d);
+      if (window.renderStrategyCoreCard) window.renderStrategyCoreCard(d);   // Ayarlar → Strateji çekirdek kartı (aynı fetch)
       const up = document.getElementById('strat-chain-updated');
       if (up) up.innerText = `Güncellendi ${fmtTime(new Date().toISOString())} · Otopilot ${d.autopilot_enabled ? 'açık' : 'kapalı'}`;
       updateChainBadge();

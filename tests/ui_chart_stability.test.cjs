@@ -650,3 +650,45 @@ test('admin user page keeps login history card', async () => {
   assert.match(root.innerHTML, /Aktif oturumlarım/);
   assert.match(root.innerHTML, /Giriş geçmişim/);
 });
+
+test('strategy settings page runs each chain loader once, fills news minutes, core card escapes', async () => {
+  const e = environment(); const calls = []; const tabs = [];
+  for (const f of ['loadWatchlistCheckboxes', 'loadSignalLifecycleSettings', 'loadMarketCalendar', 'loadStrategyPipeline'])
+    e.ctx[f] = () => calls.push(f);
+  e.ctx.fetch = async () => ({ ok: true, status: 200, json: async () => ({ shields: { news_blackout_before_min: 60, news_blackout_after_min: 20 } }) });
+  e.load('ui/settings/strategy_settings.js');
+  e.ctx.loadStrategySettingsPage(); await settle();
+  assert.equal(JSON.stringify(calls), JSON.stringify(['loadWatchlistCheckboxes', 'loadSignalLifecycleSettings', 'loadMarketCalendar', 'loadStrategyPipeline']));
+  assert.equal(String(e.node('set-news-before').value), '60');
+  assert.equal(String(e.node('set-news-after').value), '20');
+  e.ctx.renderStrategyCoreCard({ params: { strategy_core: 'sweep_reversal', r_min_atr: 1, r_max_atr: 4.5, sl_mode: 'structural',
+    entry_mode: 'confirm', lot_mode: 'risk_pct', tp_r: 2, closed_only: true } });
+  const html = e.node('strat-core-card').innerHTML;
+  assert.match(html, /Sweep\+CHoCH/); assert.match(html, /1–4\.5 ATR/); assert.match(html, /TP 2R/);
+  e.ctx.renderStrategyCoreCard({ params: { strategy_core: '<img src=x>' } });
+  assert.doesNotMatch(e.node('strat-core-card').innerHTML, /<img/);
+  e.ctx.switchTab = t => tabs.push(`${t}:${e.ctx.activeSettingsPage}`);
+  e.ctx.goToStrategySettings();
+  assert.equal(JSON.stringify(tabs), JSON.stringify(['settings:strategy']));
+});
+
+test('news blackout save sends full settings payload with only shields changed and validates range', async () => {
+  const e = environment(); const sent = [];
+  e.ctx.alert = () => {};
+  e.ctx.fetch = async (url, opts) => {
+    if (opts && opts.method === 'PUT') { const b = JSON.parse(opts.body); sent.push(b); return { ok: true, status: 200, json: async () => ({ settings: b }) }; }
+    return { ok: true, status: 200, json: async () => ({ broker: { broker_type: 'PAPER' }, notifications: { telegram_chat_id: '42' },
+      shields: { news_blackout_before_min: 45, news_blackout_after_min: 15 } }) };
+  };
+  e.load('ui/settings/strategy_settings.js');
+  e.node('set-news-before').value = '60'; e.node('set-news-after').value = '20';
+  await e.ctx.saveNewsBlackout();
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].broker.broker_type, 'PAPER');
+  assert.equal(sent[0].notifications.telegram_chat_id, '42');
+  assert.equal(sent[0].shields.news_blackout_before_min, 60);
+  assert.equal(sent[0].shields.news_blackout_after_min, 20);
+  e.node('set-news-before').value = '5';           // ShieldsConfig: before 15–120 → gönderilmez
+  await e.ctx.saveNewsBlackout();
+  assert.equal(sent.length, 1);
+});
