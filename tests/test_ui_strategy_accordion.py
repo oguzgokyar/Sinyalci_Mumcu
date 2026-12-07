@@ -56,6 +56,7 @@ STRATEGY_ACCORDION_SECTIONS = [
     "strat-acc-watchlist",
     "strat-acc-circuit",
     "strat-acc-mcal",
+    "strat-acc-news",
 ]
 
 

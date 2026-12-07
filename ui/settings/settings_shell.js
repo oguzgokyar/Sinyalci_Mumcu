@@ -1,14 +1,18 @@
-// ui/settings/settings_shell.js — Ayarlar sekmesi kabuğu: sol menü + Sistem / Kullanıcı / Admin alt sayfaları
+// ui/settings/settings_shell.js — Ayarlar sekmesi kabuğu: sol menü + Strateji / Sistem / Kullanıcı / Admin alt sayfaları
 // Yalnız açık sayfanın verisi yüklenir; arka planda yoklama (polling) yoktur.
 (function () {
-  const PAGES = ['system', 'user', 'admin'];
+  const PAGES = ['strategy', 'system', 'user', 'admin'];
   const STORAGE_KEY = 'sinyalci.settingsPage';
   const ACTIVE_CLS = 'settings-nav-btn shrink-0 md:w-full flex items-center gap-2 px-3 py-2 rounded text-xs font-bold text-white bg-blue-600 transition text-left';
   const IDLE_CLS = 'settings-nav-btn shrink-0 md:w-full flex items-center gap-2 px-3 py-2 rounded text-xs font-semibold text-gray-400 hover:text-white hover:bg-dark-800 transition text-left';
 
   // Sayfa açıldığında çağrılacak yükleyiciler (Kullanıcı/Admin giriş sistemiyle dolar)
   const loaders = {
-    system: () => { if (typeof window.loadSettingsForForm === 'function') window.loadSettingsForForm(); },
+    strategy: () => { if (typeof window.loadStrategySettingsPage === 'function') window.loadStrategySettingsPage(); },
+    system: () => {
+      if (typeof window.loadSettingsForForm === 'function') window.loadSettingsForForm();
+      if (typeof window.loadChartDisplayConfig === 'function') window.loadChartDisplayConfig();
+    },
     user: () => { if (typeof window.loadSettingsUserPage === 'function') window.loadSettingsUserPage(); },
     admin: () => { if (typeof window.loadSettingsAdminPage === 'function') window.loadSettingsAdminPage(); },
   };
@@ -50,7 +54,7 @@
 
   // Ayarlar sekmesi her açıldığında: son seçilen sayfayı göster ve yalnız onu yükle
   function onSettingsTabActivated() {
-    return switchSettingsPage(window.activeSettingsPage || readStored() || 'system');
+    return switchSettingsPage(window.activeSettingsPage || readStored() || 'strategy');
   }
 
   window.SETTINGS_PAGES = PAGES;

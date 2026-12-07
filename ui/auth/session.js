@@ -12,12 +12,12 @@
     '[onclick^="saveWalletConfig"]', '[onclick^="resetWalletBalance"]', '[onclick^="saveSignalLifecycleSettings"]',
     '[onclick^="saveChartDisplayConfig"]', '[onclick^="saveCircuitConfig"]', '[onclick^="toggleCircuitOverride"]',
     '[onclick^="addNewWatchlistSymbol"]', '[onclick^="removeWatchlistSymbol"]', '[onclick^="clearSigTtl"]',
-    '[onclick^="applySignalLifecyclePreset"]', '[onclick^="setChartCountPreset"]',
+    '[onclick^="applySignalLifecyclePreset"]', '[onclick^="setChartCountPreset"]', '[onclick^="saveNewsBlackout"]',
     '[onclick^="executeSignalManually"]', '[onclick^="dismissSignal"]', '[onclick^="closeSinglePosition"]',
     '[onclick^="SignalsPage.executeSelected"]', '[onclick^="SignalsPage.dismissSelected"]', '[onclick^="SignalsPage.closeTrade"]',
     '[onclick^="SignalsBtPanel.analyzeRunContext"]', '[onclick^="btLabToggleFlag"]', '[onclick^="btLabSubmit"]',
     '[onclick^="btLabHoldout"]', '[onclick^="btLabBaseRun"]',
-    '#settings-nav-system', '#settings-nav-admin',
+    '#settings-nav-system', '#settings-nav-admin', '#settings-nav-strategy', '#strat-settings-link',
   ];
 
   const state = { me: null, ready: null };
@@ -92,7 +92,7 @@
     if (!me) return;
     document.body.classList.toggle('role-expert', me.role !== 'admin');
     document.body.classList.toggle('role-admin', me.role === 'admin');
-    window.SETTINGS_ALLOWED_PAGES = me.role === 'admin' ? ['system', 'user', 'admin'] : ['user'];
+    window.SETTINGS_ALLOWED_PAGES = me.role === 'admin' ? ['strategy', 'system', 'user', 'admin'] : ['user'];
     TAB_ORDER.forEach(tab => {
       const btn = document.getElementById(`nav-${tab}`);
       if (btn) btn.style.display = canSeeTab(tab) ? '' : 'none';

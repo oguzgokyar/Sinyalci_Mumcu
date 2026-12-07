@@ -540,7 +540,7 @@
         <button id="strat-subtab-btn-summary" type="button" onclick="switchStrategySubtab('summary')" class="px-3 py-1.5 rounded text-xs font-bold bg-blue-600 text-white transition">Özet</button>
         <button id="strat-subtab-btn-guide" type="button" onclick="switchStrategySubtab('guide')" class="px-3 py-1.5 rounded text-xs font-semibold text-gray-400 hover:text-white transition">Grafik</button>
       </div>
-      <span class="text-[11px] text-gray-400 px-2 hidden sm:inline">Canlı karar zinciri &amp; ayarlar / Görsel strateji rehberi</span>
+      <span class="text-[11px] text-gray-400 px-2 hidden sm:inline">Canlı karar zinciri / Görsel strateji rehberi</span>
     </div>
 
     <div id="strat-subtab-summary" class="space-y-4">
@@ -586,33 +586,60 @@
       </div>
     </div>
 
-    <!-- Strateji ayarları (yalnızca zincire bağlı olanlar) -->
-    <div class="grid grid-cols-1 gap-4">
-      <!-- Strategy Settings Form (1 col) - Accordion Mode -->
-      <div class="bg-dark-900 border border-gray-800 rounded-lg p-4 shadow-xl space-y-3">
-        <!-- Strategy Accordion Header with Controls -->
-        <div class="flex flex-wrap items-center justify-between border-b border-gray-800 pb-2.5 gap-2">
+    <!-- Zincir ayarları Ayarlar → Strateji sayfasına taşındı (ui/settings/strategy_settings.js) -->
+    <div id="strat-settings-link" class="bg-dark-900 border border-gray-800 rounded p-3 shadow flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-400">
+      <span>Kasa &amp; risk, devre kesici, sinyal ömrü, pariteler, piyasa takvimi ve haber kalkanı ayarları <b class="text-gray-200">Ayarlar › Strateji</b> sayfasında.</span>
+      <button type="button" onclick="goToStrategySettings()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold px-3 py-1 rounded text-[11px] transition whitespace-nowrap">Ayarlara git →</button>
+    </div>
+    </div><!-- /#strat-subtab-summary -->
+
+    <div id="strat-subtab-guide" class="hidden space-y-4"></div>
+  </div>
+
+  <!-- ============================================================== -->
+  <!-- SEKME 3: AYARLAR (Strateji / Sistem / Kullanıcı / Admin)          -->
+  <!-- ============================================================== -->
+  <div id="tab-settings" class="hidden">
+    <!-- Ayarlar kabuğu: sol menü (Strateji / Sistem / Kullanıcı / Admin) + sayfa içeriği — ui/settings/settings_shell.js -->
+    <div class="flex flex-col md:flex-row gap-4 items-start">
+      <nav id="settings-nav" aria-label="Ayarlar sayfaları" class="w-full md:w-48 shrink-0 bg-dark-900 border border-gray-800 rounded-lg p-1.5 shadow-xl md:sticky md:top-4">
+        <div class="hidden md:block px-2 pt-1 pb-2 text-[10px] font-bold text-gray-500 uppercase tracking-wider">Ayarlar</div>
+        <div class="flex flex-row md:flex-col gap-1 overflow-x-auto no-scrollbar">
+          <button id="settings-nav-strategy" type="button" onclick="switchSettingsPage('strategy')" data-settings-page="strategy" aria-current="page" class="settings-nav-btn shrink-0 md:w-full flex items-center gap-2 px-3 py-2 rounded text-xs font-bold text-white bg-blue-600 transition text-left">
+            <span aria-hidden="true">🎯</span><span>Strateji</span>
+          </button>
+          <button id="settings-nav-system" type="button" onclick="switchSettingsPage('system')" data-settings-page="system" class="settings-nav-btn shrink-0 md:w-full flex items-center gap-2 px-3 py-2 rounded text-xs font-semibold text-gray-400 hover:text-white hover:bg-dark-800 transition text-left">
+            <span aria-hidden="true">⚙</span><span>Sistem</span>
+          </button>
+          <button id="settings-nav-user" type="button" onclick="switchSettingsPage('user')" data-settings-page="user" class="settings-nav-btn shrink-0 md:w-full flex items-center gap-2 px-3 py-2 rounded text-xs font-semibold text-gray-400 hover:text-white hover:bg-dark-800 transition text-left">
+            <span aria-hidden="true">👤</span><span>Kullanıcı</span>
+          </button>
+          <button id="settings-nav-admin" type="button" onclick="switchSettingsPage('admin')" data-settings-page="admin" class="settings-nav-btn shrink-0 md:w-full flex items-center gap-2 px-3 py-2 rounded text-xs font-semibold text-gray-400 hover:text-white hover:bg-dark-800 transition text-left">
+            <span aria-hidden="true">🛡</span><span>Admin</span>
+          </button>
+        </div>
+      </nav>
+
+      <div id="settings-content" class="flex-1 min-w-0 w-full">
+        <!-- Sayfa: Strateji (zincirin canlıya bağlı ayarları; ID'ler Strateji sekmesinden taşındı — ui/settings/strategy_settings.js) -->
+        <section id="settings-page-strategy" data-settings-section="strategy" class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between border-b border-gray-800 pb-2 gap-2">
           <div>
-            <h3 class="text-xs font-bold uppercase tracking-wider text-gray-200 flex items-center gap-2">
-              <span>Zincir Ayarları</span>
-              <span class="text-[10px] text-blue-400 font-normal bg-blue-950 border border-blue-800 px-1.5 py-0.2 rounded font-sans">Canlı Hot-Reload</span>
-            </h3>
-            <p class="text-[11px] text-gray-400">Zincirin canlıya bağlı ayarları: kasa ve risk, sinyal ömrü, pariteler, devre kesici, piyasa takvimi.</p>
+            <h2 class="text-sm font-bold text-gray-100 flex items-center gap-2">
+              <span>Strateji Ayarları</span>
+              <span class="text-[10px] text-blue-400 font-normal bg-blue-950 border border-blue-800 px-1.5 py-0.5 rounded">Canlı Hot-Reload</span>
+            </h2>
+            <p class="text-xs text-gray-400">Karar zincirinin canlıya bağlı ayarları: kasa ve risk, devre kesici, sinyal ömrü, pariteler, piyasa takvimi, haber kalkanı. Kayıt canlı motora anında uygulanır.</p>
           </div>
-          <div class="flex items-center gap-1.5">
-            <button type="button" onclick="toggleAllStrategyAccordions(true)" class="bg-dark-950 hover:bg-dark-800 border border-gray-800 text-gray-300 px-2 py-1 rounded text-[11px] transition">
-              Hepsini Aç
-            </button>
-            <button type="button" onclick="toggleAllStrategyAccordions(false)" class="bg-dark-950 hover:bg-dark-800 border border-gray-800 text-gray-300 px-2 py-1 rounded text-[11px] transition">
-              Hepsini Kapat
-            </button>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="toggleAllStrategyAccordions(true)" class="bg-dark-800 hover:bg-dark-700 border border-gray-700 text-gray-300 px-2.5 py-1.5 rounded text-xs transition">Hepsini Aç</button>
+            <button type="button" onclick="toggleAllStrategyAccordions(false)" class="bg-dark-800 hover:bg-dark-700 border border-gray-700 text-gray-300 px-2.5 py-1.5 rounded text-xs transition">Hepsini Kapat</button>
           </div>
         </div>
-
-        <!-- Strategy Accordion Stack -->
+        <!-- Aktif çekirdek (salt okunur): /api/v1/strategy/pipeline params — renderStrategyCoreCard -->
+        <div id="strat-core-card" class="bg-dark-900 border border-gray-800 rounded-lg p-3 text-[11px] text-gray-300 font-num">Aktif çekirdek yükleniyor...</div>
         <div class="space-y-2.5 text-xs">
-
-          <!-- Accordion 2: Sanal Kasa & Devre Kesici -->
+          <!-- Strateji 1: Sanal Kasa & Risk -->
           <div class="bg-dark-950/80 border border-gray-800 rounded-lg overflow-hidden shadow transition-all">
             <div onclick="toggleStrategyAccordion('strat-acc-wallet', event)" class="flex justify-between items-center p-3 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
               <div class="flex items-center gap-2">
@@ -656,14 +683,64 @@
             </div>
           </div>
 
-          <!-- Accordion 3: Sinyal Yaşam Döngüsü (TTL) -->
+          <!-- Strateji 2: Devre Kesici & Günlük Limit -->
+          <div class="bg-dark-950/80 border border-gray-800 rounded-lg overflow-hidden shadow transition-all">
+            <div onclick="toggleStrategyAccordion('strat-acc-circuit', event)" class="flex justify-between items-center p-3 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
+              <div class="flex items-center gap-2">
+                <svg id="strat-acc-circuit-chevron" class="w-4 h-4 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                </svg>
+                <span class="font-bold text-gray-200 text-xs">2. Devre Kesici & Günlük Limit</span>
+              </div>
+              <span id="circuit-status-badge" class="text-[10px] text-gray-400 font-mono bg-dark-950 px-1.5 py-0.5 rounded border border-gray-800">-</span>
+            </div>
+            <div id="strat-acc-circuit-body" class="hidden p-3.5 border-t border-gray-800/70 bg-dark-950/40 space-y-2.5">
+              <div id="circuit-live-state" class="text-[11px] text-gray-400 bg-dark-950 border border-gray-800 rounded p-2 font-num space-y-0.5">
+                <div>Bugünkü net: <span id="circuit-net" class="text-gray-200">-</span> / Limit: <span id="circuit-limit" class="text-gray-200">-</span></div>
+                <div>Durum: <span id="circuit-state-text" class="font-bold text-gray-200">-</span></div>
+                <div class="text-[10px] text-gray-500">Gün başlangıcı: <span id="circuit-day-start">-</span></div>
+              </div>
+
+              <label class="flex items-center justify-between gap-2 text-[11px] text-gray-300 cursor-pointer">
+                <span>Devre Kesici Aktif <span class="text-gray-500">(kapalıysa limit aşılsa da işlem açılır)</span></span>
+                <input type="checkbox" id="circuit-enabled" class="accent-blue-500 w-4 h-4" onchange="saveCircuitConfig()" />
+              </label>
+
+              <label class="flex items-center justify-between gap-2 text-[11px] text-gray-300 cursor-pointer">
+                <span>Kilitliyken sinyal üret <span class="text-gray-500">(yalnız işlem açma engellenir)</span></span>
+                <input type="checkbox" id="circuit-gen-signals" class="accent-blue-500 w-4 h-4" onchange="saveCircuitConfig()" />
+              </label>
+
+              <div>
+                <label class="block text-[11px] text-gray-400 mb-1">Gün Başlangıcı:</label>
+                <select id="circuit-day-boundary" onchange="saveCircuitConfig()" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-100 text-xs">
+                  <option value="tsi">TSİ 00:00 (21:00 UTC)</option>
+                  <option value="utc">UTC 00:00 (TSİ 03:00)</option>
+                  <option value="broker">Broker günü (22:00 UTC)</option>
+                </select>
+              </div>
+
+              <p class="text-[10px] text-gray-500">Günlük limit yüzdesi "1. Sanal Kasa & Devre Kesici" bölümünden ayarlanır (şu an: <span id="circuit-limit-pct" class="font-num">-</span>%).</p>
+
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" id="circuit-override-btn" onclick="event.stopPropagation(); toggleCircuitOverride()" class="bg-amber-950 hover:bg-amber-900 border border-amber-800 text-amber-300 font-bold py-1.5 rounded text-[11px] transition">
+                  Bugünkü Kilidi Aç
+                </button>
+                <button type="button" onclick="event.stopPropagation(); loadCircuitConfig()" class="bg-dark-950 hover:bg-gray-800 border border-gray-800 text-gray-200 font-bold py-1.5 rounded text-[11px] transition">
+                  Yenile
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Strateji 3: Sinyal Yaşam Döngüsü (TTL) -->
           <div class="bg-dark-950/80 border border-gray-800 rounded-lg overflow-hidden shadow transition-all">
             <div onclick="toggleStrategyAccordion('strat-acc-lifecycle', event)" class="flex justify-between items-center p-3 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
               <div class="flex items-center gap-2">
                 <svg id="strat-acc-lifecycle-chevron" class="w-4 h-4 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
                 </svg>
-                <span class="font-bold text-gray-200 text-xs">2. Sinyal Yaşam Döngüsü (TTL)</span>
+                <span class="font-bold text-gray-200 text-xs">3. Sinyal Yaşam Döngüsü (TTL)</span>
               </div>
               <span class="text-[10px] text-blue-400 font-mono bg-dark-950 px-1.5 py-0.5 rounded border border-gray-800">TTL / Drift</span>
             </div>
@@ -755,14 +832,14 @@
             </div>
           </div>
 
-          <!-- Accordion 4: Radar & Otopilot Pariteleri -->
+          <!-- Strateji 4: Radar & Otopilot Pariteleri -->
           <div class="bg-dark-950/80 border border-gray-800 rounded-lg overflow-hidden shadow transition-all">
             <div onclick="toggleStrategyAccordion('strat-acc-watchlist', event)" class="flex justify-between items-center p-3 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
               <div class="flex items-center gap-2">
                 <svg id="strat-acc-watchlist-chevron" class="w-4 h-4 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
                 </svg>
-                <span class="font-bold text-gray-200 text-xs">3. Radar & Otopilot Pariteleri</span>
+                <span class="font-bold text-gray-200 text-xs">4. Radar & Otopilot Pariteleri</span>
               </div>
               <span id="strat-watchlist-count" class="text-[10px] text-blue-400 font-num font-bold bg-dark-950 px-2 py-0.5 rounded border border-gray-800">5 Aktif</span>
             </div>
@@ -782,57 +859,7 @@
             </div>
           </div>
 
-          <!-- Accordion 5: Devre Kesici & Günlük Limit -->
-          <div class="bg-dark-950/80 border border-gray-800 rounded-lg overflow-hidden shadow transition-all">
-            <div onclick="toggleStrategyAccordion('strat-acc-circuit', event)" class="flex justify-between items-center p-3 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
-              <div class="flex items-center gap-2">
-                <svg id="strat-acc-circuit-chevron" class="w-4 h-4 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-                </svg>
-                <span class="font-bold text-gray-200 text-xs">4. Devre Kesici & Günlük Limit</span>
-              </div>
-              <span id="circuit-status-badge" class="text-[10px] text-gray-400 font-mono bg-dark-950 px-1.5 py-0.5 rounded border border-gray-800">-</span>
-            </div>
-            <div id="strat-acc-circuit-body" class="hidden p-3.5 border-t border-gray-800/70 bg-dark-950/40 space-y-2.5">
-              <div id="circuit-live-state" class="text-[11px] text-gray-400 bg-dark-950 border border-gray-800 rounded p-2 font-num space-y-0.5">
-                <div>Bugünkü net: <span id="circuit-net" class="text-gray-200">-</span> / Limit: <span id="circuit-limit" class="text-gray-200">-</span></div>
-                <div>Durum: <span id="circuit-state-text" class="font-bold text-gray-200">-</span></div>
-                <div class="text-[10px] text-gray-500">Gün başlangıcı: <span id="circuit-day-start">-</span></div>
-              </div>
-
-              <label class="flex items-center justify-between gap-2 text-[11px] text-gray-300 cursor-pointer">
-                <span>Devre Kesici Aktif <span class="text-gray-500">(kapalıysa limit aşılsa da işlem açılır)</span></span>
-                <input type="checkbox" id="circuit-enabled" class="accent-blue-500 w-4 h-4" onchange="saveCircuitConfig()" />
-              </label>
-
-              <label class="flex items-center justify-between gap-2 text-[11px] text-gray-300 cursor-pointer">
-                <span>Kilitliyken sinyal üret <span class="text-gray-500">(yalnız işlem açma engellenir)</span></span>
-                <input type="checkbox" id="circuit-gen-signals" class="accent-blue-500 w-4 h-4" onchange="saveCircuitConfig()" />
-              </label>
-
-              <div>
-                <label class="block text-[11px] text-gray-400 mb-1">Gün Başlangıcı:</label>
-                <select id="circuit-day-boundary" onchange="saveCircuitConfig()" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-100 text-xs">
-                  <option value="tsi">TSİ 00:00 (21:00 UTC)</option>
-                  <option value="utc">UTC 00:00 (TSİ 03:00)</option>
-                  <option value="broker">Broker günü (22:00 UTC)</option>
-                </select>
-              </div>
-
-              <p class="text-[10px] text-gray-500">Günlük limit yüzdesi "1. Sanal Kasa & Devre Kesici" bölümünden ayarlanır (şu an: <span id="circuit-limit-pct" class="font-num">-</span>%).</p>
-
-              <div class="grid grid-cols-2 gap-2">
-                <button type="button" id="circuit-override-btn" onclick="event.stopPropagation(); toggleCircuitOverride()" class="bg-amber-950 hover:bg-amber-900 border border-amber-800 text-amber-300 font-bold py-1.5 rounded text-[11px] transition">
-                  Bugünkü Kilidi Aç
-                </button>
-                <button type="button" onclick="event.stopPropagation(); loadCircuitConfig()" class="bg-dark-950 hover:bg-gray-800 border border-gray-800 text-gray-200 font-bold py-1.5 rounded text-[11px] transition">
-                  Yenile
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Accordion 6: Piyasa Takvimi Kalkanı (tatil, kapalı seans, NY rollover) -->
+          <!-- Strateji 5: Piyasa Takvimi Kalkanı -->
           <div class="bg-dark-950/80 border border-gray-800 rounded-lg overflow-hidden shadow transition-all">
             <div onclick="toggleStrategyAccordion('strat-acc-mcal', event)" class="flex justify-between items-center p-3 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
               <div class="flex items-center gap-2">
@@ -874,68 +901,40 @@
             </div>
           </div>
 
-          <!-- Accordion 6: Kokpit Grafik & Mum Sayısı -->
+          <!-- Strateji 6: Haber Kalkanı (AppSettings.shields → PUT /settings; ui/settings/strategy_settings.js) -->
           <div class="bg-dark-950/80 border border-gray-800 rounded-lg overflow-hidden shadow transition-all">
-            <div onclick="toggleStrategyAccordion('strat-acc-chart', event)" class="flex justify-between items-center p-3 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
+            <div onclick="toggleStrategyAccordion('strat-acc-news', event)" class="flex justify-between items-center p-3 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
               <div class="flex items-center gap-2">
-                <svg id="strat-acc-chart-chevron" class="w-4 h-4 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg id="strat-acc-news-chevron" class="w-4 h-4 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
                 </svg>
-                <span class="font-bold text-gray-200 text-xs">6. Kokpit Grafik &amp; Mum Sayısı</span>
+                <span class="font-bold text-gray-200 text-xs">6. Haber Kalkanı</span>
               </div>
-              <span id="chart-cfg-badge" class="text-[10px] text-cyan-300 font-num bg-dark-950 px-1.5 py-0.5 rounded border border-gray-800">200 Mum</span>
+              <span class="text-[10px] text-emerald-300 bg-emerald-950/60 border border-emerald-800/70 px-1.5 py-0.5 rounded" data-wired="news-blackout" title="Haber karartma dakikaları canlı haber kalkanına anında uygulanır.">Haber Karartma Aktif</span>
             </div>
-            <div id="strat-acc-chart-body" class="hidden p-3.5 border-t border-gray-800/70 bg-dark-950/40 space-y-2.5">
-              <p class="text-[11px] text-gray-400">Canlı Kokpit grafiğinde gösterilecek mum sayısını ayarlayın (50–500). Sağlayıcı REST tavanının (H1: 169, H4: 181, M15: 193) ötesi yerel Biquote arşivinden tamamlanır.</p>
-              <div class="flex flex-wrap gap-1">
-                <button type="button" onclick="setChartCountPreset(100)" class="px-2 py-0.5 rounded bg-dark-950 border border-gray-800 text-gray-300 text-[10px] font-num">100</button>
-                <button type="button" onclick="setChartCountPreset(200)" class="px-2 py-0.5 rounded bg-emerald-950 border border-emerald-800 text-emerald-300 text-[10px] font-bold font-num">200 (Varsayılan)</button>
-                <button type="button" onclick="setChartCountPreset(350)" class="px-2 py-0.5 rounded bg-dark-950 border border-gray-800 text-gray-300 text-[10px] font-num">350</button>
-                <button type="button" onclick="setChartCountPreset(500)" class="px-2 py-0.5 rounded bg-dark-950 border border-gray-800 text-gray-300 text-[10px] font-num">500</button>
+            <div id="strat-acc-news-body" class="hidden p-3.5 border-t border-gray-800/70 bg-dark-950/40 space-y-2.5">
+              <p class="text-[11px] text-gray-400">Yüksek etkili haberden önce ve sonra <b>yeni işlem açılmaz</b>; açık pozisyonların SL/TP yönetimi ve radar sürer.</p>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[11px] text-gray-400 mb-1">Haber Öncesi Karartma (Dk):</label>
+                  <input type="number" id="set-news-before" value="45" min="15" max="120" step="5" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-100 font-num text-xs" />
+                </div>
+                <div>
+                  <label class="block text-[11px] text-gray-400 mb-1">Haber Sonrası Karartma (Dk):</label>
+                  <input type="number" id="set-news-after" value="15" min="5" max="60" step="5" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-100 font-num text-xs" />
+                </div>
               </div>
-              <div>
-                <label class="block text-[11px] text-gray-400 mb-1">Gösterilecek Mum Sayısı:</label>
-                <input type="number" id="chart-candle-count" step="10" min="50" max="500" value="200" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-100 font-num text-xs" />
-              </div>
-              <button type="button" onclick="saveChartDisplayConfig()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-1.5 rounded text-xs transition">
-                Grafik Mum Sayısını Kaydet
+              <button type="button" onclick="saveNewsBlackout()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-1.5 rounded text-xs transition">
+                Haber Kalkanı Ayarlarını Kaydet
               </button>
             </div>
           </div>
 
         </div>
-      </div>
+        </section><!-- /#settings-page-strategy -->
 
-    </div>
-    </div><!-- /#strat-subtab-summary -->
-
-    <div id="strat-subtab-guide" class="hidden space-y-4"></div>
-  </div>
-
-  <!-- ============================================================== -->
-  <!-- SEKME 3: AYARLAR (Strateji / Sistem / Kullanıcı / Admin)          -->
-  <!-- ============================================================== -->
-  <div id="tab-settings" class="hidden">
-    <!-- Ayarlar kabuğu: sol menü (Sistem / Kullanıcı / Admin) + sayfa içeriği — ui/settings/settings_shell.js -->
-    <div class="flex flex-col md:flex-row gap-4 items-start">
-      <nav id="settings-nav" aria-label="Ayarlar sayfaları" class="w-full md:w-48 shrink-0 bg-dark-900 border border-gray-800 rounded-lg p-1.5 shadow-xl md:sticky md:top-4">
-        <div class="hidden md:block px-2 pt-1 pb-2 text-[10px] font-bold text-gray-500 uppercase tracking-wider">Ayarlar</div>
-        <div class="flex flex-row md:flex-col gap-1 overflow-x-auto no-scrollbar">
-          <button id="settings-nav-system" type="button" onclick="switchSettingsPage('system')" data-settings-page="system" aria-current="page" class="settings-nav-btn shrink-0 md:w-full flex items-center gap-2 px-3 py-2 rounded text-xs font-bold text-white bg-blue-600 transition text-left">
-            <span aria-hidden="true">⚙</span><span>Sistem</span>
-          </button>
-          <button id="settings-nav-user" type="button" onclick="switchSettingsPage('user')" data-settings-page="user" class="settings-nav-btn shrink-0 md:w-full flex items-center gap-2 px-3 py-2 rounded text-xs font-semibold text-gray-400 hover:text-white hover:bg-dark-800 transition text-left">
-            <span aria-hidden="true">👤</span><span>Kullanıcı</span>
-          </button>
-          <button id="settings-nav-admin" type="button" onclick="switchSettingsPage('admin')" data-settings-page="admin" class="settings-nav-btn shrink-0 md:w-full flex items-center gap-2 px-3 py-2 rounded text-xs font-semibold text-gray-400 hover:text-white hover:bg-dark-800 transition text-left">
-            <span aria-hidden="true">🛡</span><span>Admin</span>
-          </button>
-        </div>
-      </nav>
-
-      <div id="settings-content" class="flex-1 min-w-0 w-full">
         <!-- Sayfa: Sistem (mevcut uygulama ayarları; ID'ler değişmedi) -->
-        <section id="settings-page-system" data-settings-section="system" class="space-y-4">
+        <section id="settings-page-system" data-settings-section="system" class="hidden space-y-4">
         <!-- Header with Quick Expand/Collapse & Save All -->
         <div class="flex flex-wrap items-center justify-between border-b border-gray-800 pb-2 gap-2">
           <div>
@@ -1111,9 +1110,7 @@
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
                 </svg>
                 <div class="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
-                  <span class="font-bold text-gray-200 text-sm whitespace-nowrap">4. Bildirimler & Piyasa Kalkanları</span>
-                  <span class="text-[10px] text-gray-400 font-mono bg-dark-950 px-2 py-0.5 rounded border border-gray-800">Telegram / News Blackout</span>
-                  <span class="text-[10px] text-emerald-300 bg-emerald-950/60 border border-emerald-800/70 px-1.5 py-0.5 rounded" data-wired="news-blackout" title="Haber karartma dakikaları canlı haber kalkanına anında uygulanır.">Haber Karartma Aktif</span>
+                  <span class="font-bold text-gray-200 text-sm whitespace-nowrap">4. Bildirimler (Telegram)</span>
                 </div>
               </div>
               <div class="flex items-center gap-2 shrink-0">
@@ -1133,16 +1130,38 @@
                   <input type="text" id="set-tg-chat" placeholder="123456789" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
                 </div>
               </div>
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div>
-                  <label class="text-gray-400 block mb-1">Haber Öncesi Karartma (Dk):</label>
-                  <input type="number" id="set-news-before" value="45" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
-                </div>
-                <div>
-                  <label class="text-gray-400 block mb-1">Haber Sonrası Karartma (Dk):</label>
-                  <input type="number" id="set-news-after" value="15" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num" />
+              <p class="text-[11px] text-gray-500">Haber karartma dakikaları: Ayarlar › Strateji › 6. Haber Kalkanı.</p>
+            </div>
+          </div>
+
+          <!-- Accordion 5: Kokpit Grafik & Mum Sayısı (görünüm ayarı; KV chart_display_config) -->
+          <div class="bg-dark-900 border border-gray-800 rounded-lg shadow-xl overflow-hidden transition-all">
+            <div onclick="toggleSettingsAccordion('acc-chart', event)" class="flex justify-between items-center gap-3 p-3.5 bg-dark-900 hover:bg-dark-800/60 cursor-pointer select-none transition">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <svg id="acc-chart-chevron" class="w-4 h-4 shrink-0 text-gray-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                </svg>
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+                  <span class="font-bold text-gray-200 text-sm whitespace-nowrap">5. Kokpit Grafik &amp; Mum Sayısı</span>
+                  <span id="chart-cfg-badge" class="text-[10px] text-cyan-300 font-num bg-dark-950 px-1.5 py-0.5 rounded border border-gray-800">200 Mum</span>
                 </div>
               </div>
+            </div>
+            <div id="acc-chart-body" class="hidden p-4 border-t border-gray-800/70 bg-dark-950/40 space-y-3">
+              <p class="text-[11px] text-gray-400">Canlı Kokpit grafiğinde gösterilecek mum sayısını ayarlayın (50–500). Sağlayıcı REST tavanının (H1: 169, H4: 181, M15: 193) ötesi yerel Biquote arşivinden tamamlanır.</p>
+              <div class="flex flex-wrap gap-1">
+                <button type="button" onclick="setChartCountPreset(100)" class="px-2 py-0.5 rounded bg-dark-950 border border-gray-800 text-gray-300 text-[10px] font-num">100</button>
+                <button type="button" onclick="setChartCountPreset(200)" class="px-2 py-0.5 rounded bg-emerald-950 border border-emerald-800 text-emerald-300 text-[10px] font-bold font-num">200 (Varsayılan)</button>
+                <button type="button" onclick="setChartCountPreset(350)" class="px-2 py-0.5 rounded bg-dark-950 border border-gray-800 text-gray-300 text-[10px] font-num">350</button>
+                <button type="button" onclick="setChartCountPreset(500)" class="px-2 py-0.5 rounded bg-dark-950 border border-gray-800 text-gray-300 text-[10px] font-num">500</button>
+              </div>
+              <div>
+                <label class="block text-[11px] text-gray-400 mb-1">Gösterilecek Mum Sayısı:</label>
+                <input type="number" id="chart-candle-count" step="10" min="50" max="500" value="200" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-100 font-num text-xs" />
+              </div>
+              <button type="button" onclick="saveChartDisplayConfig()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-1.5 rounded text-xs transition">
+                Grafik Mum Sayısını Kaydet
+              </button>
             </div>
           </div>
         </div>
@@ -1508,11 +1527,8 @@
       } else if (tab === 'signals') {
         if (window.SignalsPage) SignalsPage.onTabActivated();
       } else if (tab === 'strategy') {
+        // Zincir ayarları Ayarlar → Strateji'de (ui/settings/strategy_settings.js yükler)
         loadStrategyPipeline();
-        loadMarketCalendar();
-        loadWatchlistCheckboxes();
-        loadSignalLifecycleSettings();
-        loadChartDisplayConfig();
       } else if (tab === 'settings') {
         if (window.onSettingsTabActivated) onSettingsTabActivated();
         else loadSettingsForForm();
@@ -2200,8 +2216,7 @@
         // Shields & Telegram
         if (document.getElementById('set-tg-token')) document.getElementById('set-tg-token').value = cachedSettings.notifications?.telegram_bot_token || '';
         if (document.getElementById('set-tg-chat')) document.getElementById('set-tg-chat').value = cachedSettings.notifications?.telegram_chat_id || '';
-        document.getElementById('set-news-before').value = cachedSettings.shields?.news_blackout_before_min || 45;
-        document.getElementById('set-news-after').value = cachedSettings.shields?.news_blackout_after_min || 15;
+        // Haber karartma dakikaları Ayarlar → Strateji'de (loadNewsBlackout yazar)
       } catch (e) {
         console.error("Settings load error:", e);
       }
@@ -2237,9 +2252,7 @@
         const tgToken = document.getElementById('set-tg-token').value;
         if (tgToken && !tgToken.includes('••••')) cachedSettings.notifications.telegram_bot_token = tgToken;
         cachedSettings.notifications.telegram_chat_id = document.getElementById('set-tg-chat').value;
-
-        cachedSettings.shields.news_blackout_before_min = parseInt(document.getElementById('set-news-before').value);
-        cachedSettings.shields.news_blackout_after_min = parseInt(document.getElementById('set-news-after').value);
+        // shields (haber karartma) burada düzenlenmez: GET'ten / saveNewsBlackout'tan gelen değer aynen gönderilir
 
         const putRes = await fetch('/api/v1/settings', {
           method: 'PUT',
@@ -2273,7 +2286,7 @@
     // ==============================================================
     // AYARLAR AKORDİYON KONTROLLERİ (INDEPENDENT COLLAPSIBLE)
     // ==============================================================
-    const SETTINGS_SECTIONS = ['acc-broker', 'acc-feeds', 'acc-llm', 'acc-shields'];
+    const SETTINGS_SECTIONS = ['acc-broker', 'acc-feeds', 'acc-llm', 'acc-shields', 'acc-chart'];
 
     function toggleSettingsAccordion(sectionId, event) {
       if (event) {
@@ -2455,7 +2468,7 @@
     }
 
     // ==============================================================
-    // KOKPİT GRAFİK MUM SAYISI AYARI (Strateji sekmesi)
+    // KOKPİT GRAFİK MUM SAYISI AYARI (Ayarlar › Sistem)
     // ==============================================================
     let chartDisplayCfg = { candle_count: 200 };
 
@@ -2508,7 +2521,7 @@
       'strat-acc-watchlist',
       'strat-acc-circuit',
       'strat-acc-mcal',
-      'strat-acc-chart'
+      'strat-acc-news'
     ];
 
     function toggleStrategyAccordion(sectionId, event) {
@@ -4120,6 +4133,7 @@
   <script src="/static/settings/settings_shell.js"></script>
   <script src="/static/auth/session.js"></script>
   <script src="/static/settings/account_pages.js"></script>
+  <script src="/static/settings/strategy_settings.js"></script>
   <script src="/static/signals/signals_state.js"></script>
   <script src="/static/signals/signals_chart_overlays.js"></script>
   <script src="/static/signals/signals_event_context.js"></script>

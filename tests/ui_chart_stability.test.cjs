@@ -209,35 +209,40 @@ test('switching back to cockpit resizes chart without a subtab flag',()=>{
  assert.equal(widths.length,1);
 });
 
-test('settings shell shows one page and loads only the active page',()=>{
- const e=environment();let loads=0;e.ctx.loadSettingsForForm=()=>{loads++;};
- const store={};e.ctx.localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v;}};
- e.load('ui/settings/settings_shell.js');
- assert.equal(e.ctx.onSettingsTabActivated(),'system');assert.equal(loads,1);
- assert.equal(e.node('settings-page-system').classList.contains('hidden'),false);
- assert.equal(e.node('settings-page-user').classList.contains('hidden'),true);
- assert.equal(e.ctx.switchSettingsPage('admin'),'admin');assert.equal(loads,1);
- assert.equal(e.node('settings-page-admin').classList.contains('hidden'),false);
- assert.equal(e.node('settings-page-system').classList.contains('hidden'),true);
- assert.match(e.node('settings-nav-admin').className,/bg-blue-600/);
- assert.doesNotMatch(e.node('settings-nav-system').className,/bg-blue-600/);
- assert.equal(e.ctx.switchSettingsPage('bogus'),'system');assert.equal(loads,2);
- e.ctx.switchSettingsPage('user');e.ctx.activeSettingsPage=undefined;
- assert.equal(e.ctx.onSettingsTabActivated(),'user');assert.equal(loads,2);
+test('settings shell opens strategy first and loads only the active page', () => {
+  const e = environment(); let sys = 0, strat = 0, chart = 0;
+  e.ctx.loadSettingsForForm = () => { sys++; }; e.ctx.loadStrategySettingsPage = () => { strat++; };
+  e.ctx.loadChartDisplayConfig = () => { chart++; };
+  const store = {}; e.ctx.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } };
+  e.load('ui/settings/settings_shell.js');
+  assert.equal(e.ctx.onSettingsTabActivated(), 'strategy'); assert.equal(strat, 1); assert.equal(sys, 0);
+  assert.equal(e.node('settings-page-strategy').classList.contains('hidden'), false);
+  assert.equal(e.node('settings-page-system').classList.contains('hidden'), true);
+  assert.equal(e.ctx.switchSettingsPage('system'), 'system'); assert.equal(sys, 1); assert.equal(chart, 1); assert.equal(strat, 1);
+  assert.equal(e.ctx.switchSettingsPage('admin'), 'admin'); assert.equal(sys, 1);
+  assert.equal(e.node('settings-page-admin').classList.contains('hidden'), false);
+  assert.equal(e.node('settings-page-system').classList.contains('hidden'), true);
+  assert.match(e.node('settings-nav-admin').className, /bg-blue-600/);
+  assert.doesNotMatch(e.node('settings-nav-strategy').className, /bg-blue-600/);
+  assert.equal(e.ctx.switchSettingsPage('bogus'), 'strategy'); assert.equal(strat, 2);
+  e.ctx.switchSettingsPage('user'); e.ctx.activeSettingsPage = undefined;
+  assert.equal(e.ctx.onSettingsTabActivated(), 'user'); assert.equal(strat, 2);
 });
 
 test('settings shell limits expert to the user page and loads account pages',()=>{
- const e=environment();let sys=0,usr=0,adm=0;
+ const e=environment();let sys=0,usr=0,adm=0,st=0;
  e.ctx.loadSettingsForForm=()=>{sys++;};e.ctx.loadSettingsUserPage=()=>{usr++;};e.ctx.loadSettingsAdminPage=()=>{adm++;};
+ e.ctx.loadStrategySettingsPage=()=>{st++;};
  e.ctx.localStorage={getItem:()=>'admin',setItem:()=>{}};
  e.load('ui/settings/settings_shell.js');
  e.ctx.SETTINGS_ALLOWED_PAGES=['user'];
  assert.equal(e.ctx.onSettingsTabActivated(),'user');
  assert.equal(e.ctx.switchSettingsPage('admin'),'user');
  assert.equal(e.ctx.switchSettingsPage('system'),'user');
- assert.equal(sys,0);assert.equal(adm,0);assert.equal(usr,3);
+ assert.equal(e.ctx.switchSettingsPage('strategy'),'user');assert.equal(st,0);
+ assert.equal(sys,0);assert.equal(adm,0);assert.equal(usr,4);
  assert.equal(e.node('settings-page-admin').classList.contains('hidden'),true);
- e.ctx.SETTINGS_ALLOWED_PAGES=['system','user','admin'];
+ e.ctx.SETTINGS_ALLOWED_PAGES=['strategy','system','user','admin'];
  assert.equal(e.ctx.switchSettingsPage('admin'),'admin');assert.equal(adm,1);
 });
 
@@ -691,4 +696,15 @@ test('news blackout save sends full settings payload with only shields changed a
   e.node('set-news-before').value = '5';           // ShieldsConfig: before 15–120 → gönderilmez
   await e.ctx.saveNewsBlackout();
   assert.equal(sent.length, 1);
+});
+
+test('strategy tab only refreshes the pipeline (chain settings moved to Ayarlar)', () => {
+  const e = environment(); const h = fs.readFileSync('ui/index.html', 'utf8');
+  const a = h.indexOf('    function switchTab(tab) {'), b = h.indexOf('    function isTwoDecSymbol(', a);
+  const calls = [];
+  const stubs = ['loadStrategyPipeline', 'loadMarketCalendar', 'loadWatchlistCheckboxes', 'loadSignalLifecycleSettings', 'loadChartDisplayConfig']
+    .map(f => `function ${f}(){calls.push('${f}');}`).join('');
+  vm.runInContext(`let activeTab='cockpit';let chart=null;` + stubs + h.slice(a, b), Object.assign(e.ctx, { calls }));
+  vm.runInContext("switchTab('strategy')", e.ctx);
+  assert.equal(JSON.stringify(calls), JSON.stringify(['loadStrategyPipeline']));
 });

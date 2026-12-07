@@ -331,14 +331,16 @@ def test_chart_config_api_updates_live_engine_and_persists(monkeypatch):
     assert routes.autopilot_engine.chart_cfg.candle_count == 320
 
 
-def test_strategy_page_has_chart_candle_count_accordion():
+def test_system_settings_page_has_chart_candle_count_accordion():
     html = Path("ui/index.html").read_text(encoding="utf-8")
-    assert 'id="strat-acc-chart"' not in html
-    assert re.search(r'id="strat-acc-chart-body"[^>]*class="[^"]*\bhidden\b[^"]*"', html)
-    assert 'id="strat-acc-chart-chevron"' in html
+    assert "strat-acc-chart" not in html
+    assert re.search(r'id="acc-chart-body"[^>]*class="[^"]*\bhidden\b[^"]*"', html)
+    assert 'id="acc-chart-chevron"' in html
     assert 'id="chart-candle-count"' in html
     assert 'id="chart-cfg-badge"' in html
     assert "function loadChartDisplayConfig" in html
     assert "function saveChartDisplayConfig" in html
-    assert "'strat-acc-chart'" in html
+    assert "'acc-chart'" in html
+    sys_html = re.search(r'<section id="settings-page-system".*?</section><!-- /#settings-page-system -->', html, re.DOTALL).group(0)
+    assert 'id="chart-candle-count"' in sys_html
     assert html.count("<div") == html.count("</div>")
