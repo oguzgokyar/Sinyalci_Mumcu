@@ -39,7 +39,7 @@ def _find_leg_fvg_indices(
     min_gap_atr: float,
 ) -> Optional[tuple]:
     """sweep_reversal._find_leg_fvg ile birebir aynı mantık; ek olarak k indeksini döner."""
-    lo_i = max(2, start_idx)
+    lo_i = max(2, start_idx + 2)
     for k in range(end_idx, lo_i - 1, -1):
         a = atrs[k] or (bars[k].high - bars[k].low)
         if direction == "BULL":
@@ -119,9 +119,13 @@ def extract_sweep_geometry(
     swept_sw = next((s for s in sw_list if swp is not None and s.idx == swp.sw_idx), None)
 
     opp_kind = "H" if setup.direction == "BULL" else "L"
+    sw_idx = swp.sw_idx if swp is not None else -1
     choch_cands = [
         s for s in sw_list
-        if s.kind == opp_kind and s.confirmed_idx < setup.choch_idx and s.idx < setup.sweep_idx
+        if s.kind == opp_kind
+        and s.confirmed_idx < setup.choch_idx
+        and sw_idx < s.idx < setup.sweep_idx
+        and not sr._is_swing_broken_before(bars, s, setup.choch_idx, setup.direction)
     ]
     choch_ref = choch_cands[-1] if choch_cands else None
 

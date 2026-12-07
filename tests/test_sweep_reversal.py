@@ -99,3 +99,49 @@ def test_no_lookahead_prefix_equivalence(t):
         pre, sr.swings(pre, 2), 36
     )
     assert sr.find_setup(pre, sr.Params()) == sr.find_setup(full[: t + 1], sr.Params())
+
+
+def test_choch_ref_must_be_after_swept_swing_and_unbroken():
+    # Swept swing (bar 6) öncesi yüksek swing (bar 2: 1.010) veya sweep öncesi zaten kırılmış swing seçilmemeli.
+    rows = [
+        (1.000, 1.003, 0.999, 1.002),  # 0
+        (1.002, 1.006, 1.001, 1.005),  # 1
+        (1.005, 1.012, 1.004, 1.006),  # 2: eski Swing High 1.012 (bar 6'dan önce!)
+        (1.006, 1.007, 1.000, 1.001),  # 3
+        (1.001, 1.002, 0.995, 0.996),  # 4
+        (0.996, 0.998, 0.992, 0.993),  # 5
+        (0.993, 0.995, 0.990, 0.994),  # 6: Swing Low 0.990
+        (0.994, 1.000, 0.993, 0.996),  # 7: küçük hareket, swing yok
+        (0.996, 1.001, 0.994, 0.997),  # 8
+        (0.997, 1.002, 0.992, 0.993),  # 9
+        (0.993, 0.995, 0.985, 0.992),  # 10: Sweep low 0.985
+        (0.992, 1.008, 0.991, 1.007),  # 11
+        (1.007, 1.015, 1.003, 1.014),  # 12: eski bar 2'yi kırar ama sw_idx(6) sonrası karşı swing yok -> None
+    ]
+    assert sr.find_setup(mk(rows), P) is None
+
+    # Bar 7 internal high (1.005) var ama bar 9'da (sweep öncesi) zaten gövdeyle kırılmış;
+    # bar 10 high >= bar 9 high olduğundan bar 9 yeni swing oluşturmaz -> None dönmeli.
+    broken_ref = list(BULL_REV)
+    broken_ref[9] = (0.997, 1.006, 0.992, 1.0055)   # close 1.0055 > bar7(1.005)
+    broken_ref[10] = (1.0055, 1.007, 0.985, 0.992)  # sweep mumu; bar9'dan yüksek -> bar9 swing değil
+    assert sr.find_setup(mk(broken_ref), P) is None
+
+
+def test_leg_fvg_cannot_start_before_sweep_bar():
+    # FVG bar 9-10-11 (k=11 -> k-2=9 < sweep_idx=10) kabul edilmemeli; sadece sweep_idx..choch_idx içi sayılmalı.
+    rows = [
+        (1.000, 1.003, 0.999, 1.002),  # 0
+        (1.002, 1.006, 1.001, 1.005),  # 1
+        (1.005, 1.010, 1.004, 1.006),  # 2
+        (1.006, 1.007, 1.000, 1.001),  # 3
+        (1.001, 1.002, 0.995, 0.996),  # 4
+        (0.996, 0.998, 0.992, 0.993),  # 5
+        (0.993, 0.995, 0.990, 0.994),  # 6: Swing Low 0.990
+        (0.994, 1.008, 0.993, 1.007),  # 7: internal high 1.008
+        (1.007, 1.007, 0.996, 0.997),  # 8
+        (0.997, 0.9975, 0.992, 0.993), # 9: high=0.9975
+        (0.993, 0.999, 0.985, 0.998),  # 10: Sweep low 0.985, close=0.998 > 0.9975
+        (0.998, 1.011, 0.9985, 1.010), # 11: low=0.9985 > bar9.high(0.9975) -> FVG 9..11 (k=11), CHoCH close 1.010 > 1.008
+    ]
+    assert sr.find_setup(mk(rows), P) is None
