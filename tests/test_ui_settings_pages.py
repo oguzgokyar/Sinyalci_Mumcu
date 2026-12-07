@@ -109,3 +109,7 @@ def test_symbol_switch_does_not_post_for_expert():
     body = html[i:html.index("    async function selectTimeframe(", i)]
     assert "SinyalciSession.isAdmin()" in body and "/api/v1/market/symbol" in body
 
+
+
+def test_nav_label_is_ayarlar():
+    assert re.search(r'id="nav-settings"[^>]*>\s*Ayarlar\s*</button>', _h())

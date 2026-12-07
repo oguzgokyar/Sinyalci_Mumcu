@@ -54,7 +54,8 @@ def test_serve_index_html(client):
     assert "SİNYALCİ MUMCU" in res.text
     assert "Canlı Kokpit" in res.text
     assert ">Strateji</button>" in res.text
-    assert "Uygulama & API Ayarları" in res.text
+    assert ">Ayarlar</button>" in res.text
+    assert "Uygulama & API Ayarları" not in res.text
     assert "SMC Bilgi Bankası" in res.text
 
 
