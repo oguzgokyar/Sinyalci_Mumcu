@@ -133,12 +133,16 @@ def me(request: Request):
 def my_security(request: Request):
     u = current_user(request)
     if not u.get("id"):
-        return {"sessions": [], "logins": []}
+        return {"sessions": [], "logins": [], "show_logins": False}
     store = get_store()
     sessions = store.list_sessions(u["id"])
     for s in sessions:
         s["current"] = s["id"] == u.get("sid")
-    return {"sessions": sessions, "logins": store.list_logins(u["id"], limit=20)}
+    # Uzman yalnız aktif oturumlarını görür; giriş geçmişi (IP/konum dökümü) yalnız admin'e döner.
+    is_admin = u.get("role") == "admin"
+    return {"sessions": sessions,
+            "logins": store.list_logins(u["id"], limit=20) if is_admin else [],
+            "show_logins": is_admin}
 
 
 @auth_router.post("/api/v1/me/password")

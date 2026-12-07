@@ -333,6 +333,25 @@ def test_change_own_password(auth_env):
     assert _login(fresh, "uzman1", "YeniSifre98765").status_code == 200
 
 
+def test_me_security_expert_sees_sessions_not_login_history(auth_env):
+    client, *_ = auth_env
+    _login(client, "uzman1", EXPERT_PW)
+    r = client.get("/api/v1/me/security")
+    assert r.status_code == 200
+    d = r.json()
+    assert d["show_logins"] is False and d["logins"] == []
+    assert len(d["sessions"]) == 1 and d["sessions"][0]["current"] is True
+
+
+def test_me_security_admin_keeps_login_history(auth_env):
+    client, *_ = auth_env
+    _login(client, "admin", ADMIN_PW)
+    d = client.get("/api/v1/me/security").json()
+    assert d["show_logins"] is True
+    assert len(d["logins"]) >= 1 and d["logins"][0]["success"] == 1
+    assert len(d["sessions"]) >= 1
+
+
 def test_websocket_requires_session(auth_env):
     client, *_ = auth_env
     from starlette.websockets import WebSocketDisconnect

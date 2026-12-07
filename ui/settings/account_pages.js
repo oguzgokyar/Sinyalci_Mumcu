@@ -66,7 +66,7 @@
       root.innerHTML = `<div class="${CARD} text-xs text-gray-400">Giriş sistemi kapalı (yerel mod).</div>`;
       return;
     }
-    let sec = { sessions: [], logins: [] };
+    let sec = { sessions: [], logins: [], show_logins: false };
     try { sec = await api('/api/v1/me/security'); } catch (e) { /* aşağıda boş gösterilir */ }
     const pages = me.role === 'admin' ? 'Tüm sayfalar' :
       ((me.page_catalog || []).filter(p => (me.pages || []).includes(p.key)).map(p => esc(p.label)).join(', ') || 'Sayfa izni yok');
@@ -91,7 +91,7 @@
         </form>
       </div>
       <div class="${CARD}"><div class="text-xs font-bold text-gray-200">Aktif oturumlarım</div><div id="acc-sessions" class="space-y-2">${sessionRows(sec.sessions)}</div></div>
-      <div class="${CARD}"><div class="text-xs font-bold text-gray-200">Giriş geçmişim (son 20)</div>${loginRows(sec.logins, false)}</div>`;
+      ${sec.show_logins ? `<div id="acc-logins" class="${CARD}"><div class="text-xs font-bold text-gray-200">Giriş geçmişim (son 20)</div>${loginRows(sec.logins, false)}</div>` : ''}`;
 
     document.getElementById('acc-logout').onclick = () => window.SinyalciSession && window.SinyalciSession.logout();
     root.querySelectorAll('[data-revoke]').forEach(b => b.onclick = async () => {
