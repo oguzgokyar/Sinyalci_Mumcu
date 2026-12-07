@@ -1154,10 +1154,7 @@
             <h2 class="text-sm font-bold text-gray-100">Kullanıcı Ayarları</h2>
             <p class="text-xs text-gray-400">Profil, şifre değiştirme, aktif oturumlarınız ve giriş geçmişiniz (IP · cihaz · konum).</p>
           </div>
-          <div id="settings-user-placeholder" class="bg-dark-900 border border-dashed border-gray-700 rounded-lg p-6 text-center space-y-1.5">
-            <div class="text-sm font-bold text-gray-200">Giriş sistemi henüz etkin değil</div>
-            <p class="text-xs text-gray-400">Kullanıcı adı ve şifre ile giriş açıldığında bu sayfada profilinizi, şifrenizi ve oturumlarınızı yönetebileceksiniz.</p>
-          </div>
+          <div id="settings-user-root" class="space-y-4"><div class="text-xs text-gray-500">Yükleniyor...</div></div>
         </section><!-- /#settings-page-user -->
 
         <!-- Sayfa: Admin (yalnız admin; kullanıcı ve güvenlik yönetimi) -->
@@ -1166,21 +1163,7 @@
             <h2 class="text-sm font-bold text-gray-100">Admin Kontrolleri</h2>
             <p class="text-xs text-gray-400">Kullanıcılar ve sayfa izinleri, aktif oturumlar, giriş ve erişim kayıtları.</p>
           </div>
-          <div id="settings-admin-placeholder" class="grid grid-cols-1 lg:grid-cols-3 gap-3 text-xs">
-            <div class="bg-dark-900 border border-dashed border-gray-700 rounded-lg p-4 space-y-1">
-              <div class="font-bold text-gray-200">Kullanıcılar &amp; İzinler</div>
-              <p class="text-gray-400">Uzman ekleme, pasifleştirme, şifre sıfırlama ve sayfa bazlı görüntüleme izinleri.</p>
-            </div>
-            <div class="bg-dark-900 border border-dashed border-gray-700 rounded-lg p-4 space-y-1">
-              <div class="font-bold text-gray-200">Aktif Oturumlar &amp; Girişler</div>
-              <p class="text-gray-400">Kim, hangi IP, cihaz ve konumdan bağlı; oturumu tek tıkla kapatma.</p>
-            </div>
-            <div class="bg-dark-900 border border-dashed border-gray-700 rounded-lg p-4 space-y-1">
-              <div class="font-bold text-gray-200">Erişim Kayıtları</div>
-              <p class="text-gray-400">Sayfa açılışları ve reddedilen istekler (403 / 429).</p>
-            </div>
-          </div>
-          <p class="text-[11px] text-gray-500">Giriş sistemi etkinleştirildiğinde bu bölümler aktif olur.</p>
+          <div id="settings-admin-root" class="space-y-4"><div class="text-xs text-gray-500">Yükleniyor...</div></div>
         </section><!-- /#settings-page-admin -->
       </div>
     </div>
@@ -1998,7 +1981,10 @@
       document.getElementById('card-symbol').innerText = sym;
       document.getElementById('chart-title').innerText = sym;
       logEvent(`Sembol değiştirildi: ${sym}`);
-      await fetch(`/api/v1/market/symbol?symbol=${sym}`, { method: 'POST' });
+      // Uzman yazma yetkisi yok: sembol GET /market/state?symbol= ile değişir (fetchLiveMarketData)
+      if (!window.SinyalciSession || window.SinyalciSession.isAdmin()) {
+        await fetch(`/api/v1/market/symbol?symbol=${sym}`, { method: 'POST' });
+      }
       await fetchLiveMarketData(true);
       await fetchPositions();
     }
@@ -4132,6 +4118,8 @@
   <script src="/static/strategy_guide.js"></script>
   <script src="/static/bt.js"></script>
   <script src="/static/settings/settings_shell.js"></script>
+  <script src="/static/auth/session.js"></script>
+  <script src="/static/settings/account_pages.js"></script>
   <script src="/static/signals/signals_state.js"></script>
   <script src="/static/signals/signals_chart_overlays.js"></script>
   <script src="/static/signals/signals_event_context.js"></script>

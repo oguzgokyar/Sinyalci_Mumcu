@@ -79,3 +79,33 @@ def test_shell_script_wired_and_settings_tab_uses_it():
 def test_shell_js_syntax():
     r = subprocess.run(["node", "--check", str(SHELL)], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
+
+
+def test_account_pages_are_wired_and_placeholders_removed():
+    html = _h()
+    assert 'id="settings-user-root"' in html and 'id="settings-admin-root"' in html
+    assert "settings-user-placeholder" not in html and "settings-admin-placeholder" not in html
+    assert html.index('/static/settings/settings_shell.js') < html.index('/static/auth/session.js') \
+        < html.index('/static/settings/account_pages.js')
+    shell = SHELL.read_text(encoding="utf-8")
+    assert "loadSettingsUserPage" in shell and "loadSettingsAdminPage" in shell and "SETTINGS_ALLOWED_PAGES" in shell
+
+
+def test_expert_ui_hides_every_write_control():
+    """Sunucu zaten 403 döner; arayüzde de uzmana yazma düğmesi gösterilmez."""
+    js = Path("ui/auth/session.js").read_text(encoding="utf-8")
+    for fn in ("askPanicClose", "togglePause", "toggleOpAutopilot", "triggerOpScanNow", "saveWalletConfig",
+               "resetWalletBalance", "saveSignalLifecycleSettings", "saveChartDisplayConfig", "saveCircuitConfig",
+               "addNewWatchlistSymbol", "removeWatchlistSymbol", "executeSignalManually", "dismissSignal",
+               "closeSinglePosition", "SignalsPage.executeSelected", "SignalsPage.dismissSelected",
+               "SignalsPage.closeTrade", "btLabSubmit", "btLabHoldout", "btLabBaseRun", "btLabToggleFlag"):
+        assert f'[onclick^="{fn}"]' in js, fn
+    assert "#settings-nav-admin" in js and "#settings-nav-system" in js
+
+
+def test_symbol_switch_does_not_post_for_expert():
+    html = _h()
+    i = html.index("    async function selectSymbol(sym) {")
+    body = html[i:html.index("    async function selectTimeframe(", i)]
+    assert "SinyalciSession.isAdmin()" in body and "/api/v1/market/symbol" in body
+

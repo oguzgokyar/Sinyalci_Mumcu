@@ -9,9 +9,15 @@
   // Sayfa açıldığında çağrılacak yükleyiciler (Kullanıcı/Admin giriş sistemiyle dolar)
   const loaders = {
     system: () => { if (typeof window.loadSettingsForForm === 'function') window.loadSettingsForForm(); },
-    user: () => {},
-    admin: () => {},
+    user: () => { if (typeof window.loadSettingsUserPage === 'function') window.loadSettingsUserPage(); },
+    admin: () => { if (typeof window.loadSettingsAdminPage === 'function') window.loadSettingsAdminPage(); },
   };
+
+  // Rol izinleri (ui/auth/session.js ayarlar); uzman yalnız 'user' sayfasını görür
+  function allowedPages() {
+    const a = window.SETTINGS_ALLOWED_PAGES;
+    return Array.isArray(a) && a.length ? PAGES.filter(p => a.includes(p)) : PAGES;
+  }
 
   function readStored() {
     try {
@@ -25,7 +31,8 @@
   }
 
   function switchSettingsPage(page, opts) {
-    const target = PAGES.includes(page) ? page : 'system';
+    const allowed = allowedPages();
+    const target = allowed.includes(page) ? page : allowed[0];
     window.activeSettingsPage = target;
     PAGES.forEach((p) => {
       const section = document.getElementById(`settings-page-${p}`);

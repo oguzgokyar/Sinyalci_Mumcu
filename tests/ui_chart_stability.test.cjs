@@ -226,6 +226,21 @@ test('settings shell shows one page and loads only the active page',()=>{
  assert.equal(e.ctx.onSettingsTabActivated(),'user');assert.equal(loads,2);
 });
 
+test('settings shell limits expert to the user page and loads account pages',()=>{
+ const e=environment();let sys=0,usr=0,adm=0;
+ e.ctx.loadSettingsForForm=()=>{sys++;};e.ctx.loadSettingsUserPage=()=>{usr++;};e.ctx.loadSettingsAdminPage=()=>{adm++;};
+ e.ctx.localStorage={getItem:()=>'admin',setItem:()=>{}};
+ e.load('ui/settings/settings_shell.js');
+ e.ctx.SETTINGS_ALLOWED_PAGES=['user'];
+ assert.equal(e.ctx.onSettingsTabActivated(),'user');
+ assert.equal(e.ctx.switchSettingsPage('admin'),'user');
+ assert.equal(e.ctx.switchSettingsPage('system'),'user');
+ assert.equal(sys,0);assert.equal(adm,0);assert.equal(usr,3);
+ assert.equal(e.node('settings-page-admin').classList.contains('hidden'),true);
+ e.ctx.SETTINGS_ALLOWED_PAGES=['system','user','admin'];
+ assert.equal(e.ctx.switchSettingsPage('admin'),'admin');assert.equal(adm,1);
+});
+
 test('watchlist sidebar stays visible on every tab including settings',()=>{
  const e=environment();const h=fs.readFileSync('ui/index.html','utf8');
  const a=h.indexOf('    function switchTab(tab) {'),b=h.indexOf('    function isTwoDecSymbol(',a);

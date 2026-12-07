@@ -1,4 +1,5 @@
 import asyncio
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -157,6 +158,23 @@ def collect_watchlist_ticks(engine, watchlist, max_age_seconds: float = 15.0):
     return out
 
 
+_last_auth_prune = [0.0]
+
+
+def _flush_auth_store() -> None:
+    """Giriş/erişim kayıtlarını toplu yaz; günde bir saklama süresi budaması (dakikalık defter döngüsünden)."""
+    import time as _t
+    from src.security.auth import auth_enabled
+    if not auth_enabled():
+        return
+    from src.security.users import get_store
+    store = get_store()
+    store.flush()
+    if _t.time() - _last_auth_prune[0] > 86400:
+        store.prune()
+        _last_auth_prune[0] = _t.time()
+
+
 async def background_market_ticker():
     """Continuously fetches live market data and runs periodic autopilot cycles."""
     # Initial load
@@ -224,6 +242,7 @@ async def background_market_ticker():
                 try:
                     await asyncio.to_thread(autopilot_engine.update_daily_ledger)
                     await asyncio.to_thread(autopilot_engine.db.prune_audit_events)
+                    await asyncio.to_thread(_flush_auth_store)
                 except Exception as e:
                     print(f"Daily ledger update error: {e}")
             if tick_count % 15 == 0:
@@ -307,9 +326,13 @@ def create_app() -> FastAPI:
         lifespan=lifespan
     )
 
+    # Erişim kapısı (varsayılan kapalı; SINYALCI_AUTH_MODE=off ile yalnız acil durumda kapatılır)
+    from src.security.gate import AuthGate
+    app.add_middleware(AuthGate)
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=[o.strip() for o in os.environ.get(
+            "SINYALCI_CORS_ORIGINS", "https://fvg.atolyehanem.com").split(",") if o.strip()],
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -317,6 +340,8 @@ def create_app() -> FastAPI:
 
     app.state.ws_hub = ws_hub
 
+    from src.api.auth_routes import auth_router
+    app.include_router(auth_router)
     app.include_router(router)
     from src.api.bt_routes import bt_router
     app.include_router(bt_router)
@@ -334,7 +359,10 @@ def create_app() -> FastAPI:
 
     @app.websocket("/ws")
     async def websocket_endpoint(websocket: WebSocket):
-        await ws_hub.connect(websocket)
+        from src.security.permissions import allowed_events
+        user = (websocket.scope.get("state") or {}).get("user")
+        allowed = allowed_events(user["role"], user.get("pages") or []) if user else None
+        await ws_hub.connect(websocket, allowed_events=allowed)
         try:
             while True:
                 data = await websocket.receive_text()

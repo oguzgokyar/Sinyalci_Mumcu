@@ -23,6 +23,12 @@ os.environ["SINYALCI_NEWS_ARCHIVE_DIR"] = str(_TMP / "news_archive")
 os.environ["SINYALCI_BT_EXPERIMENTS_DIR"] = str(_TMP / "bt_experiments")
 os.environ["SINYALCI_BT_JOBS_DIR"] = str(_TMP / "bt_jobs")
 os.environ["SINYALCI_CALENDAR_HISTORY_DIR"] = str(_TMP / "calendar_history")
+# Giriş sistemi: mevcut testler açık rotaları varsayar → kapalı; auth testleri kendi env'ini açar.
+os.environ["SINYALCI_AUTH_MODE"] = "off"
+os.environ["SINYALCI_AUTH_DB"] = str(_TMP / "auth_test.db")
+os.environ["SINYALCI_SESSION_SECRET_FILE"] = str(_TMP / "auth_secret")
+os.environ["SINYALCI_GEOIP_DB"] = str(_TMP / "no_geoip.mmdb")
+os.environ["SINYALCI_CORS_ORIGINS"] = "https://fvg.atolyehanem.com"
 
 _settings_src = _ROOT / "config" / "app_settings.json"
 _settings_tmp = _TMP / "app_settings.json"

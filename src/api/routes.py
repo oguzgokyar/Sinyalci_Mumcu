@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Query, Body
+from fastapi import APIRouter, Query, Body, Request
 from typing import Dict, Any, Optional
 from datetime import datetime
 from src.common.config import load_app_config, assert_not_live_db_under_pytest
@@ -47,7 +47,13 @@ live_engine.chart_candle_limit = autopilot_engine.chart_cfg.candle_count
 
 
 @router.get("/health")
-def get_health():
+def get_health(request: Request):
+    # Herkese açık uç: girişsiz istekte yalnız canlılık (iç durum sızdırılmaz)
+    from src.security.auth import auth_enabled
+    if auth_enabled() and not (request.scope.get("state") or {}).get("user"):
+        from src.security.gate import resolve_user
+        if not resolve_user(request.scope):
+            return {"status": "ok"}
     return {
         "status": "ok",
         "app": "Sinyalci_Mumcu",
