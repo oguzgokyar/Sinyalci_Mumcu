@@ -18,10 +18,14 @@ tags: [domain, traefik, ssl, portlar, ag]
 - **Traefik Router:** `/data/coolify/proxy/dynamic/fvg.yaml`
 - **Hedef Konteyner:** `http://hermes-f52hwptu6x4rwnl3htlqcq5q:8000` (Docker `coolify` ağı üzerinde 0.05ms gecikme)
 - **Protokol:** HTTP/2 + TLS 1.3 (HTTP -> HTTPS 308 zorunlu yönlendirme)
+- **Doğrudan port yok:** host `43.131.47.253:8000` Coolify panelidir; Sinyalci konteynerine dışarıdan tek yol Traefik (https).
+- **Giriş zorunlu (07.12):** girişsiz `/api/*` → 401, sayfalar → 303 `/login`; `/ws` oturumsuz 4401. Rol/sayfa izinleri: [[04_Gelisme_ve_Hafiza/Uzman_Erisimi_Giris_ve_Yetki_2026-12-07]]
 
 ## 2. API ve Servis Uç Noktaları
 - **Kokpit UI:** `https://fvg.atolyehanem.com/`
-- **Sağlık Kontrolü:** `https://fvg.atolyehanem.com/api/v1/health`
+- **Giriş:** `GET /login`, `POST /api/v1/auth/login` (JSON), `POST /api/v1/auth/logout`, `GET /api/v1/me`, `GET /api/v1/me/security`, `POST /api/v1/me/password`
+- **Admin:** `GET|POST /api/v1/admin/users`, `PUT|DELETE /api/v1/admin/users/{id}`, `POST …/reset-password`, `POST …/revoke-sessions`, `GET …/activity`, `GET /api/v1/admin/logins`
+- **Sağlık Kontrolü:** `https://fvg.atolyehanem.com/api/v1/health` (girişsiz yalnız `{"status":"ok"}`)
 - **Strateji ve Risk Yapılandırması:** `https://fvg.atolyehanem.com/api/v1/strategy`
 - **Açık Pozisyonlar:** `https://fvg.atolyehanem.com/api/v1/positions`
 - ~~Kokpit Analiz Merkezi `GET /api/v1/cockpit/analytics`~~ — 2026-12-06'da kaldırıldı (404); bkz. [[04_Gelisme_ve_Hafiza/Kokpit_Analizler_Kaldirma_ve_Ayarlar_Alt_Sayfalari_2026-12-06]]
@@ -37,5 +41,6 @@ tags: [domain, traefik, ssl, portlar, ag]
 
 ## 4. WebSocket Olayları (`/ws`)
 - `market_tick` (2 sn), `positions_tick` (2 sn), `signals_tick` (sinyal düştüğünde, oluştuğunda veya işlem açıldığında; 18 sn'lik döngü).
+- Bağlantı başına süzgeç (07.12): admin tüm olaylar; uzman `market_tick`/`radar_tick`/`positions_tick` + izinli sayfaların olayları (`permissions.WS_EVENT_PAGES`).
 
 İlgili: [[02_Cekirdek_Moduller/Sinyal_Yasam_Dongusu_TTL]]

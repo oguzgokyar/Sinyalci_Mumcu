@@ -8,8 +8,8 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
 # Uygulama Fazı ve Test Doğrulama Raporu
 
 - durum:: tamamlandi
-- toplam_test:: 669_passed
-- son_guncelleme:: 2026-12-06_faz_a_fiyat_guvenligi (master; 669 passed; Node 40)
+- toplam_test:: 703_passed
+- son_guncelleme:: 2026-12-07_uzman_erisimi_giris_yetki (master; 703 passed; Node 41)
 - kod_kapsami:: tum_moduller_tdd_ile_dogrulandi
 - dal_smc_v2:: 515_passed (dal `smc-v2`, birleştirilmedi; +40 `test_smc_v2.py`, `test_score_symbol.py`, H4 portu, zincir giriş/R bandı testleri; `golden_cycle.json` değişmedi)
 - dal_exp_permanent_edge:: 528_passed (dal `exp/permanent-edge`, birleştirilmedi; +45 `test_market_tf.py`, `test_lot_and_atr_sl.py`, `test_chain_ab_flags.py`, `test_sweep_reversal.py`, `test_sweep_integration.py`)
@@ -47,6 +47,8 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
    - TradingView Lightweight Charts grafikli, 7 sekmeli (Kokpit, İşlemler, Sinyaller, Strateji, Ayarlar, Bilgi Bankası, Backtest Lab) Web Arayüzü (`ui/index.html`, `ui/signals/*.js`, `ui/bt.js`).
 
 ## 2. Test Sonuçları
+
+> 07.12 Uzman erişimi — giriş, rol ve sayfa izinleri (`master` `d354317`, pytest 669 → 703): +32 `tests/test_auth_access.py` (scrypt/HMAC/kilit/son admin/şifre değişimi oturum düşürür/XFF/UA/GeoIP/her GET rotası sınıflandırılmış/her yazma ucu uzmana kapalı/WS 4401 + süzgeç/CORS joker yok/health minimal), +3 `test_ui_settings_pages.py`, Node +1 (uzman yalnız Kullanıcı sayfası); ayrıca kenar çubuğu Ayarlar'da görünür (`882af87`). Canlı: yerel + https 81/81 kontrol, CDP admin/uzman 1440+390 0 JS hatası. Bkz. [[04_Gelisme_ve_Hafiza/Uzman_Erisimi_Giris_ve_Yetki_2026-12-07]].
 
 > 06.12 Faz A fiyat güvenliği (`master`, pytest 661 → 669): +8 `tests/test_price_symbol_guard.py` (uygulama öncesi 6/8 RED) — Kokpit sembol değişimi REST/bar beklerken eski sembolün fiyatı/barı atılır, `get_realtime_price` 2. katmanı yalnız `fast_price_symbol` eşleşirse kullanılır, uçtan uca yanlış `SL_HIT` yok. Canlı `/market/state` 4 geçiş + CDP 7 hızlı geçiş PASS. Bkz. [[04_Gelisme_ve_Hafiza/Fiyat_Guvenligi_Sembol_Yarisi_2026-12-06]].
 
