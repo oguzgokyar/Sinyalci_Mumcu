@@ -48,8 +48,7 @@ PAGE_API_MAP: Dict[str, Tuple[str, ...]] = {
     "signals": ("/api/v1/signals-view/feed", "/api/v1/signals-view/signal/", "/api/v1/signals-view/trade/",
                 "/api/v1/signals-view/live/", "/api/v1/positions", "/api/v1/screener/radar"),
     "signals.backtest": ("/api/v1/signals-view/bt/",),
-    "strategy": ("/api/v1/strategy/pipeline", "/api/v1/operations/market-calendar",
-                 "/api/v1/signals/lifecycle", "/api/v1/operations/circuit-breaker"),
+    "strategy": ("/api/v1/strategy/pipeline",),   # zincir ayarları Ayarlar → Strateji'de (yalnız admin)
     "knowledge": ("/api/v1/knowledge",),
     "btlab": ("/api/v1/bt/", "/api/v1/signals-view/bt/"),
 }

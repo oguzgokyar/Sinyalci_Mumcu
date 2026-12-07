@@ -156,6 +156,15 @@ def test_expert_reads_follow_page_map():
     assert not perm.allowed("expert", [], "GET", "/api/v1/market/state")
 
 
+def test_strategy_page_permission_does_not_open_settings_reads():
+    assert perm.allowed("expert", ["strategy"], "GET", "/api/v1/strategy/pipeline")
+    for p in ("/api/v1/operations/market-calendar", "/api/v1/signals/lifecycle",
+              "/api/v1/signals/lifecycle/config", "/api/v1/operations/circuit-breaker"):
+        assert not perm.allowed("expert", ["strategy"], "GET", p), p
+    # İşlemler sayfası kendi uçlarını korur
+    assert perm.allowed("expert", ["operations"], "GET", "/api/v1/operations/circuit-breaker")
+
+
 def _classify(path: str) -> str:
     p = path.split("{")[0]
     if perm.is_public(p):
@@ -173,6 +182,7 @@ def _classify(path: str) -> str:
 ADMIN_ONLY_GET = {
     "/api/v1/strategy", "/api/v1/news/calendar", "/api/v1/settings",
     "/api/v1/feed/biquote/raw", "/api/v1/journal/{day}", "/api/v1/logs/export", "/api/v1/smt/matrix",
+    "/api/v1/operations/market-calendar",   # Ayarlar → Strateji (yalnız admin) — 07.12 taşıma
 }
 
 
