@@ -8,8 +8,8 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
 # Uygulama Fazı ve Test Doğrulama Raporu
 
 - durum:: tamamlandi
-- toplam_test:: 703_passed
-- son_guncelleme:: 2026-12-07_uzman_erisimi_giris_yetki (master; 703 passed; Node 41)
+- toplam_test:: 711_passed
+- son_guncelleme:: 2026-12-07_ayarlar_strateji_sayfasi_uzman_oturumlari (master; 711 passed; Node 46)
 - kod_kapsami:: tum_moduller_tdd_ile_dogrulandi
 - dal_smc_v2:: 515_passed (dal `smc-v2`, birleştirilmedi; +40 `test_smc_v2.py`, `test_score_symbol.py`, H4 portu, zincir giriş/R bandı testleri; `golden_cycle.json` değişmedi)
 - dal_exp_permanent_edge:: 528_passed (dal `exp/permanent-edge`, birleştirilmedi; +45 `test_market_tf.py`, `test_lot_and_atr_sl.py`, `test_chain_ab_flags.py`, `test_sweep_reversal.py`, `test_sweep_integration.py`)
@@ -105,6 +105,7 @@ Tüm modüller TDD (Test-Driven Development) kırmızı-yeşil-refactor döngüs
 
 | Test dosyası | Kapsam | Test |
 |---|---|---|
+| `tests/test_auth_access.py` + `test_ui_settings_pages.py` + `ui_chart_stability.test.cjs` (07.12 Ayarlar → Strateji) | Uzman `/me/security` `logins=[]`/admin geçmişi korur, `strategy` izni ayar okumalarını açmaz, Ayarlar 4 sayfa (Strateji varsayılan), zincir akordiyonları + Haber Kalkanı Strateji'de, mum sayısı Sistem'de, Strateji sekmesi yalnız pipeline yükler, haber kaydı tam yük | +8 pytest / +5 Node |
 | `tests/backtest/test_calendar_history_provider.py` + `test_calendar_history_store.py` | TradingView ücretsiz 4 yıllık sağlayıcı sözleşmesi, 2000-satır bisect, EUR eşlemesi, tentative koruması, atomik publish, resume, `UNKNOWN` kapsam | 12 |
 | `tests/backtest/test_session_context.py` + `test_trade_event_context.py` | NY DST, nakit seans vs CFD, banka tatili vs FX, koşu kuralı, ±15dk sınırlar, M1 çıkış sınır teması, union maruziyet, hafta sonu taşıma, OPEN sansürü | 17 |
 | `tests/test_backtest_context_api.py` + `test_ui_event_context.py` → `ui_event_context.test.cjs` | Talep-üzerine zero-IO, index planı, sınırlı sorgu, tekil subprocess işçi, sayfalama öncesi filtre, `lot_size` & H1/H4 bar-içi çizim + Lab replay yarışı | 15 pytest / 7 Node |

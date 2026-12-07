@@ -43,6 +43,7 @@ Yeni arka plan döngüsü, Redis veya dış servis **yok**. Karar zinciri, `Auto
 - Girişsiz: `/api/*` → 401, sayfa → 303 `/login`. `/static/*` (strateji JS'i dahil) de girişe bağlı.
 - Uzman GET: `COMMON_GET` (kabuk, me, izleme listesi, grafik ayarı, haber rozeti, kasa özeti, radar, pozisyonlar) + izinli sayfaların `PAGE_API_MAP` önekleri. `ADMIN_ONLY_PREFIX` (`/settings`, `/admin/`, `/logs/export`, `/docs`, `/openapi.json`) her zaman kapalı.
 - Uzman yazma: yalnız kendi hesabı (`/auth/logout`, `/me/password`, `/me/sessions/*`, `/me/page-open`).
+- `strategy` izni yalnız `/strategy/pipeline` açar (07.12); zincir ayar okumaları Ayarlar → Strateji'de ve uzmana kapalı (`/operations/market-calendar` yalnız admin).
 - Uzman `screener/radar?scan_now=` parametresi atılır (ağır tarama tetiklenemez). Uzman API limiti 240 istek/dk → 429.
 - Kokpit parite değişimi uzmanda `POST /market/symbol` yerine `GET /market/state?symbol=` ile (Faz A fiyat koruması geçerli).
 - 5 hatalı şifre → 10 dk kilit; hata mesajı kullanıcı var/yok ayırt etmez.
@@ -53,7 +54,7 @@ Yeni arka plan döngüsü, Redis veya dış servis **yok**. Karar zinciri, `Auto
 ## Arayüz
 - `ui/auth/login.html` + `login.js`: giriş sayfası (KVKK notu: IP/cihaz/konum kaydı, 90 gün).
 - `ui/auth/session.js`: `/api/v1/me` → `body.role-expert` sınıfı + CSS ile yazma düğmeleri gizlenir, izinsiz sekmeler gizlenir, `switchTab` sarmalanır (sayfa açılışı kaydı), 401'de girişe yönlendirme, başlıkta kullanıcı rozeti + Çıkış (işlem düğmelerinden ayırıcıyla ayrık). Uzmanda "Uygulama & API Ayarları" → "Hesabım".
-- `ui/settings/account_pages.js`: **Kullanıcı** (profil, şifre değiştir, aktif oturumlarım, giriş geçmişim) ve **Admin** (uzman ekle + otomatik şifre, sayfa izin kutuları, şifre sıfırla, oturumları kapat, pasifleştir/sil, kullanıcı bazlı oturum/giriş/erişim kayıtları, son 50 giriş: zaman TSİ · IP · ülke/şehir · cihaz/OS/tarayıcı).
+- `ui/settings/account_pages.js`: **Kullanıcı** (profil, şifre değiştir, aktif oturumlarım; giriş geçmişi yalnız admin'e — 07.12'den beri `/me/security` uzmana `logins: []`, `show_logins: false`) ve **Admin** (uzman ekle + otomatik şifre, sayfa izin kutuları, şifre sıfırla, oturumları kapat, pasifleştir/sil, kullanıcı bazlı oturum/giriş/erişim kayıtları, son 50 giriş: zaman TSİ · IP · ülke/şehir · cihaz/OS/tarayıcı).
 - `settings_shell.js`: `SETTINGS_ALLOWED_PAGES` ile uzman yalnız Kullanıcı sayfasını görür.
 
 ## Operasyon

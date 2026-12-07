@@ -49,7 +49,7 @@ Kaldırılanlar (28.11):
 
 - **Sayfa**
 Strateji sekmesi (adı yalnızca "Strateji") iki alt sekmeye ayrılır (`#strategy-subtabs`):
-1. **`Özet`** (`#strat-subtab-summary`, varsayılan): Zincir şeması (6 kutu, haber kaynağı rozeti), "Şu an semboller nerede?", Günlük huni, Son kararlar, Değişiklik günlüğü ve 6 adet sıcak ayar akordiyonu (`Zincir Ayarları`, kokpit mum sayısı dahil).
+1. **`Özet`** (`#strat-subtab-summary`, varsayılan): Zincir şeması (6 kutu, haber kaynağı rozeti), "Şu an semboller nerede?", Günlük huni, Son kararlar, Değişiklik günlüğü ve "Ayarlara git →" bağlantısı (`#strat-settings-link`). Zincirin sıcak ayar akordiyonları 07.12'den beri **Ayarlar › Strateji** sayfasında (`#settings-page-strategy`, `ui/settings/strategy_settings.js`; aynı ID'ler + Haber Kalkanı + salt okunur aktif çekirdek kartı); kokpit mum sayısı Ayarlar › Sistem'de. Bkz. [[04_Gelisme_ve_Hafiza/Ayarlar_Strateji_Sayfasi_ve_Uzman_Oturumlari_2026-12-07]].
 2. **`Grafik`** (`#strat-subtab-guide`, `ui/strategy_guide.js`): Canlı `GET /api/v1/strategy/pipeline` (`params.sweep_params`, `params.sweep_weights`, `params.shields`, `params.watchlist`) üzerinden beslenen `Alış (BULL)` / `Satış (BEAR)` etkileşimli `Sweep + CHoCH` SVG kurulum grafiği, `85/100` puan çubuğu, gösterge & risk değerleri, işlem kesen kalkanlar ve 5 adımlı emir açılış akışı.
 
 Kokpitteki "Karar Zinciri" kartı zincirin seçili semboldeki son kararını gösterir. Eski `x/12 Skor` ve "CatBoost Onaylı" kaldırıldı. HMM rejimi yalnızca bilgi olarak duruyor ("karara katılmaz").

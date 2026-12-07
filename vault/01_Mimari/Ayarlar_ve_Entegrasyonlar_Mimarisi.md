@@ -12,6 +12,8 @@ tags: [ayarlar, entegrasyonlar, broker, feeds, telegram, risk_yonetimi, api_rota
 - erisim_rotasi:: `https://fvg.atolyehanem.com/settings` & `/api/v1/settings`
 - guvenlik_seviyesi:: yuksek (Hassas anahtar maskeleme, Invariant kilitleri, 2-Aşamalı Canlı Mod Onayı)
 
+> **Güncel arayüz (07.12):** Üst menü adı **Ayarlar**; sol menü **Strateji · Sistem · Kullanıcı · Admin**. Strateji = zincirin canlıya bağlı ayarları (kasa/risk, devre kesici, sinyal ömrü, pariteler, piyasa takvimi, **haber karartma dk**) + salt okunur aktif çekirdek kartı. Sistem = broker/feeds/LLM (bağlı değil rozetli), Telegram, kokpit mum sayısı. Uzman yalnız Kullanıcı (aktif oturumlar; giriş geçmişi yalnız admin). Bkz. [[04_Gelisme_ve_Hafiza/Ayarlar_Strateji_Sayfasi_ve_Uzman_Oturumlari_2026-12-07]]. Aşağıdaki şema ilk tasarım spesifikasyonudur.
+
 ---
 
 ## 1. Mimari Vizyon ve Çalışma Prensibi
