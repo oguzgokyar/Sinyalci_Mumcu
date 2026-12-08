@@ -8,8 +8,9 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
 # Uygulama Fazı ve Test Doğrulama Raporu
 
 - durum:: tamamlandi
-- toplam_test:: 754_passed
-- son_guncelleme:: 2026-12-07_notlar_canli (754 pytest; 79 Node, bunun 26 tanesi Notlar; fast deploy)
+- toplam_test:: 755_passed
+- basarisiz_test:: 1_onceden_mevcut_strategy_config
+- son_guncelleme:: 2026-12-08_backtest_parite_filtresi (755 pytest passed, 1 failed; ilgili 69 Node PASS; statik yayın, restart yok)
 - kod_kapsami:: tum_moduller_tdd_ile_dogrulandi
 - dal_smc_v2:: 515_passed (dal `smc-v2`, birleştirilmedi; +40 `test_smc_v2.py`, `test_score_symbol.py`, H4 portu, zincir giriş/R bandı testleri; `golden_cycle.json` değişmedi)
 - dal_exp_permanent_edge:: 528_passed (dal `exp/permanent-edge`, birleştirilmedi; +45 `test_market_tf.py`, `test_lot_and_atr_sl.py`, `test_chain_ab_flags.py`, `test_sweep_reversal.py`, `test_sweep_integration.py`)
@@ -47,6 +48,8 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
    - TradingView Lightweight Charts grafikli, 8 sekmeli (Kokpit, İşlemler, Sinyaller, Strateji, Ayarlar, Bilgi Bankası, Backtest Lab, Notlar) Web Arayüzü (`ui/index.html`, `ui/signals/*.js`, `ui/bt.js`).
 
 ## 2. Test Sonuçları
+
+> 08.12 Backtest Sonuç parite filtresi: baz çizgisi 753 passed / 1 failed → **755 passed / aynı 1 failed**, 2 uyarı. Bilinen hata `test_api.py::test_get_strategy_config`: mevcut kullanıcı haber ayarı 15 dakika, test 45 bekliyor; ayar değiştirilmedi, tam paket yeşil değil. +16 Node davranış testi, +1 pytest Node wrapper, +1 HTML sözleşmesi; ilgili üç Node paketi **69 passed**. Tek koşu/A-B, kapalı işlem net R, eşzamanlı kapanış son toplamı, boş kol, sıfır seçim isteği ve son-istek koruması. İzole gerçek Chromium/LightweightCharts fixture kontrolü 1440/390 px PASS; canlı statik dosya eşitliği ve health doğrulandı; oturumlu A/B tarayıcı kontrolü yapılmadı. Bkz. [[04_Gelisme_ve_Hafiza/Backtest_Sonuc_Parite_Filtresi_2026-12-08]].
 
 > 07.12 Notlar (fast deploy, canlı): başlangıç 720 → **754 pytest passed**, mevcut 2 uyarı; ayrıca **79 Node passed** (26 Notlar + 46 grafik/UI + 7 olay bağlamı). `test_notes_store.py` 14 + `test_notes_api.py` 5 + `test_notes_edge_cases.py` 6 + `test_ui_notes_page.py` 6 + `test_ui_notes_runtime.py` 1 wrapper. Atomik UTF-8 MD CRUD, etiket/filtre/pagination, revision çakışması, auth 401/403, boyut/symlink/özel dosya güvenliği; taslak ve async yarış korumaları. İzole Chromium 1440/390: CRUD/GET readback/reload/409/dirty-watchlist/sil PASS, 0 JS exception, 0 sayfa yatay taşması. Canlı fast deploy (build yok): yerel+HTTPS admin CRUD/disk/trash, uzman GET ve yazma 403, izinsiz 403, anonim 401, 409 doğrulandı. Kalıcı Docker volume ve yerel günlük SHA-256 ZIP yedeği doğrulandı; `test_notes_backup.py` +2. Bkz. [[01_Mimari/Notlar_Sayfasi_ve_Markdown_Deposu]].
 

@@ -37,6 +37,7 @@ tags: [index, mimari, smc, forex, emtia]
 - [[03_AI_ve_Filtreler/Basari_Artirma_ve_SMT_Korelasyonu]] — SMT Divergence (EURUSD/DXY, XAUUSD/US10Y), CME vadeli veri, kısıtlılıklar ve altın denge formülü.
 
 ## 04. Geliştirme Hafızası & Metodoloji Sentezi
+- [[04_Gelisme_ve_Hafiza/Backtest_Sonuc_Parite_Filtresi_2026-12-08]] — Sonuç grafiğinde Tümü/tek parite, A/B ortak filtre; bellekte net R, seçimde sıfır istek; 69 Node PASS, tam pytest 755 passed + önceden mevcut 1 hata; izole Chromium kontrolü.
 - [[04_Gelisme_ve_Hafiza/Notlar_Veri_Kaybi_ve_Istek_Yarisi_Korumalari]] — Seçim/detail kimlik uyumu, revizyon yenileme, belirsiz POST, debounce iptali, geçersiz Unicode/revizyon ve özel dosya kontrolleri; TDD RED→GREEN.
 - [[04_Gelisme_ve_Hafiza/SMC_Yapisal_Duzeltmeler_Paket_AB_2026-12-07]] — Paket A (`sweep_reversal` CHoCH/FVG 3 yapısal hata, E20 Run #47) ve Paket B (`structure_engine` / `fvg_engine` / `live_feed` lookahead, `is_swept`, başlangıç trendi, OB ters mum & `MT %50` mitigasyonu, `isOpen` filtresi).
 - [[04_Gelisme_ve_Hafiza/Ayarlar_Strateji_Sayfasi_ve_Uzman_Oturumlari_2026-12-07]] — Menü "Ayarlar"; Strateji sekmesindeki zincir ayarları Ayarlar → Strateji sayfasına (aynı ID'ler, + Haber Kalkanı, salt okunur aktif çekirdek kartı), mum sayısı Sistem'e; uzman yalnız aktif oturumlarını görür (`/me/security` giriş geçmişi admin'e); 711 pytest + 46 Node, CDP PASS.

@@ -57,3 +57,14 @@ def test_base_run_controls_present():
         assert f'id="{i}"' in h, i
     js = JS.read_text(encoding="utf-8")
     assert "/api/v1/bt/base-run" in js and "btLabBaseRun" in js
+
+
+def test_equity_symbol_filter_controls_present():
+    h = _html()
+    assert 'id="btlab-equity-symbol"' in h
+    assert 'id="btlab-equity-scope"' in h
+    assert 'aria-live="polite"' in h
+    assert 'for="btlab-equity-symbol"' in h
+    assert 'onchange="btLabSetEquitySymbol(this.value)"' in h
+    js = JS.read_text(encoding="utf-8")
+    assert "btLabSetEquitySymbol" in js

@@ -81,6 +81,7 @@ Amaç: strateji/risk değişikliklerini **canlı motorun kendi koduyla**, gelece
 2. Karar defteri: 16 aday (E01–E16), durum, ΔR, GA, kilit kullanımı.
 3. **Temel koşu** (27.11): mod seçimi (hızlı ~15 dk / 5 dk 6+ saat) + "Temel koşuyu başlat". Aynı anda tek koşu; terminal koşusu varsa düğme pasif ve neden yazılı. Bitince sonuç kartı o koşuyu açar. Yeni deney: aday, semboller, dönem (≤ 2026-08), mod, B farkı (kapanmış mum / KV JSON), hipotez → ön kayıt + çalıştır, ilerleme + kalan süre.
 4. Sonuç: kartlar (n, beklenti+GA, toplam R, düşüş, rastgele tabana fark, maliyetsiz, maliyet ×1/×1,5/×2, V3), Δ GA çubuğu, A/B sermaye eğrisi, walk-forward çubukları, sembol/yıl/engelleme kırılımları.
+- **Sonuç grafiği parite filtresi (08.12):** `btlab-equity-symbol` ile Tümü/tek sembol seçilir; tek koşu ve A/B aynı seçimi kullanır. Filtre yalnız grafiği etkiler; kartlar, K8 kararı ve replay tüm koşuya ait kalır. Mevcut `/trades` bellekte filtrelenir (`CLOSED`, geçerli kapanış zamanı, sonlu net R); seçimde ağ isteği veya yeni koşu yoktur. Aynı saniyedeki son kümülatif değer korunur. Ayrı `resultGate` geç yanıtları eler. Bkz. [[04_Gelisme_ve_Hafiza/Backtest_Sonuc_Parite_Filtresi_2026-12-08]].
 5. İşlem tekrar oynatma: mum grafiği + giriş/SL/TP, "B'de yok · neden".
 6. Kilitli dönem paneli (kod yazarak + onay). 7. Canlı izleme + canlı bayraklar.
 - Eski "İnteraktif Backtest Laboratuvarı" kartı: "Hızlı test — kanıt değildir" + Lab bağlantısı.

@@ -1284,6 +1284,15 @@
       <div id="btlab-reasons" class="text-[11px] text-gray-300"></div>
       <div id="btlab-cards" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-2 text-[11px]"></div>
       <div id="btlab-delta-bar" class="text-[11px]"></div>
+      <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <div class="flex flex-wrap items-center gap-2">
+          <label for="btlab-equity-symbol" class="text-gray-400">Grafik paritesi</label>
+          <select id="btlab-equity-symbol" onchange="btLabSetEquitySymbol(this.value)" class="bg-dark-950 border border-gray-800 rounded px-2 py-1 font-num text-gray-200">
+            <option value="">Tümü</option>
+          </select>
+        </div>
+        <div id="btlab-equity-scope" aria-live="polite" class="text-gray-400">Grafik: Tümü · Kümülatif net R. Özet kartlar ve deney kararı tüm koşuya aittir.</div>
+      </div>
       <div id="btlab-equity" class="h-56 w-full"></div>
       <div id="btlab-wf" class="text-[11px]"></div>
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 text-[11px]">
