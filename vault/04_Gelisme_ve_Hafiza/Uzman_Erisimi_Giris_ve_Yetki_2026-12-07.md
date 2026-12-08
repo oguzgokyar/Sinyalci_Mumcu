@@ -69,6 +69,10 @@ Plandaki "8000 portunu kapat" gereksiz çıktı: host `43.131.47.253:8000` **Coo
 `tests/test_auth_access.py` (32): scrypt/HMAC/expiry, kilit, son admin koruması, şifre değişimi oturum düşürür, sayfa normalize, toplu kayıt, XFF güveni, UA çözümleme, GeoIP yoksa güvenli, uzman yazma reddi, sayfa haritası, **her GET rotası sınıflandırılmış** (yeni rota eklenince test düşer), **her yazma ucu uzmana kapalı**, WS süzgeci, scan_now temizleme, uçtan uca giriş/çıkış/izin değişimi/pasifleştirme/şifre değişimi/WS 4401, auth kapalı eski davranış, CORS joker yok, health minimal.
 `tests/test_ui_settings_pages.py` +3, Node +1 (uzman yalnız Kullanıcı sayfası).
 
+## Erişim linki (yapay zekâ / test araçları) — 08.12
+Girişi kapatmadan, **uzman** hesabı için süreli salt okunur link üretilir: Ayarlar → Admin → uzman kartı → süre (2 sa / 24 sa / 3 gün / 7 gün) → "🔗 Erişim linki". Kod: `POST /api/v1/admin/users/{id}/access-link?hours=1..168` (yalnız admin, hedef aktif uzman) → `create_session` + `sign_session(..., lnk=1)`; `GET /l/<jeton>` (`PUBLIC_PREFIX`) jetonu `read_session` + `session_user` ile doğrular, `SameSite=Lax` çerez yazar (başka uygulamadan tıklanan link ilk istekte çerezi taşısın), HTML ile `/`+güvenli `#/…` adresine geçer (`…/l/<jeton>#/backtest/deney/E19` doğrudan o ekranı açar). `no-store`, `noindex`, `no-referrer`. Görünen sayfalar = hesabın sayfa izinleri; tüm yazmalar mevcut kural gereği 403. Kapatma: mevcut "Oturumları kapat" / "Pasifleştir" (≤5 sn). Kayıt: `ACCESS_LINK`, `LINK_OPEN`. `SINYALCI_AUTH_MODE=off` bilinçli kullanılmaz: ziyaretçiyi admin yapar.
+Canlı doğrulama (HTTPS + Chromium, 13/13): link → giriş ekranı yok → Backtest Lab E19 kartları/sermaye grafiği, Sinyaller Backtest işlemi, Geçmiş, İşlemler; panik kapat 403; kapat → link ölü.
+
 ## İlgili
 - [[04_Gelisme_ve_Hafiza/Fiyat_Guvenligi_Sembol_Yarisi_2026-12-06]]
 - [[04_Gelisme_ve_Hafiza/Kokpit_Analizler_Kaldirma_ve_Ayarlar_Alt_Sayfalari_2026-12-06]]
