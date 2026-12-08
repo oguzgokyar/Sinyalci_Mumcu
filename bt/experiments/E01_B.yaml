@@ -1,10 +1,12 @@
-# Ön kayıt E01 (Kararı yalnızca kapanmış mumla vermek) — 2026-12-06T09:54:30.166484+00:00
+# Ön kayıt E01 (Kararı yalnızca kapanmış mumla vermek) — 2026-12-08T08:16:29.139190+00:00
 # tür: correctness · hipotez: 
 name: E01
 arm: B
 description: ''
 symbols:
 - XAUUSD
+- GBPUSD
+- NAS100
 start: '2023-01-01'
 end: '2026-08-01'
 cadence_min: 5
