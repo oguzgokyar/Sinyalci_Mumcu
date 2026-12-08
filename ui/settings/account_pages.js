@@ -66,18 +66,18 @@
       root.innerHTML = `<div class="${CARD} text-xs text-gray-400">Giriş sistemi kapalı (yerel mod).</div>`;
       return;
     }
+    const isAdmin = me.role === 'admin';
     let sec = { sessions: [], logins: [], show_logins: false };
-    try { sec = await api('/api/v1/me/security'); } catch (e) { /* aşağıda boş gösterilir */ }
-    const pages = me.role === 'admin' ? 'Tüm sayfalar' :
-      ((me.page_catalog || []).filter(p => (me.pages || []).includes(p.key)).map(p => esc(p.label)).join(', ') || 'Sayfa izni yok');
+    if (isAdmin) {
+      try { sec = await api('/api/v1/me/security'); } catch (e) { /* aşağıda boş gösterilir */ }
+    }
     root.innerHTML = `
       <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
         <div class="${CARD}">
           <div class="text-xs font-bold text-gray-200">Profil</div>
           <div class="grid grid-cols-3 gap-2 text-xs"><span class="text-gray-500">Kullanıcı adı</span><span class="col-span-2 text-gray-100 font-num">${esc(me.username)}</span>
-          <span class="text-gray-500">Ad</span><span class="col-span-2 text-gray-100">${esc(me.display_name)}</span>
-          <span class="text-gray-500">Rol</span><span class="col-span-2 text-gray-100">${me.role === 'admin' ? 'Admin' : 'Uzman (yalnız görüntüleme)'}</span>
-          <span class="text-gray-500">Görebildiği</span><span class="col-span-2 text-gray-300">${pages}</span></div>
+          <span class="text-gray-500">Ad</span><span class="col-span-2 text-gray-100">${esc(me.display_name)}</span>${isAdmin ? `
+          <span class="text-gray-500">Rol</span><span class="col-span-2 text-gray-100">Admin</span>` : ''}</div>
           <button type="button" id="acc-logout" class="${BTN} border border-gray-700 text-gray-300 hover:text-white">Çıkış yap</button>
         </div>
         <form id="acc-pw-form" class="${CARD}" autocomplete="off">
@@ -90,8 +90,8 @@
           <p class="text-[10px] text-gray-500">Şifre değişince tüm oturumlarınız kapanır; yeniden giriş yaparsınız.</p>
         </form>
       </div>
-      <div class="${CARD}"><div class="text-xs font-bold text-gray-200">Aktif oturumlarım</div><div id="acc-sessions" class="space-y-2">${sessionRows(sec.sessions)}</div></div>
-      ${sec.show_logins ? `<div id="acc-logins" class="${CARD}"><div class="text-xs font-bold text-gray-200">Giriş geçmişim (son 20)</div>${loginRows(sec.logins, false)}</div>` : ''}`;
+      ${isAdmin ? `<div class="${CARD}"><div class="text-xs font-bold text-gray-200">Aktif oturumlarım</div><div id="acc-sessions" class="space-y-2">${sessionRows(sec.sessions)}</div></div>` : ''}
+      ${isAdmin && sec.show_logins ? `<div id="acc-logins" class="${CARD}"><div class="text-xs font-bold text-gray-200">Giriş geçmişim (son 20)</div>${loginRows(sec.logins, false)}</div>` : ''}`;
 
     document.getElementById('acc-logout').onclick = () => window.SinyalciSession && window.SinyalciSession.logout();
     root.querySelectorAll('[data-revoke]').forEach(b => b.onclick = async () => {

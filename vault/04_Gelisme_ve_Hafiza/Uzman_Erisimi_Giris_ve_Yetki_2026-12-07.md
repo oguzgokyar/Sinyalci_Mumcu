@@ -54,7 +54,7 @@ Yeni arka plan döngüsü, Redis veya dış servis **yok**. Karar zinciri, `Auto
 ## Arayüz
 - `ui/auth/login.html` + `login.js`: giriş sayfası (KVKK notu: IP/cihaz/konum kaydı, 90 gün).
 - `ui/auth/session.js`: `/api/v1/me` → `body.role-expert` sınıfı + CSS ile yazma düğmeleri gizlenir, izinsiz sekmeler gizlenir, `switchTab` sarmalanır (sayfa açılışı kaydı), 401'de girişe yönlendirme, başlıkta kullanıcı rozeti + Çıkış (işlem düğmelerinden ayırıcıyla ayrık). Uzmanda "Uygulama & API Ayarları" → "Hesabım".
-- `ui/settings/account_pages.js`: **Kullanıcı** (profil, şifre değiştir, aktif oturumlarım; giriş geçmişi yalnız admin'e — 07.12'den beri `/me/security` uzmana `logins: []`, `show_logins: false`) ve **Admin** (uzman ekle + otomatik şifre, sayfa izin kutuları, şifre sıfırla, oturumları kapat, pasifleştir/sil, kullanıcı bazlı oturum/giriş/erişim kayıtları, son 50 giriş: zaman TSİ · IP · ülke/şehir · cihaz/OS/tarayıcı).
+- `ui/settings/account_pages.js`: **Kullanıcı** (profil: kullanıcı adı, ad — "Görebildiği" satırı kaldırıldı, "Rol", "Aktif oturumlarım" ve "Giriş geçmişim" yalnız admin'e gösterilir; şifre değiştir) ve **Admin** (uzman ekle + otomatik şifre, sayfa izin kutuları, şifre sıfırla, oturumları kapat, pasifleştir/sil, kullanıcı bazlı oturum/giriş/erişim kayıtları, son 50 giriş: zaman TSİ · IP · ülke/şehir · cihaz/OS/tarayıcı).
 - `settings_shell.js`: `SETTINGS_ALLOWED_PAGES` ile uzman yalnız Kullanıcı sayfasını görür.
 
 ## Operasyon

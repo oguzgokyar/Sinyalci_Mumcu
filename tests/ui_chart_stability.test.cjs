@@ -642,19 +642,25 @@ function userPageEnv(role, security) {
 const SEC = { sessions: [{ id: 's1', current: true, ip: '1.2.3.4', last_seen: '2026-12-07T06:00:00Z' }],
   logins: [{ ts: '2026-12-07T06:00:00Z', success: 1, ip: '1.2.3.4' }] };
 
-test('expert user page shows active sessions but never login history', async () => {
+test('expert user page hides active sessions, login history, allowed pages, and role', async () => {
   const { e, root } = userPageEnv('expert', { ...SEC, show_logins: false });
   await e.ctx.loadSettingsUserPage();
-  assert.match(root.innerHTML, /Aktif oturumlarım/);
-  assert.match(root.innerHTML, /bu cihaz/);
+  assert.match(root.innerHTML, /Profil/);
+  assert.match(root.innerHTML, /Şifre değiştir/);
+  assert.doesNotMatch(root.innerHTML, /Aktif oturumlarım/);
   assert.doesNotMatch(root.innerHTML, /Giriş geçmişim/);
+  assert.doesNotMatch(root.innerHTML, /Görebildiği/);
+  assert.doesNotMatch(root.innerHTML, />Rol</);
+  assert.doesNotMatch(root.innerHTML, /Uzman \(yalnız görüntüleme\)/);
 });
 
-test('admin user page keeps login history card', async () => {
+test('admin user page keeps login history and role, omits allowed pages', async () => {
   const { e, root } = userPageEnv('admin', { ...SEC, show_logins: true });
   await e.ctx.loadSettingsUserPage();
   assert.match(root.innerHTML, /Aktif oturumlarım/);
   assert.match(root.innerHTML, /Giriş geçmişim/);
+  assert.match(root.innerHTML, />Rol</);
+  assert.doesNotMatch(root.innerHTML, /Görebildiği/);
 });
 
 test('strategy settings page runs each chain loader once, fills news minutes, core card escapes', async () => {
