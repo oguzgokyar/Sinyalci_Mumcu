@@ -7,6 +7,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="/static/lightweight-charts.js"></script>
   <script src="/static/view_runtime.js"></script>
+  <script src="/static/router.js"></script>
   <link rel="stylesheet" href="/static/notes/notes.css" />
   <script>
     tailwind.config = {
@@ -1671,6 +1672,7 @@
       } else if (tab === 'notes') {
         if (window.NotesPage) NotesPage.onTabActivated();
       }
+      if (window.AppRouter) AppRouter.setTab(tab);   // derin bağlantı: adres = açık sekme
       return true;
     }
 
@@ -2124,6 +2126,7 @@
     async function selectSymbol(sym) {
       marketViewGate.invalidate();
       currentSymbol = sym;
+      if (window.AppRouter) AppRouter.update({ symbol: sym });
       isChartInitialized = false;
       lastChartBar = null;
       lastPrice = null;
@@ -2144,6 +2147,7 @@
     async function selectTimeframe(tf) {
       marketViewGate.invalidate();
       currentTimeframe = tf;
+      if (window.AppRouter) AppRouter.update({ tf });
       isChartInitialized = false;
       lastChartBar = null;
       ['H4', 'H1', 'M15'].forEach(t => {
@@ -3480,6 +3484,7 @@
     }
 
     function renderSidebarWatchlist() {
+      if (window.AppRouter) AppRouter.setWatchlist(currentWatchlist);
       const container = document.getElementById('sidebar-symbol-cards');
       const countEl = document.getElementById('sidebar-active-count');
       if (countEl) countEl.innerText = currentWatchlist.length;
@@ -4204,6 +4209,9 @@
 
     // Start App
     async function startApp() {
+      // Derin bağlantı: ui/router.js açılış geri yüklemesini watchlist + ilk sembol belirlenene kadar bekletir
+      let releaseRouter = () => {};
+      window.AppRouterGate = new Promise(r => { releaseRouter = r; });
       logEvent("Sistem başlatıldı. Canlı piyasa verileri taranıyor...");
       loadNewsBadge();
       setInterval(loadNewsBadge, 60000);
@@ -4211,6 +4219,22 @@
       await loadWatchlistCheckboxes();
       if (currentWatchlist.length > 0) {
         currentSymbol = currentWatchlist[0];
+        if (window.AppRouter) {
+          // Adresteki sembol/TF yalnız watchlist'teyse kullanılır (ör. #/kokpit/XAUUSD/M15)
+          const init = AppRouter.initialCockpit(currentWatchlist, currentSymbol, currentTimeframe);
+          currentSymbol = init.symbol;
+          if (init.tf !== currentTimeframe) {
+            currentTimeframe = init.tf;
+            ['H4', 'H1', 'M15'].forEach(t => {
+              const btn = document.getElementById(`tf-${t}`);
+              if (btn) btn.className = t === init.tf
+                ? "text-xs bg-blue-600 text-white font-bold px-2.5 py-1 rounded transition"
+                : "text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-2.5 py-1 rounded transition";
+            });
+            const tfLabel = document.getElementById('chart-tf-label');
+            if (tfLabel) tfLabel.innerText = `${init.tf} Zaman Dilimi`;
+          }
+        }
         const cardSymEl = document.getElementById('card-symbol');
         if (cardSymEl) cardSymEl.innerText = currentSymbol;
         const chartTitleEl = document.getElementById('chart-title');
@@ -4221,6 +4245,7 @@
         if (ckChainSymEl) ckChainSymEl.innerText = currentSymbol;
         updateSidebarActiveState();
       }
+      releaseRouter();
 
       initChart();
       ViewRuntime.observeWidth(document.getElementById('chart-container'), width => {

@@ -227,6 +227,10 @@
   async function boot() {
     const sess = window.SinyalciSession;
     if (sess && sess.ready) { try { await sess.ready; } catch (_) { /* yoksay */ } }
+    // index.html startApp watchlist + ilk sembolü belirleyene kadar bekle (adres erken ezilmesin)
+    if (window.AppRouterGate) {
+      try { await Promise.race([window.AppRouterGate, new Promise(r => setTimeout(r, 8000))]); } catch (_) { /* yoksay */ }
+    }
     applying = true;
     try { apply(parse(window.location.hash)); } catch (e) { console.error('AppRouter restore', e); } finally { applying = false; }
     ready = true;
