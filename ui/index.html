@@ -1284,15 +1284,18 @@
       <div id="btlab-reasons" class="text-[11px] text-gray-300"></div>
       <div id="btlab-cards" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-2 text-[11px]"></div>
       <div id="btlab-delta-bar" class="text-[11px]"></div>
-      <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+      <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] bg-dark-950/60 border border-gray-800 rounded p-2">
         <div class="flex flex-wrap items-center gap-2">
-          <label for="btlab-equity-symbol" class="text-gray-400">Grafik paritesi</label>
-          <select id="btlab-equity-symbol" onchange="btLabSetEquitySymbol(this.value)" class="bg-dark-950 border border-gray-800 rounded px-2 py-1 font-num text-gray-200">
-            <option value="">Tümü</option>
-          </select>
+          <span class="text-gray-400">Sonuç pariteleri</span>
+          <div id="btlab-result-symbols" role="group" aria-label="Sonuç pariteleri" class="flex flex-wrap items-center gap-1.5"></div>
+          <button id="btlab-result-all" type="button" onclick="btLabSelectAllSymbols()" class="px-2 py-0.5 rounded border border-gray-700 text-gray-300 hover:bg-dark-800">Tümünü seç</button>
+          <button id="btlab-result-clear" type="button" onclick="btLabClearSymbols()" class="px-2 py-0.5 rounded border border-gray-700 text-gray-300 hover:bg-dark-800">Temizle</button>
+          <button id="btlab-result-apply" type="button" onclick="btLabApplyResultFilter()" class="px-2.5 py-0.5 rounded bg-blue-600 hover:bg-blue-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold">Uygula</button>
+          <span id="btlab-result-filter-msg" class="text-[10px] text-amber-300"></span>
         </div>
-        <div id="btlab-equity-scope" aria-live="polite" class="text-gray-400">Grafik: Tümü · Kümülatif net R. Özet kartlar ve deney kararı tüm koşuya aittir.</div>
+        <div id="btlab-result-scope" aria-live="polite" class="text-gray-400">Tümü · Kayıtlı koşunun tüm parite sonuçları.</div>
       </div>
+      <div id="btlab-result-warnings" class="hidden text-[11px] text-amber-300 bg-amber-950/30 border border-amber-800/60 rounded px-2 py-1 space-y-0.5"></div>
       <div id="btlab-equity" class="h-56 w-full"></div>
       <div id="btlab-wf" class="text-[11px]"></div>
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 text-[11px]">
@@ -1303,8 +1306,14 @@
     <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
       <!-- 5. İşlem tekrar oynatma -->
       <section id="btlab-replay" class="xl:col-span-2 bg-dark-900 border border-gray-800 rounded p-3 space-y-2">
-        <div class="flex items-center justify-between gap-2">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-gray-200">İşlem tekrar oynatma</h3>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-gray-200">İşlem tekrar oynatma</h3>
+            <div id="btlab-replay-arms" class="hidden flex items-center gap-1 text-[10px]">
+              <button id="btlab-replay-arm-a" type="button" onclick="btLabSetReplayArm('A')" class="px-2 py-0.5 rounded border border-blue-700 bg-blue-950 text-blue-300 font-bold">Kol A</button>
+              <button id="btlab-replay-arm-b" type="button" onclick="btLabSetReplayArm('B')" class="px-2 py-0.5 rounded border border-gray-800 bg-dark-950 text-gray-400">Kol B</button>
+            </div>
+          </div>
           <button id="btlab-replay-ctx-btn" type="button" onclick="btLabToggleReplayContext()" class="px-2 py-0.5 rounded text-[10px] text-gray-400 bg-dark-950 border border-gray-800 hover:text-gray-200">Haber ±15dk / Seans</button>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-5 gap-2">

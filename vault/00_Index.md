@@ -37,6 +37,7 @@ tags: [index, mimari, smc, forex, emtia]
 - [[03_AI_ve_Filtreler/Basari_Artirma_ve_SMT_Korelasyonu]] — SMT Divergence (EURUSD/DXY, XAUUSD/US10Y), CME vadeli veri, kısıtlılıklar ve altın denge formülü.
 
 ## 04. Geliştirme Hafızası & Metodoloji Sentezi
+- [[04_Gelisme_ve_Hafiza/Backtest_Coklu_Parite_Tum_Sonuclar_2026-12-08]] — Çoklu parite + Uygula, tüm sonuçlar ve A/B replay; salt-okunur istatistik API; 767 pytest passed + mevcut 1 hata, 68 Node; gerçek kayıtlı verili Chromium doğrulaması; canlı restart ve health 200.
 - [[04_Gelisme_ve_Hafiza/Backtest_Sonuc_Parite_Filtresi_2026-12-08]] — Sonuç grafiğinde Tümü/tek parite, A/B ortak filtre; bellekte net R, seçimde sıfır istek; 69 Node PASS, tam pytest 755 passed + önceden mevcut 1 hata; izole Chromium kontrolü.
 - [[04_Gelisme_ve_Hafiza/Notlar_Veri_Kaybi_ve_Istek_Yarisi_Korumalari]] — Seçim/detail kimlik uyumu, revizyon yenileme, belirsiz POST, debounce iptali, geçersiz Unicode/revizyon ve özel dosya kontrolleri; TDD RED→GREEN.
 - [[04_Gelisme_ve_Hafiza/SMC_Yapisal_Duzeltmeler_Paket_AB_2026-12-07]] — Paket A (`sweep_reversal` CHoCH/FVG 3 yapısal hata, E20 Run #47) ve Paket B (`structure_engine` / `fvg_engine` / `live_feed` lookahead, `is_swept`, başlangıç trendi, OB ters mum & `MT %50` mitigasyonu, `isOpen` filtresi).

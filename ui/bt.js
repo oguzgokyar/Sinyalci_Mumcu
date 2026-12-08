@@ -3,7 +3,7 @@
   const HOLDOUT = '2026-08';           // K3: 2026-08 → bugün kilitli (sunucu da reddeder)
   const SYMS = ['XAUUSD', 'EURUSD', 'GBPUSD', 'USDJPY', 'NAS100'];
   const st = { catalog: [], experiments: [], runs: [], status: null, currentJob: null, pollTimer: null,
-               eqChart: null, rpChart: null, rpPrimitives: [], shown: null, equityView: null,
+               eqChart: null, rpChart: null, rpPrimitives: [], shown: null, resultView: null,
                replayShowContext: false, lastReplayTrade: null };
   const replayGate = typeof ViewRuntime !== 'undefined' && ViewRuntime.latest ? ViewRuntime.latest() : {
     begin: () => ({ signal: undefined }), current: () => true, invalidate: () => {},
@@ -221,55 +221,83 @@
     `<div class="font-num text-sm ${cls}">${val}</div>${sub ? `<div class="text-[10px] text-gray-500 font-num">${sub}</div>` : ''}</div>`;
   const tone = (x) => x === null || x === undefined ? '' : x > 0 ? 'text-emerald-300' : x < 0 ? 'text-rose-300' : '';
 
-  function setVerdict(v, reasons) {
+  function setVerdict(v, reasons, opts = {}) {
     const el = $('btlab-verdict');
     const map = { kabul: ['Kabul önerisi', 'border-emerald-700 text-emerald-300 bg-emerald-950/40'],
                   red: ['Red', 'border-rose-700 text-rose-300 bg-rose-950/40'],
-                  belirsiz: ['Belirsiz', 'border-amber-700 text-amber-300 bg-amber-950/40'] };
-    const [t, c] = map[v] || ['Tek koşu', 'border-gray-700 text-gray-400'];
-    el.textContent = t; el.className = `px-2 py-1 rounded border ${c}`;
-    $('btlab-reasons').textContent = reasons ? 'Gerekçe: ' + reasons.join('; ') : '';
+                  belirsiz: ['Belirsiz', 'border-amber-700 text-amber-300 bg-amber-950/40'],
+                  yetersiz_veri: ['Yetersiz veri', 'border-gray-700 text-gray-300 bg-gray-900'] };
+    const [baseTitle, baseCls] = map[v] || ['Tek koşu', 'border-gray-700 text-gray-400'];
+    const label = opts.exploratory ? `Keşif: ${baseTitle}` : baseTitle;
+    const cls = opts.exploratory ? 'border-amber-700 text-amber-300 bg-amber-950/40' : baseCls;
+    if (el) { el.textContent = label; el.className = `px-2 py-1 rounded border ${cls}`; }
+    const reasonParts = [];
+    if (opts.prefix) reasonParts.push(opts.prefix);
+    if (reasons && reasons.length) reasonParts.push('Gerekçe: ' + reasons.join('; '));
+    if (opts.formalNote) reasonParts.push(opts.formalNote);
+    if ($('btlab-reasons')) $('btlab-reasons').textContent = reasonParts.join(' · ');
   }
 
   function breakdownTable(title, a, b) {
-    const keys = [...new Set([...Object.keys(a || {}), ...Object.keys(b || {})])].sort();
+    const sa = a || {};
+    const keys = [...new Set([...Object.keys(sa), ...Object.keys(b || {})])].sort();
     const two = !!b;
+    const body = keys.length
+      ? keys.map((k) => `<tr><td class="text-gray-300">${esc(k)}</td><td class="text-right">${(sa[k] || {}).n ?? '—'}</td><td class="text-right ${tone((sa[k] || {}).expectancy_r)}">${fmt((sa[k] || {}).expectancy_r, 2)}</td>` +
+          (two ? `<td class="text-right">${(b[k] || {}).n ?? '—'}</td><td class="text-right ${tone((b[k] || {}).expectancy_r)}">${fmt((b[k] || {}).expectancy_r, 2)}</td>` : '') + '</tr>').join('')
+      : `<tr><td colspan="${two ? 5 : 3}" class="text-gray-500">Veri yok</td></tr>`;
     return `<div class="text-gray-400 mb-1">${title}</div><table class="w-full font-num"><tr class="text-gray-500"><td></td><td class="text-right">n A</td><td class="text-right">E[R] A</td>${two ? '<td class="text-right">n B</td><td class="text-right">E[R] B</td>' : ''}</tr>` +
-      keys.map((k) => `<tr><td class="text-gray-300">${esc(k)}</td><td class="text-right">${(a[k] || {}).n ?? '—'}</td><td class="text-right ${tone((a[k] || {}).expectancy_r)}">${fmt((a[k] || {}).expectancy_r, 2)}</td>` +
-        (two ? `<td class="text-right">${(b[k] || {}).n ?? '—'}</td><td class="text-right ${tone((b[k] || {}).expectancy_r)}">${fmt((b[k] || {}).expectancy_r, 2)}</td>` : '') + '</tr>').join('') + '</table>';
+      body + '</table>';
   }
 
-  function blockedTable(a, b) {
-    const keys = [...new Set([...Object.keys(a || {}), ...Object.keys(b || {})])].sort();
-    return `<div class="text-gray-400 mb-1">Engelleme nedenleri</div><table class="w-full font-num"><tr class="text-gray-500"><td></td><td class="text-right">A</td>${b ? '<td class="text-right">B</td>' : ''}</tr>` +
-      keys.map((k) => `<tr><td class="text-gray-300">${esc(k)}</td><td class="text-right">${(a || {})[k] || 0}</td>${b ? `<td class="text-right">${(b || {})[k] || 0}</td>` : ''}</tr>`).join('') + '</table>';
+  function blockedTable(a, b, coverageNote) {
+    const ba = a || {};
+    const keys = [...new Set([...Object.keys(ba), ...Object.keys(b || {})])].sort();
+    const body = keys.length
+      ? keys.map((k) => `<tr><td class="text-gray-300">${esc(k)}</td><td class="text-right">${ba[k] || 0}</td>${b ? `<td class="text-right">${(b || {})[k] || 0}</td>` : ''}</tr>`).join('')
+      : `<tr><td colspan="${b ? 3 : 2}" class="text-gray-500">Engellenen işlem yok</td></tr>`;
+    const note = coverageNote ? `<div class="text-[10px] text-amber-300 mb-1">${esc(coverageNote)}</div>` : '';
+    return `<div class="text-gray-400 mb-1">Engelleme nedenleri</div>${note}<table class="w-full font-num"><tr class="text-gray-500"><td></td><td class="text-right">A</td>${b ? '<td class="text-right">B</td>' : ''}</tr>` +
+      body + '</table>';
   }
 
-  function summaryCards(sa, sb) {
-    const a = sa.net, b = sb && sb.net;
+  function summaryCards(sa, sb, availability, isFiltered) {
+    const a = (sa && sa.net) || {};
+    const b = sb && sb.net;
     const one = (s, lab) => [
-      card(`İşlem ${lab}`, s.n, `kazanma %${s.win_rate ?? '—'}`),
+      card(`İşlem ${lab}`, s.n ?? 0, `kazanma ${s.win_rate != null ? '%' + s.win_rate : '—'}`),
       card(`Beklenti ${lab}`, fmt(s.expectancy_r), `[${fmt(s.ci_lo, 2)}; ${fmt(s.ci_hi, 2)}] R`, tone(s.expectancy_r)),
-      card(`Toplam R ${lab}`, fmt(s.total_r, 1), `PF ${s.profit_factor ?? '—'}`, tone(s.total_r)),
-      card(`Maks. düşüş ${lab}`, `${s.max_dd_r ?? '—'} R`, ''),
+      card(`Toplam R ${lab}`, fmt(s.total_r, 1), `PF ${s.profit_factor != null ? s.profit_factor : '—'}`, tone(s.total_r)),
+      card(`Maks. düşüş ${lab}`, s.max_dd_r != null ? `${s.max_dd_r} R` : '—', ''),
     ];
     let html = one(a, 'A').join('') + (b ? one(b, 'B').join('') : '');
-    const vr = (sb || sa).vs_random;
+    const primary = sb || sa || {};
+    const vr = primary.vs_random;
     if (vr) html += card(`Rastgele yöne göre ${b ? '(B)' : ''}`, fmt(vr.delta), `[${fmt(vr.ci_lo, 2)}; ${fmt(vr.ci_hi, 2)}] · taban ${fmt(vr.random_expectancy, 2)} (${vr.basis === 'net' ? 'net, aynı maliyet' : 'eski kayıt: net↔brüt'})`, tone(vr.ci_lo > 0 ? 1 : vr.ci_hi < 0 ? -1 : 0));
-    const g = (sb || sa).gross;
+    const g = primary.gross;
     if (g) html += card('Maliyetsiz (mid)', fmt(g.expectancy_r), 'net ile fark = spread etkisi');
-    const cs = (sb || sa).cost_sensitivity;
+    const cs = primary.cost_sensitivity;
     if (cs) html += card('Maliyet ×1 / ×1,5 / ×2', Object.values(cs).map((x) => fmt(x, 2)).join(' / '), 'net beklenti R');
-    const acc = (sb || sa).accounting;
-    if (acc) html += card('Muhasebe (V3)', acc.ok ? '✓ tutarlı' : '✗ fark var', `Σ PnL ${acc.sum_trade_pnl} $`, acc.ok ? 'text-emerald-300' : 'text-rose-300');
+    const acc = primary.accounting;
+    const globalAcc = !isFiltered && (!availability || availability.accounting_is_global !== false) && acc;
+    if (globalAcc) {
+      html += card('Muhasebe (V3)', acc.ok ? '✓ tutarlı' : '✗ fark var', `Σ PnL ${acc.sum_trade_pnl ?? '—'} $`, acc.ok ? 'text-emerald-300' : 'text-rose-300');
+    } else {
+      const pnl = primary.selected_pnl_usd;
+      html += card('Seçili işlem PnL', pnl != null ? `${fmt(pnl, 2)} $` : '—', 'V3 onayı yalnız tüm koşuya ait', tone(pnl));
+    }
     $('btlab-cards').innerHTML = html;
   }
 
-  function deltaBar(d) {
-    if (!d) { $('btlab-delta-bar').innerHTML = ''; return; }
+  function deltaBar(d, label, isExploratory) {
+    if (!d || d.delta == null || d.ci_lo == null || d.ci_hi == null) {
+      $('btlab-delta-bar').innerHTML = isExploratory ? `<div class="text-gray-500">${esc(label || 'Alt küme')}: A/B Δ hesaplamak için yetersiz veri.</div>` : '';
+      return;
+    }
     const lo = Math.min(d.ci_lo, -0.05), hi = Math.max(d.ci_hi, 0.05), span = hi - lo;
     const x = (v) => `${(100 * (v - lo) / span).toFixed(1)}%`;
-    $('btlab-delta-bar').innerHTML = `<div class="text-gray-400 mb-1">Δ beklenti (B − A): <b class="font-num ${tone(d.delta)}">${fmt(d.delta)} R</b> · %95 GA [${fmt(d.ci_lo)}; ${fmt(d.ci_hi)}] · gün ${d.days} · işlem A ${d.n_a} / B ${d.n_b}</div>
+    const tag = isExploratory ? `<span class="text-amber-300 mr-1">[${esc(label || 'Keşif')}]</span>` : '';
+    $('btlab-delta-bar').innerHTML = `<div class="text-gray-400 mb-1">${tag}Δ beklenti (B − A): <b class="font-num ${tone(d.delta)}">${fmt(d.delta)} R</b> · %95 GA [${fmt(d.ci_lo)}; ${fmt(d.ci_hi)}] · gün ${d.days ?? '—'} · işlem A ${d.n_a ?? '—'} / B ${d.n_b ?? '—'}</div>
       <div class="relative h-4 bg-dark-950 rounded border border-gray-800">
         <div class="absolute top-0 h-4 ${d.ci_lo > 0 ? 'bg-emerald-700' : d.ci_hi < 0 ? 'bg-rose-700' : 'bg-amber-700'} opacity-70" style="left:${x(d.ci_lo)};width:calc(${x(d.ci_hi)} - ${x(d.ci_lo)})"></div>
         <div class="absolute top-0 h-4 w-0.5 bg-gray-200" style="left:${x(0)}" title="sıfır"></div>
@@ -278,11 +306,11 @@
 
   function wfBars(wf, frac) {
     if (!wf || !wf.length) { $('btlab-wf').innerHTML = ''; return; }
-    const m = Math.max(...wf.map((w) => Math.abs(w.delta)), 0.01);
+    const m = Math.max(...wf.map((w) => Math.abs(w.delta || 0)), 0.01);
     $('btlab-wf').innerHTML = `<div class="text-gray-400 mb-1">Walk-forward (6 aylık pencereler) · Δ &gt; 0 olan pencere: ${frac == null ? '—' : '%' + Math.round(100 * frac)} (eşik %60)</div>
-      <div class="flex items-end gap-1 h-16">${wf.map((w) => `<div class="flex-1 flex flex-col justify-end items-center" title="${w.from} → ${w.to}: Δ ${fmt(w.delta)} R (n A ${w.n_a}, B ${w.n_b})">
-        <div class="${w.delta >= 0 ? 'bg-emerald-600' : 'bg-rose-600'} w-full rounded-t" style="height:${Math.max(2, 56 * Math.abs(w.delta) / m)}px"></div>
-        <div class="text-[9px] text-gray-500">${w.from.slice(2, 7)}</div></div>`).join('')}</div>`;
+      <div class="flex items-end gap-1 h-16">${wf.map((w) => `<div class="flex-1 flex flex-col justify-end items-center" title="${esc(w.from)} → ${esc(w.to)}: Δ ${fmt(w.delta)} R (n A ${w.n_a}, B ${w.n_b})">
+        <div class="${(w.delta || 0) >= 0 ? 'bg-emerald-600' : 'bg-rose-600'} w-full rounded-t" style="height:${Math.max(2, 56 * Math.abs(w.delta || 0) / m)}px"></div>
+        <div class="text-[9px] text-gray-500">${esc((w.from || '').slice(2, 7))}</div></div>`).join('')}</div>`;
   }
 
   function parseTimeMs(iso) {
@@ -296,24 +324,6 @@
     if (typeof v === 'string' && v.trim() === '') return NaN;
     const n = Number(v);
     return Number.isFinite(n) ? n : NaN;
-  }
-
-  function equityForSymbol(trades, symbol) {
-    const items = [];
-    (trades || []).forEach((t, idx) => {
-      if (!t || t.status !== 'CLOSED') return;
-      if (String(t.symbol || '') !== symbol) return;
-      const rNet = finiteNumber(t.r_net);
-      const exitMs = parseTimeMs(t.exit_time);
-      if (!Number.isFinite(rNet) || !Number.isFinite(exitMs)) return;
-      items.push({ exitTime: t.exit_time, exitMs, rNet, idx });
-    });
-    items.sort((a, b) => a.exitMs - b.exitMs || a.idx - b.idx);
-    let cum = 0;
-    return items.map((item) => {
-      cum += item.rNet;
-      return { time: item.exitTime, r: Math.round(cum * 10000) / 10000 };
-    });
   }
 
   function chartPoints(points) {
@@ -348,6 +358,10 @@
       data: chartPoints(s.points),
     })).filter((s) => s.data.length > 0);
     el.innerHTML = '';
+    if (!prepared.length) {
+      el.innerHTML = '<div class="h-full flex items-center justify-center text-xs text-gray-500">Seçili paritelerde kapanan işlem bulunamadı.</div>';
+      return;
+    }
     st.eqChart = LightweightCharts.createChart(el, { width: el.clientWidth > 0 ? el.clientWidth : 1, height: 224, layout: { background: { color: '#0b0f17' }, textColor: '#9ca3af' },
       grid: { vertLines: { color: '#111723' }, horzLines: { color: '#111723' } }, timeScale: { timeVisible: false },
       rightPriceScale: { borderColor: '#1e293b' } });
@@ -358,75 +372,346 @@
     st.eqChart.timeScale().fitContent();
   }
 
-  function renderEquityOptions(symbols, selectedSymbol) {
-    const sel = $('btlab-equity-symbol');
-    if (!sel) return;
-    sel.innerHTML = ['<option value="">Tümü</option>']
-      .concat((symbols || []).map((s) => `<option value="${esc(s)}">${esc(s)}</option>`))
-      .join('');
-    sel.value = selectedSymbol || '';
-    sel.disabled = false;
+  function orderSymbols(symbols, universe) {
+    const set = new Set((symbols || []).map((s) => String(s || '').trim().toUpperCase()).filter(Boolean));
+    const ordered = (universe || []).filter((s) => set.has(s));
+    const extras = [...set].filter((s) => !(universe || []).includes(s)).sort();
+    return [...ordered, ...extras];
   }
 
-  function renderEquitySelection() {
-    if (!st.equityView) return;
-    const sym = st.equityView.selectedSymbol;
-    const emptyArms = [];
-    const series = st.equityView.arms.map((arm) => {
-      const pts = sym ? equityForSymbol(arm.trades, sym) : arm.points;
-      if (!chartPoints(pts).length) emptyArms.push(arm.label || arm.title);
-      return {
-        title: sym ? `${arm.title} · ${sym}` : arm.title,
-        color: arm.color,
-        points: pts,
-      };
-    });
-    equityChart(series);
-    const scope = $('btlab-equity-scope');
-    if (scope) {
-      if (emptyArms.length === series.length) {
-        scope.textContent = sym
-          ? `Grafik: ${sym} · Bu paritede kapanan işlem bulunamadı. Özet kartlar ve deney kararı tüm koşuya aittir.`
-          : 'Grafik: Tümü · Bu koşuda kapanan işlem bulunamadı. Özet kartlar ve deney kararı tüm koşuya aittir.';
-      } else if (emptyArms.length) {
-        const emptyNote = emptyArms.map((lbl) => `${lbl}: kapanan işlem yok`).join(' · ');
-        scope.textContent = `Grafik: ${sym || 'Tümü'} · Kümülatif net R (${emptyNote}). Özet kartlar ve deney kararı tüm koşuya aittir.`;
-      } else {
-        scope.textContent = `Grafik: ${sym || 'Tümü'} · Kümülatif net R. Özet kartlar ve deney kararı tüm koşuya aittir.`;
-      }
+  function canonicalSymbolsKey(symbols, universe) {
+    const ordered = orderSymbols(symbols, universe);
+    if (!universe || !universe.length) return '__ALL__';
+    if (ordered.length === universe.length && universe.every((s) => ordered.includes(s))) return '__ALL__';
+    return ordered.join(',');
+  }
+
+  function buildResultViewUrl(kind, id, symbols, universe) {
+    const base = kind === 'run'
+      ? `/api/v1/bt/runs/${Number(id)}/result-view`
+      : `/api/v1/bt/experiments/${encodeURIComponent(id)}/result-view`;
+    if (canonicalSymbolsKey(symbols, universe) === '__ALL__' || !symbols || !symbols.length) return base;
+    return `${base}?${orderSymbols(symbols, universe).map((s) => `symbol=${encodeURIComponent(s)}`).join('&')}`;
+  }
+
+  function isValidResultView(rv, expectedKind, expectedId) {
+    if (!rv || typeof rv !== 'object') return false;
+    if (rv.kind !== expectedKind) return false;
+    if (!rv.selection || !Array.isArray(rv.selection.available_symbols)) return false;
+    if (!rv.source || typeof rv.source !== 'object') return false;
+    if (!rv.arms || !rv.arms.A || !rv.arms.A.summary || !rv.arms.A.summary.net) return false;
+    if (expectedKind === 'run') {
+      return Number(rv.source.run_id) === Number(expectedId);
+    }
+    if (expectedKind === 'experiment') {
+      return String(rv.source.experiment || '').toUpperCase() === String(expectedId).toUpperCase()
+        && !!(rv.arms.B && rv.arms.B.summary && rv.arms.B.summary.net);
+    }
+    return false;
+  }
+
+  function renderSymbolControls(opts = {}) {
+    const rvState = st.resultView;
+    const container = $('btlab-result-symbols');
+    const applyBtn = $('btlab-result-apply');
+    const allBtn = $('btlab-result-all');
+    const clearBtn = $('btlab-result-clear');
+    const msgEl = $('btlab-result-filter-msg');
+    const loading = Boolean(opts.loading);
+
+    if (!rvState) {
+      if (container) container.innerHTML = '';
+      if (applyBtn) applyBtn.disabled = true;
+      if (allBtn) allBtn.disabled = true;
+      if (clearBtn) clearBtn.disabled = true;
+      if (msgEl && !opts.preserveMsg) msgEl.textContent = '';
+      return;
+    }
+
+    const draftSet = new Set(rvState.draftSymbols || []);
+    if (container) {
+      container.innerHTML = (rvState.availableSymbols || []).map((sym) => {
+        const checked = draftSet.has(sym) ? 'checked' : '';
+        return `<label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-gray-800 bg-dark-900 cursor-pointer">` +
+          `<input type="checkbox" class="btlab-res-sym accent-blue-500" value="${esc(sym)}" ${checked} ${loading ? 'disabled' : ''} onchange="btLabToggleResultSymbol('${esc(sym)}', this.checked)" />` +
+          `<span class="font-num">${esc(sym)}</span></label>`;
+      }).join('');
+    }
+
+    const emptyDraft = (rvState.draftSymbols || []).length === 0;
+    if (applyBtn) applyBtn.disabled = loading || emptyDraft;
+    if (allBtn) allBtn.disabled = loading || !(rvState.availableSymbols || []).length;
+    if (clearBtn) clearBtn.disabled = loading || !(rvState.availableSymbols || []).length;
+    if (msgEl && !opts.preserveMsg) {
+      msgEl.textContent = loading ? 'Yükleniyor…' : emptyDraft ? 'En az bir parite seçin' : '';
     }
   }
 
-  function btLabSetEquitySymbol(value) {
-    if (!st.equityView) return;
-    const next = typeof value === 'string' && st.equityView.symbols.includes(value) ? value : '';
-    st.equityView.selectedSymbol = next;
-    const sel = $('btlab-equity-symbol');
-    if (sel) sel.value = next;
-    renderEquitySelection();
+  function btLabToggleResultSymbol(symbol, checked) {
+    if (!st.resultView) return;
+    const sym = String(symbol || '').trim().toUpperCase();
+    if (!st.resultView.availableSymbols.includes(sym)) return;
+    const next = new Set(st.resultView.draftSymbols || []);
+    if (checked) next.add(sym); else next.delete(sym);
+    st.resultView.draftSymbols = orderSymbols([...next], st.resultView.availableSymbols);
+    renderSymbolControls();
+  }
+
+  function btLabSelectAllSymbols() {
+    if (!st.resultView) return;
+    st.resultView.draftSymbols = [...st.resultView.availableSymbols];
+    renderSymbolControls();
+  }
+
+  function btLabClearSymbols() {
+    if (!st.resultView) return;
+    st.resultView.draftSymbols = [];
+    renderSymbolControls();
+  }
+
+  function clearReplayPanel(reason) {
+    replayGate.invalidate();
+    st.lastReplayTrade = null;
+    st.rpPrimitives = [];
+    if (st.rpChart) { st.rpChart.remove(); st.rpChart = null; }
+    const chartEl = $('btlab-replay-chart');
+    if (chartEl) chartEl.innerHTML = '';
+    const infoEl = $('btlab-replay-info');
+    if (infoEl) infoEl.textContent = reason || '—';
+  }
+
+  function renderReplayArmButtons() {
+    const rvState = st.resultView;
+    const wrap = $('btlab-replay-arms');
+    const btnA = $('btlab-replay-arm-a');
+    const btnB = $('btlab-replay-arm-b');
+    if (!wrap) return;
+    if (!rvState || rvState.kind !== 'exp') {
+      wrap.classList.add('hidden');
+      return;
+    }
+    wrap.classList.remove('hidden');
+    const activeCls = 'px-2 py-0.5 rounded border border-blue-700 bg-blue-950 text-blue-300 font-bold';
+    const idleCls = 'px-2 py-0.5 rounded border border-gray-800 bg-dark-950 text-gray-400 hover:text-gray-200';
+    if (btnA) btnA.className = rvState.replayArm === 'A' ? activeCls : idleCls;
+    if (btnB) btnB.className = rvState.replayArm === 'B' ? activeCls : idleCls;
+  }
+
+  function tradeMatchesScope(trade, rvState) {
+    if (!trade || !rvState || !rvState.view) return false;
+    const sym = String(trade.symbol || '').trim().toUpperCase();
+    if (!(rvState.appliedSymbols || []).includes(sym)) return false;
+    const armKey = rvState.kind === 'exp' ? rvState.replayArm : 'A';
+    const arm = rvState.view.arms && rvState.view.arms[armKey];
+    if (!arm || !Array.isArray(arm.trades)) return false;
+    return arm.trades.some((t) =>
+      t && Number(t.run_id) === Number(trade.run_id)
+      && (t.id != null && trade.id != null ? t.id === trade.id : (t.entry_time === trade.entry_time && t.symbol === trade.symbol && t.direction === trade.direction))
+    );
+  }
+
+  function renderReplayFromResultView() {
+    const rvState = st.resultView;
+    if (!rvState || !rvState.view) return;
+    const rv = rvState.view;
+    renderReplayArmButtons();
+    if (rv.kind === 'experiment') {
+      const armKey = rvState.replayArm === 'B' ? 'B' : 'A';
+      const otherKey = armKey === 'A' ? 'B' : 'A';
+      const primaryTrades = (rv.arms[armKey] && rv.arms[armKey].trades) || [];
+      const otherTrades = (rv.arms[otherKey] && rv.arms[otherKey].trades) || [];
+      renderTrades(primaryTrades, otherTrades, otherKey);
+    } else {
+      renderTrades((rv.arms.A && rv.arms.A.trades) || [], null, null);
+    }
+    if (st.lastReplayTrade && !tradeMatchesScope(st.lastReplayTrade, rvState)) {
+      clearReplayPanel('Seçili kapsamda bu işlem yok — listeden işlem seçin');
+    }
+  }
+
+  function btLabSetReplayArm(arm) {
+    if (!st.resultView || st.resultView.kind !== 'exp') return;
+    const next = arm === 'B' ? 'B' : 'A';
+    if (st.resultView.replayArm === next) return;
+    st.resultView.replayArm = next;
+    replayGate.invalidate();
+    renderReplayFromResultView();
+  }
+
+  function commitResultView(rv, meta = {}) {
+    const rvState = st.resultView;
+    const sel = rv.selection || {};
+    const available = sel.available_symbols || [];
+    const selected = sel.selected_symbols || available;
+    const isFiltered = Boolean(sel.is_filtered);
+
+    rvState.view = rv;
+    rvState.availableSymbols = [...available];
+    rvState.appliedSymbols = [...selected];
+    rvState.draftSymbols = [...selected];
+    rvState.meta = { ...rvState.meta, ...meta };
+
+    if (rv.kind === 'experiment') {
+      const src = rv.source || {};
+      const fv = rv.formal_verdict || {};
+      const cmp = rv.comparison || {};
+      st.shown = { kind: 'exp', code: src.experiment, runId: src.run_a_id, runIds: src.run_ids || [src.run_a_id, src.run_b_id] };
+      const titleText = rvState.meta.title ? ` — ${rvState.meta.title}` : '';
+      const trialsText = fv.trials != null ? ` · deneme sayısı ${fv.trials}` : '';
+      const holdoutText = fv.holdout_used ? ' · KİLİTLİ DÖNEM' : '';
+      $('btlab-holdout-confirm').placeholder = `Onay için "${src.experiment}" yazın`;
+      $('btlab-result-title').textContent = `· ${src.experiment}${titleText} · A #${src.run_a_id} / B #${src.run_b_id}${trialsText}${holdoutText}`;
+
+      if (isFiltered) {
+        const subVerdict = (cmp.verdict && cmp.verdict.verdict) || 'belirsiz';
+        const subReasons = (cmp.verdict && cmp.verdict.reasons) || [];
+        setVerdict(subVerdict, subReasons, {
+          exploratory: true,
+          prefix: cmp.label || 'Keşif amaçlı alt küme değerlendirmesi',
+          formalNote: `Özgün resmi deney kararı: ${fv.verdict || '—'}`,
+        });
+      } else {
+        const verdictCode = fv.verdict || (cmp.verdict && cmp.verdict.verdict);
+        const reasons = (fv.reasons && fv.reasons.length) ? fv.reasons : (cmp.verdict && cmp.verdict.reasons);
+        setVerdict(verdictCode, reasons);
+      }
+
+      const armA = rv.arms.A || {};
+      const armB = rv.arms.B || {};
+      summaryCards(armA.summary, armB.summary, rv.availability, isFiltered);
+      deltaBar(cmp.delta, cmp.label, isFiltered);
+      wfBars(cmp.walkforward, cmp.wf_positive_frac);
+      equityChart([
+        { title: isFiltered ? `A (kontrol) · ${sel.label}` : 'A (kontrol)', color: '#60a5fa', points: armA.equity || [] },
+        { title: isFiltered ? `B (aday) · ${sel.label}` : 'B (aday)', color: '#34d399', points: armB.equity || [] },
+      ]);
+      $('btlab-break-symbol').innerHTML = breakdownTable('Sembol', armA.summary.net.by_symbol, armB.summary.net.by_symbol);
+      $('btlab-break-year').innerHTML = breakdownTable('Yıl', armA.summary.net.by_year, armB.summary.net.by_year);
+      const covNote = isFiltered && rv.availability && rv.availability.blocked_symbol_coverage && rv.availability.blocked_symbol_coverage !== 'complete'
+        ? 'Sembolsüz eski engelleme kayıtları alt küme sayımına dahil değil' : '';
+      $('btlab-blocked').innerHTML = blockedTable(armA.summary.blocked_counts, armB.summary.blocked_counts, covNote);
+    } else {
+      const src = rv.source || {};
+      const armA = rv.arms.A || {};
+      const runMeta = rvState.meta || {};
+      st.shown = { kind: 'run', runId: src.run_id, runIds: [src.run_id] };
+      if ($('btlab-run-select')) $('btlab-run-select').value = String(src.run_id);
+      const cadText = runMeta.cadence_min != null ? ` · ${runMeta.cadence_min === 0 ? 'hızlı' : runMeta.cadence_min + ' dk'}` : '';
+      const commitText = runMeta.git_commit ? ` · ${String(runMeta.git_commit).slice(0, 8)}` : '';
+      $('btlab-result-title').textContent = `· koşu #${src.run_id} ${src.experiment || ''}/${src.arm || 'A'} · ${src.start || '—'} → ${src.end || '—'}${cadText}${commitText}`;
+      setVerdict(null, null);
+      summaryCards(armA.summary, null, rv.availability, isFiltered);
+      deltaBar(null);
+      wfBars(null);
+      equityChart([
+        { title: isFiltered ? `${src.experiment || ''}/${src.arm || 'A'} · ${sel.label}` : `${src.experiment || ''}/${src.arm || 'A'}`, color: '#60a5fa', points: armA.equity || [] },
+      ]);
+      $('btlab-break-symbol').innerHTML = breakdownTable('Sembol', armA.summary.net.by_symbol);
+      $('btlab-break-year').innerHTML = breakdownTable('Yıl', armA.summary.net.by_year);
+      const covNote = isFiltered && rv.availability && rv.availability.blocked_symbol_coverage && rv.availability.blocked_symbol_coverage !== 'complete'
+        ? 'Sembolsüz eski engelleme kayıtları alt küme sayımına dahil değil' : '';
+      $('btlab-blocked').innerHTML = blockedTable(armA.summary.blocked_counts, null, covNote);
+    }
+
+    const scopeEl = $('btlab-result-scope');
+    if (scopeEl) {
+      scopeEl.textContent = isFiltered
+        ? `${sel.label} · Kayıtlı koşunun seçili parite sonuçları. Bağımsız yeniden backtest değildir; diğer pariteler çıkarılarak yeniden emir simülasyonu yapılmaz.`
+        : 'Tümü · Kayıtlı koşunun tüm parite sonuçları.';
+    }
+
+    const warnEl = $('btlab-result-warnings');
+    if (warnEl) {
+      const ws = rv.warnings || [];
+      if (ws.length) {
+        warnEl.innerHTML = ws.map((w) => `<div>• ${esc(w)}</div>`).join('');
+        warnEl.classList.remove('hidden');
+      } else {
+        warnEl.innerHTML = '';
+        warnEl.classList.add('hidden');
+      }
+    }
+
+    renderSymbolControls();
+    renderReplayFromResultView();
+  }
+
+  async function btLabApplyResultFilter() {
+    const rvState = st.resultView;
+    if (!rvState || !rvState.draftSymbols || !rvState.draftSymbols.length) return;
+    const draft = orderSymbols(rvState.draftSymbols, rvState.availableSymbols);
+    const cacheKey = canonicalSymbolsKey(draft, rvState.availableSymbols);
+    const sourceKey = rvState.sourceKey;
+    const expectedKind = rvState.kind === 'run' ? 'run' : 'experiment';
+    const expectedId = rvState.kind === 'run' ? rvState.runId : rvState.code;
+
+    if (rvState.cache.has(cacheKey)) {
+      resultGate.begin(`${sourceKey}:${cacheKey}`);
+      commitResultView(rvState.cache.get(cacheKey));
+      return;
+    }
+
+    const ticket = resultGate.begin(`${sourceKey}:${cacheKey}`);
+    renderSymbolControls({ loading: true });
+    try {
+      const opts = ticket.signal ? { signal: ticket.signal } : undefined;
+      const url = buildResultViewUrl(rvState.kind, expectedId, draft, rvState.availableSymbols);
+      const rv = await api(url, opts);
+      if (!resultGate.current(ticket)) return;
+      if (!st.resultView || st.resultView.sourceKey !== sourceKey) return;
+      if (!isValidResultView(rv, expectedKind, expectedId)) {
+        throw new Error('Geçersiz result-view yanıtı');
+      }
+      if (rvState.cache.size >= 16) {
+        const firstKey = rvState.cache.keys().next().value;
+        rvState.cache.delete(firstKey);
+      }
+      rvState.cache.set(cacheKey, rv);
+      commitResultView(rv);
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      if (!resultGate.current(ticket)) return;
+      renderSymbolControls({ preserveMsg: true });
+      const msgEl = $('btlab-result-filter-msg');
+      if (msgEl) msgEl.textContent = `Filtre uygulanamadı: ${e && e.message ? e.message : 'hata'}`;
+    }
   }
 
   function beginResultLoad(key) {
     const ticket = resultGate.begin(key);
-    const sel = $('btlab-equity-symbol');
-    if (sel) { sel.value = ''; sel.disabled = true; }
-    const scope = $('btlab-equity-scope');
-    if (scope) scope.textContent = 'Grafik yükleniyor…';
+    renderSymbolControls({ loading: true });
+    const scope = $('btlab-result-scope');
+    if (scope) scope.textContent = 'Sonuç yükleniyor…';
     return ticket;
   }
 
   function failResultLoad(ticket, message) {
     if (!resultGate.current(ticket)) return;
     st.shown = null;
-    st.equityView = null;
-    replayGate.invalidate();
+    st.resultView = null;
+    clearReplayPanel('—');
     if (st.eqChart) { st.eqChart.remove(); st.eqChart = null; }
     const el = $('btlab-equity');
     if (el) el.innerHTML = '';
-    renderEquityOptions([], '');
-    const sel = $('btlab-equity-symbol');
-    if (sel) sel.disabled = true;
-    const scope = $('btlab-equity-scope');
+    const cards = $('btlab-cards');
+    if (cards) cards.innerHTML = '';
+    const delta = $('btlab-delta-bar');
+    if (delta) delta.innerHTML = '';
+    const wf = $('btlab-wf');
+    if (wf) wf.innerHTML = '';
+    const bs = $('btlab-break-symbol');
+    if (bs) bs.innerHTML = '';
+    const by = $('btlab-break-year');
+    if (by) by.innerHTML = '';
+    const bl = $('btlab-blocked');
+    if (bl) bl.innerHTML = '';
+    const tb = $('btlab-trades-body');
+    if (tb) tb.innerHTML = '<tr><td class="p-2 text-gray-500">İşlem yok</td></tr>';
+    const warn = $('btlab-result-warnings');
+    if (warn) { warn.innerHTML = ''; warn.classList.add('hidden'); }
+    renderSymbolControls();
+    renderReplayArmButtons();
+    const scope = $('btlab-result-scope');
     if (scope) scope.textContent = message;
     const reasons = $('btlab-reasons');
     if (reasons) reasons.textContent = message;
@@ -434,37 +719,35 @@
 
   async function btLabShowRun(rid) {
     rid = Number(rid);
-    const ticket = beginResultLoad(`run:${rid}`);
+    const sourceKey = `run:${rid}`;
+    const ticket = beginResultLoad(sourceKey);
     try {
       const opts = ticket.signal ? { signal: ticket.signal } : undefined;
-      const [run, eq, trades] = await Promise.all([
-        api(`/api/v1/bt/runs/${rid}`, opts),
-        api(`/api/v1/bt/runs/${rid}/equity`, opts),
-        api(`/api/v1/bt/runs/${rid}/trades`, opts),
+      const [rv, runMeta] = await Promise.all([
+        api(`/api/v1/bt/runs/${rid}/result-view`, opts),
+        api(`/api/v1/bt/runs/${rid}`, opts).catch(() => null),
       ]);
       if (!resultGate.current(ticket)) return;
-      st.shown = { kind: 'run', runId: rid, run };
-      replayGate.invalidate();
-      $('btlab-run-select').value = String(rid);
-      $('btlab-result-title').textContent = `· koşu #${rid} ${run.experiment}/${run.arm} · ${run.spec.start} → ${run.spec.end} · ${run.spec.cadence_min === 0 ? 'hızlı' : run.spec.cadence_min + ' dk'} · ${run.git_commit.slice(0, 8)}`;
-      setVerdict(null, null);
-      summaryCards(run.metrics, null); deltaBar(null); wfBars(null);
-      const symSet = new Set([
-        ...((run.spec && run.spec.symbols) || []),
-        ...Object.keys((run.metrics && run.metrics.net && run.metrics.net.by_symbol) || {}),
-        ...(trades || []).map((t) => t && t.symbol).filter(Boolean),
-      ]);
-      st.equityView = {
-        selectedSymbol: '',
-        symbols: [...symSet].sort(),
-        arms: [{ label: `${run.experiment}/${run.arm}`, title: `${run.experiment}/${run.arm}`, color: '#60a5fa', points: eq || [], trades: trades || [] }],
+      if (!isValidResultView(rv, 'run', rid)) {
+        throw new Error('Geçersiz result-view yanıtı');
+      }
+      const cache = new Map();
+      cache.set('__ALL__', rv);
+      st.resultView = {
+        kind: 'run',
+        runId: rid,
+        code: null,
+        sourceKey,
+        meta: runMeta && runMeta.spec ? { cadence_min: runMeta.spec.cadence_min, git_commit: runMeta.git_commit } : {},
+        availableSymbols: [...(rv.selection.available_symbols || [])],
+        appliedSymbols: [...(rv.selection.selected_symbols || [])],
+        draftSymbols: [...(rv.selection.selected_symbols || [])],
+        view: rv,
+        replayArm: 'A',
+        cache,
       };
-      renderEquityOptions(st.equityView.symbols, '');
-      renderEquitySelection();
-      $('btlab-break-symbol').innerHTML = breakdownTable('Sembol', run.metrics.net.by_symbol);
-      $('btlab-break-year').innerHTML = breakdownTable('Yıl', run.metrics.net.by_year);
-      $('btlab-blocked').innerHTML = blockedTable(run.metrics.blocked_counts);
-      renderTrades(trades, null, null);
+      clearReplayPanel('—');
+      commitResultView(rv);
     } catch (e) {
       if (e && e.name === 'AbortError') return;
       failResultLoad(ticket, `Koşu yüklenemedi: ${e && e.message ? e.message : 'hata'}`);
@@ -472,67 +755,38 @@
   }
 
   async function btLabShowExperiment(code) {
-    const ticket = beginResultLoad(`exp:${code}`);
+    const codeUp = String(code || '').toUpperCase();
+    const sourceKey = `exp:${codeUp}`;
+    const ticket = beginResultLoad(sourceKey);
     try {
       const opts = ticket.signal ? { signal: ticket.signal } : undefined;
-      const ex = await api(`/api/v1/bt/experiments/${code}`, opts);
-      if (!resultGate.current(ticket)) return;
-      const r = ex.result && (ex.result.holdout_result || ex.result.oos_result);
-      if (!r) { failResultLoad(ticket, `${code}: henüz sonuç yok (${ex.status}).`); return; }
-      const [eqA, eqB, trA, trB, blB] = await Promise.all([
-        api(`/api/v1/bt/runs/${r.run_a}/equity`, opts), api(`/api/v1/bt/runs/${r.run_b}/equity`, opts),
-        api(`/api/v1/bt/runs/${r.run_a}/trades`, opts), api(`/api/v1/bt/runs/${r.run_b}/trades`, opts),
-        api(`/api/v1/bt/runs/${r.run_b}/blocked`, opts)]);
-      if (!resultGate.current(ticket)) return;
-      const symSet = new Set([
-        ...((ex.specs && ex.specs.A && ex.specs.A.symbols) || []),
-        ...((ex.specs && ex.specs.B && ex.specs.B.symbols) || []),
-        ...Object.keys((r.summary_a && r.summary_a.net && r.summary_a.net.by_symbol) || {}),
-        ...Object.keys((r.summary_b && r.summary_b.net && r.summary_b.net.by_symbol) || {}),
-        ...(trA || []).map((t) => t && t.symbol).filter(Boolean),
-        ...(trB || []).map((t) => t && t.symbol).filter(Boolean),
+      const [rv, exMeta] = await Promise.all([
+        api(`/api/v1/bt/experiments/${encodeURIComponent(codeUp)}/result-view`, opts),
+        api(`/api/v1/bt/experiments/${encodeURIComponent(codeUp)}`, opts).catch(() => null),
       ]);
-      const metaRuns = [...(ex.runs || []), ...(st.runs || [])];
-      for (const runMeta of metaRuns) {
-        if (runMeta && (runMeta.id === r.run_a || runMeta.id === r.run_b) && runMeta.spec && runMeta.spec.symbols) {
-          runMeta.spec.symbols.forEach((s) => symSet.add(s));
-        }
+      if (!resultGate.current(ticket)) return;
+      if (!isValidResultView(rv, 'experiment', codeUp)) {
+        throw new Error('Geçersiz result-view yanıtı');
       }
-      const hasSymbolsForArm = (arm, rid) =>
-        !!(ex.specs && ex.specs[arm] && Array.isArray(ex.specs[arm].symbols)) ||
-        metaRuns.some((m) => m && m.id === rid && m.spec && Array.isArray(m.spec.symbols));
-      if (!hasSymbolsForArm('A', r.run_a) || !hasSymbolsForArm('B', r.run_b)) {
-        const extra = await Promise.allSettled([
-          api(`/api/v1/bt/runs/${r.run_a}`, opts),
-          api(`/api/v1/bt/runs/${r.run_b}`, opts),
-        ]);
-        if (!resultGate.current(ticket)) return;
-        extra.forEach((res) => {
-          if (res.status === 'fulfilled' && res.value && res.value.spec && res.value.spec.symbols) {
-            res.value.spec.symbols.forEach((s) => symSet.add(s));
-          }
-        });
-      }
-      st.shown = { kind: 'exp', code, runId: r.run_a };
-      replayGate.invalidate();
-      $('btlab-holdout-confirm').placeholder = `Onay için "${code}" yazın`;
-      $('btlab-result-title').textContent = `· ${code} — ${ex.title} · A #${r.run_a} / B #${r.run_b} · deneme sayısı ${r.trials}${ex.result.holdout_result ? ' · KİLİTLİ DÖNEM' : ''}`;
-      setVerdict(r.verdict.verdict, r.verdict.reasons);
-      summaryCards(r.summary_a, r.summary_b); deltaBar(r.delta); wfBars(r.walkforward, r.wf_positive_frac);
-      st.equityView = {
-        selectedSymbol: '',
-        symbols: [...symSet].sort(),
-        arms: [
-          { label: 'A', title: 'A (kontrol)', color: '#60a5fa', points: eqA || [], trades: trA || [] },
-          { label: 'B', title: 'B (aday)', color: '#34d399', points: eqB || [], trades: trB || [] },
-        ],
+      const listed = (st.experiments || []).find((e) => String(e.experiment || '').toUpperCase() === codeUp);
+      const title = (exMeta && exMeta.title) || (listed && listed.title) || '';
+      const cache = new Map();
+      cache.set('__ALL__', rv);
+      st.resultView = {
+        kind: 'exp',
+        runId: rv.source.run_a_id,
+        code: codeUp,
+        sourceKey,
+        meta: { title },
+        availableSymbols: [...(rv.selection.available_symbols || [])],
+        appliedSymbols: [...(rv.selection.selected_symbols || [])],
+        draftSymbols: [...(rv.selection.selected_symbols || [])],
+        view: rv,
+        replayArm: 'A',
+        cache,
       };
-      renderEquityOptions(st.equityView.symbols, '');
-      renderEquitySelection();
-      $('btlab-break-symbol').innerHTML = breakdownTable('Sembol', r.summary_a.net.by_symbol, r.summary_b.net.by_symbol);
-      $('btlab-break-year').innerHTML = breakdownTable('Yıl', r.summary_a.net.by_year, r.summary_b.net.by_year);
-      $('btlab-blocked').innerHTML = blockedTable(r.summary_a.blocked_counts, r.summary_b.blocked_counts);
-      renderTrades(trA, trB, blB);
+      clearReplayPanel('—');
+      commitResultView(rv);
     } catch (e) {
       if (e && e.name === 'AbortError') return;
       failResultLoad(ticket, `Deney yüklenemedi: ${e && e.message ? e.message : 'hata'}`);
@@ -540,23 +794,21 @@
   }
 
   // ------------------------------------------------------------------ 5. tekrar oynatma
-  function renderTrades(a, b, blockedB) {
+  function renderTrades(primary, other, otherArmLabel) {
     const keyOf = (t) => `${t.symbol}|${t.direction}|${(t.entry_time || '').slice(0, 16)}`;
-    const inB = b ? new Set(b.map(keyOf)) : null;
-    const rows = a.slice(-400).reverse().map((t, i) => {
+    const inOther = other ? new Set(other.map(keyOf)) : null;
+    const list = (primary || []).slice(-400).reverse();
+    const rows = list.map((t, i) => {
       let note = '';
-      if (inB && !inB.has(keyOf(t))) {
-        const et = new Date(t.entry_time).getTime();
-        const near = (blockedB || []).find((x) => x.symbol === t.symbol && Math.abs(new Date(x.time).getTime() - et) <= 30 * 60e3);
-        note = `<span class="text-amber-300">B'de yok${near ? ' · ' + esc(near.reason) : ''}</span>`;
+      if (inOther && !inOther.has(keyOf(t))) {
+        note = `<span class="text-amber-300">${esc(otherArmLabel || 'B')}'de yok</span>`;
       }
       const r = t.r_net;
-      return `<tr class="border-b border-gray-900 hover:bg-dark-800 cursor-pointer" data-i="${i}">
-        <td class="p-1 font-num text-gray-400">${tsi(t.entry_time)}</td><td class="p-1">${t.symbol}</td>
-        <td class="p-1 ${t.direction === 'BUY' ? 'text-emerald-400' : 'text-rose-400'}">${t.direction}</td>
-        <td class="p-1 text-right font-num ${tone(r)}">${r == null ? 'açık' : fmt(r, 2)}</td><td class="p-1">${note}</td></tr>`;
+      return `<tr class="border-b border-gray-900 hover:bg-dark-800 cursor-pointer" data-i="${i}">` +
+        `<td class="p-1 font-num text-gray-400">${tsi(t.entry_time)}</td><td class="p-1">${esc(t.symbol)}</td>` +
+        `<td class="p-1 ${t.direction === 'BUY' ? 'text-emerald-400' : 'text-rose-400'}">${esc(t.direction)}</td>` +
+        `<td class="p-1 text-right font-num ${tone(r)}">${r == null ? 'açık' : fmt(r, 2)}</td><td class="p-1">${note}</td></tr>`;
     });
-    const list = a.slice(-400).reverse();
     $('btlab-trades-body').innerHTML = rows.join('') || '<tr><td class="p-2 text-gray-500">İşlem yok</td></tr>';
     [...$('btlab-trades-body').querySelectorAll('tr[data-i]')].forEach((tr) =>
       tr.addEventListener('click', () => replay(list[Number(tr.dataset.i)])));
@@ -577,7 +829,7 @@
   async function replay(t) {
     if (!t) return;
     st.lastReplayTrade = t;
-    const runId = st.shown && st.shown.runId ? Number(st.shown.runId) : null;
+    const runId = t.run_id != null ? Number(t.run_id) : (st.shown && st.shown.runId ? Number(st.shown.runId) : null);
     const et = new Date(t.entry_time), xt = t.exit_time ? new Date(t.exit_time) : new Date(et.getTime() + 6 * 3600e3);
     const hold = (xt - et) / 3600e3;
     const tf = hold < 3 ? 5 : hold < 24 ? 15 : 60;
@@ -585,7 +837,12 @@
     const to = new Date(Math.min(xt.getTime() + (tf === 60 ? 12 : 3) * 3600e3, from.getTime() + 13.9 * 86400e3));
     const key = JSON.stringify([runId, t.id, t.symbol, t.entry_time, Boolean(st.replayShowContext)]);
     const ticket = replayGate.begin(key);
-    const valid = () => replayGate.current(ticket) && (!runId || (st.shown && Number(st.shown.runId) === runId));
+    const valid = () => {
+      if (!replayGate.current(ticket) || !st.shown) return false;
+      if (runId && Array.isArray(st.shown.runIds) && !st.shown.runIds.includes(runId)) return false;
+      if (st.resultView && Array.isArray(st.resultView.appliedSymbols) && !st.resultView.appliedSymbols.includes(String(t.symbol || '').trim().toUpperCase())) return false;
+      return true;
+    };
 
     const barsPromise = api(`/api/v1/bt/bars?symbol=${t.symbol}&start=${encodeURIComponent(from.toISOString())}&end=${encodeURIComponent(to.toISOString())}&tf=${tf}`, { signal: ticket.signal });
     const wantCtx = Boolean(st.replayShowContext && runId && t.id != null);
@@ -675,5 +932,5 @@
     renderFlags(await api('/api/v1/bt/live-flags'));
   }
 
-  Object.assign(window, { loadBtLab, btLabOnProgress, btLabSubmit, btLabBaseRun, btLabShowRun, btLabShowExperiment, btLabHoldout, btLabToggleFlag, btLabToggleReplayContext, btLabReplayTrade: replay, btLabSetEquitySymbol });
+  Object.assign(window, { loadBtLab, btLabOnProgress, btLabSubmit, btLabBaseRun, btLabShowRun, btLabShowExperiment, btLabHoldout, btLabToggleFlag, btLabToggleReplayContext, btLabReplayTrade: replay, btLabToggleResultSymbol, btLabSelectAllSymbols, btLabClearSymbols, btLabApplyResultFilter, btLabSetReplayArm });
 })();

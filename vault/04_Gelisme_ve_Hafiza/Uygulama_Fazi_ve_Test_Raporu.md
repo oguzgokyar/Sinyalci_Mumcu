@@ -8,9 +8,9 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
 # Uygulama Fazı ve Test Doğrulama Raporu
 
 - durum:: tamamlandi
-- toplam_test:: 755_passed
+- toplam_test:: 767_passed
 - basarisiz_test:: 1_onceden_mevcut_strategy_config
-- son_guncelleme:: 2026-12-08_backtest_parite_filtresi (755 pytest passed, 1 failed; ilgili 69 Node PASS; statik yayın, restart yok)
+- son_guncelleme:: 2026-12-08_backtest_coklu_sonuc (767 pytest passed, 1 mevcut failed; ilgili 68 Node PASS; kontrollü restart, health 200)
 - kod_kapsami:: tum_moduller_tdd_ile_dogrulandi
 - dal_smc_v2:: 515_passed (dal `smc-v2`, birleştirilmedi; +40 `test_smc_v2.py`, `test_score_symbol.py`, H4 portu, zincir giriş/R bandı testleri; `golden_cycle.json` değişmedi)
 - dal_exp_permanent_edge:: 528_passed (dal `exp/permanent-edge`, birleştirilmedi; +45 `test_market_tf.py`, `test_lot_and_atr_sl.py`, `test_chain_ab_flags.py`, `test_sweep_reversal.py`, `test_sweep_integration.py`)
@@ -48,6 +48,8 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
    - TradingView Lightweight Charts grafikli, 8 sekmeli (Kokpit, İşlemler, Sinyaller, Strateji, Ayarlar, Bilgi Bankası, Backtest Lab, Notlar) Web Arayüzü (`ui/index.html`, `ui/signals/*.js`, `ui/bt.js`).
 
 ## 2. Test Sonuçları
+
+> 08.12 Çoklu parite tüm sonuç görünümü: **767 pytest passed / 1 önceden mevcut failed**, 2 uyarı; ilgili **68 Node passed**. Yeni servis/API 12 test, UI ortak filtre testleri ve iki eski mock yeni sözleşmeye uyarlandı. Gerçek kayıtlı #49 ve E19 ile izole Chromium çoklu seçim/kart/grafik/kırılım/A-B listeleri doğrulandı; 0 JS hata/yatay taşma. Resmi karar/V3 korunur, filtrede keşif değerlendirmesi ve seçili PnL. Yeni backend kontrollü restart ile yüklendi; yerel/HTTPS health 200, anonim uçlar 401; oturumlu canlı kontrol yapılmadı. Bkz. [[04_Gelisme_ve_Hafiza/Backtest_Coklu_Parite_Tum_Sonuclar_2026-12-08]].
 
 > 08.12 Backtest Sonuç parite filtresi: baz çizgisi 753 passed / 1 failed → **755 passed / aynı 1 failed**, 2 uyarı. Bilinen hata `test_api.py::test_get_strategy_config`: mevcut kullanıcı haber ayarı 15 dakika, test 45 bekliyor; ayar değiştirilmedi, tam paket yeşil değil. +16 Node davranış testi, +1 pytest Node wrapper, +1 HTML sözleşmesi; ilgili üç Node paketi **69 passed**. Tek koşu/A-B, kapalı işlem net R, eşzamanlı kapanış son toplamı, boş kol, sıfır seçim isteği ve son-istek koruması. İzole gerçek Chromium/LightweightCharts fixture kontrolü 1440/390 px PASS; canlı statik dosya eşitliği ve health doğrulandı; oturumlu A/B tarayıcı kontrolü yapılmadı. Bkz. [[04_Gelisme_ve_Hafiza/Backtest_Sonuc_Parite_Filtresi_2026-12-08]].
 

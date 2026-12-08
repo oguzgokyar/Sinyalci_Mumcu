@@ -257,6 +257,7 @@ test('lab replay context rejects late response from previous trade selection', a
     if (url.includes('symbol=NAS100')) return bars2.promise.then((d) => ({ ok: true, json: async () => d }));
     if (url.includes('/trades/1/context')) return ctx1.promise.then((d) => ({ ok: true, json: async () => d }));
     if (url.includes('/trades/2/context')) return ctx2.promise.then((d) => ({ ok: true, json: async () => d }));
+    if (url.includes('/runs/41/result-view')) return Promise.resolve({ ok: true, json: async () => ({kind:'run',selection:{available_symbols:['EURUSD','NAS100'],selected_symbols:['EURUSD','NAS100'],is_filtered:false,label:'Tümü'},source:{run_id:41},arms:{A:{run_id:41,summary:{net:{n:0,by_symbol:{},by_year:{}},blocked_counts:{}},equity:[],trades:[]}},availability:{},warnings:[]}) });
     if (url.includes('/runs/41/trades')) return Promise.resolve({ ok: true, json: async () => [] });
     if (url.includes('/runs/41/equity')) return Promise.resolve({ ok: true, json: async () => [] });
     if (url.includes('/runs/41')) return Promise.resolve({ ok: true, json: async () => ({ id: 41, experiment: 'E19', arm: 'A', spec: { start: '2024-03-01', end: '2024-03-20', cadence_min: 0 }, git_commit: 'abc12345', metrics: { net: { by_symbol: {}, by_year: {} }, blocked_counts: {} } }) });

@@ -330,7 +330,8 @@ test('lab container resize updates existing chart width',async()=>{
  const ch={applyOptions:o=>width=o.width,remove(){},addLineSeries:()=>({setData(){}}),timeScale:()=>({fitContent(){}})};
  e.ctx.LightweightCharts={createChart(el,o){width=o.width??el.clientWidth;return ch;}};
  const fixture={id:41,experiment:'E19',arm:'A',spec:{start:'2023',end:'2026',cadence_min:0},git_commit:'123456789',metrics:{net:{n:0}}};
- e.ctx.fetch=async url=>({ok:true,json:async()=>url.endsWith('/equity')||url.endsWith('/trades')?[]:fixture});
+ const view={kind:'run',selection:{available_symbols:['EURUSD'],selected_symbols:['EURUSD'],is_filtered:false,label:'Tümü'},source:{run_id:41},arms:{A:{run_id:41,summary:{net:{n:1,by_symbol:{},by_year:{}},blocked_counts:{}},equity:[{time:'2025-01-02T11:00:00Z',r:1}],trades:[]}},availability:{},warnings:[]};
+ e.ctx.fetch=async url=>({ok:true,json:async()=>url.includes('/result-view')?view:fixture});
  e.load('ui/bt.js');await e.ctx.btLabShowRun(41);
  e.node('btlab-equity').clientWidth=340;
  if(observers.get('btlab-equity'))observers.get('btlab-equity')();

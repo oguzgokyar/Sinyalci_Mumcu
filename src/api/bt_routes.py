@@ -14,10 +14,15 @@ from typing import Any, Dict, List, Optional
 
 import numpy as np
 import yaml
-from fastapi import APIRouter, Body, HTTPException
+from fastapi import APIRouter, Body, HTTPException, Query
 
 from src.backtest import catalog
 from src.backtest.paths import experiments_dir, jobs_dir, journal_dir, market_dir
+from src.backtest.result_view import (
+    ResultViewError,
+    build_experiment_result_view,
+    build_run_result_view,
+)
 from src.backtest.spec import HOLDOUT_START, WATCHLIST, RunSpec
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -369,6 +374,40 @@ def bt_run_equity(rid: int):
         cum += float(t["r_net"])
         out.append({"time": t["exit_time"], "r": round(cum, 4)})
     return out
+
+
+@bt_router.get("/runs/{rid}/result-view")
+def bt_run_result_view(rid: int, symbol: Optional[List[str]] = Query(default=None)):
+    run = _run_or_404(rid, with_trades=True)
+    try:
+        return build_run_result_view(run, symbols=symbol)
+    except ResultViewError as e:
+        raise HTTPException(422, str(e))
+
+
+@bt_router.get("/experiments/{code}/result-view")
+def bt_experiment_result_view(code: str, symbol: Optional[List[str]] = Query(default=None)):
+    reg = _registry()
+    code_up = code.upper()
+    ex = next((e for e in reg.experiments() if e["experiment"] == code_up), None)
+    if ex is None:
+        raise HTTPException(404, "deney yok")
+    res = ex.get("result") or {}
+    period_key = "holdout_result" if "holdout_result" in res else ("oos_result" if "oos_result" in res else None)
+    if period_key is None:
+        raise HTTPException(409, "deneyin henüz karşılaştırma sonucu yok")
+    period_res = res.get(period_key) or {}
+    run_a_id, run_b_id = period_res.get("run_a"), period_res.get("run_b")
+    if run_a_id is None or run_b_id is None:
+        raise HTTPException(409, "deney koşu kimlikleri eksik")
+    run_a = reg.get_run(int(run_a_id), with_trades=True)
+    run_b = reg.get_run(int(run_b_id), with_trades=True)
+    if run_a is None or run_b is None:
+        raise HTTPException(409, "deney koşu kayıtları bulunamadı")
+    try:
+        return build_experiment_result_view(run_a, run_b, ex, symbols=symbol)
+    except ResultViewError as e:
+        raise HTTPException(422, str(e))
 
 
 # ---------------------------------------------------------------- canlı bayraklar ve izleme

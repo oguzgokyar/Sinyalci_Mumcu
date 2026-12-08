@@ -38,7 +38,7 @@ def test_script_loaded_and_ws_hook():
 def test_js_uses_api_and_guards():
     j = JS.read_text(encoding="utf-8")
     for ep in ["/api/v1/bt/status", "/api/v1/bt/catalog", "/api/v1/bt/experiments", "/api/v1/bt/jobs/",
-               "/api/v1/bt/runs/", "/equity", "/trades", "/blocked", "/holdout", "/api/v1/bt/live-monitor",
+               "/api/v1/bt/runs/", "/result-view", "/holdout", "/api/v1/bt/live-monitor",
                "/api/v1/bt/live-flags", "/api/v1/bt/bars"]:
         assert ep in j, ep
     assert "confirm(" in j  # canlı bayrak ve kilitli dönem onayı
@@ -59,12 +59,28 @@ def test_base_run_controls_present():
     assert "/api/v1/bt/base-run" in js and "btLabBaseRun" in js
 
 
-def test_equity_symbol_filter_controls_present():
+def test_result_multi_symbol_filter_and_replay_arm_controls_present():
     h = _html()
-    assert 'id="btlab-equity-symbol"' in h
-    assert 'id="btlab-equity-scope"' in h
+    for i in (
+        "btlab-result-symbols",
+        "btlab-result-all",
+        "btlab-result-clear",
+        "btlab-result-apply",
+        "btlab-result-filter-msg",
+        "btlab-result-scope",
+        "btlab-result-warnings",
+        "btlab-replay-arms",
+        "btlab-replay-arm-a",
+        "btlab-replay-arm-b",
+    ):
+        assert f'id="{i}"' in h, i
     assert 'aria-live="polite"' in h
-    assert 'for="btlab-equity-symbol"' in h
-    assert 'onchange="btLabSetEquitySymbol(this.value)"' in h
     js = JS.read_text(encoding="utf-8")
-    assert "btLabSetEquitySymbol" in js
+    for fn in (
+        "btLabToggleResultSymbol",
+        "btLabSelectAllSymbols",
+        "btLabClearSymbols",
+        "btLabApplyResultFilter",
+        "btLabSetReplayArm",
+    ):
+        assert fn in js, fn
