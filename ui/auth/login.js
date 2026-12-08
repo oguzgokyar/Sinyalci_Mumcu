@@ -26,7 +26,9 @@
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        window.location.replace('/');
+        // Girişten önce açılmak istenen uygulama içi adrese dön (yalnız güvenli #/ rotası)
+        const h = String(window.location.hash || '');
+        window.location.replace(/^#\/[A-Za-z0-9_\-\/?=&.%]{0,200}$/.test(h) ? '/' + h : '/');
         return;
       }
       showError(data.detail || 'Giriş başarısız.');
