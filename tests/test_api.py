@@ -25,7 +25,9 @@ def test_get_strategy_config(client):
     assert "XAUUSD" in data["instruments"]
     assert data["risk"]["max_risk_per_trade"] == 0.01
     g = data["guards"]                            # canlı kaynaklardan: Ayarlar (haber) + piyasa takvimi kalkanı
-    assert g["news_blackout_before_min"] == 45 and g["news_blackout_after_min"] == 15
+    from src.api.routes import news_service
+    assert g["news_blackout_before_min"] == news_service.guard.blackout_before.total_seconds() / 60
+    assert g["news_blackout_after_min"] == news_service.guard.blackout_after.total_seconds() / 60
     assert g["rollover"] == "20:50–21:15 UTC" and "market_calendar" in g
     assert "friday_close_hour_utc" not in g and "wednesday_gold_long_cutoff_hour_utc" not in g
 

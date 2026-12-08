@@ -564,6 +564,19 @@ class DatabaseManager:
             row = cursor.fetchone()
             return row[0] if row else default
 
+    def save_trade_geometry(self, value: str):
+        """Persist geometry and cancel pending old-geometry signals atomically."""
+        conn = sqlite3.connect(self.sqlite_path)
+        try:
+            with conn:
+                conn.execute("INSERT INTO system_kv(key,value) VALUES (?,?) "
+                             "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                             ("trade_geometry_config", value))
+                conn.execute("UPDATE signals SET status='CANCELLED', invalidation_reason='CONFIG_CHANGED', "
+                             "closed_at=? WHERE status='ACTIVE'", (self.clock.now().isoformat(),))
+        finally:
+            conn.close()
+
     def set_kv(self, key: str, value: str):
         with sqlite3.connect(self.sqlite_path) as conn:
             conn.execute("""

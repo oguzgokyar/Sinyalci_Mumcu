@@ -3,6 +3,34 @@ from typing import Dict, Optional, List, Any, Literal
 from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
 
 
+class TradeGeometryConfig(BaseModel):
+    """Single live/Lab stop-distance and full-close target configuration."""
+    model_config = {"extra": "forbid", "allow_inf_nan": False}
+    sl_distance_mult: float = Field(default=1.0, ge=0.25, le=4.0)
+    tp_r_multiple: float = Field(default=2.0, ge=0.25, le=10.0)
+
+    @field_validator("sl_distance_mult", "tp_r_multiple", mode="before")
+    @classmethod
+    def numeric_only(cls, value):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError("Sayısal değer gerekli")
+        return value
+
+
+class WalletConfigUpdate(BaseModel):
+    model_config = {"extra": "forbid", "allow_inf_nan": False}
+    risk_pct: Optional[float] = Field(default=None, ge=0.1, le=2.0)
+    daily_drawdown_limit_pct: Optional[float] = Field(default=None, gt=0, le=100)
+    reentry_cooldown_min: Optional[float] = Field(default=None, ge=0.1)
+
+    @field_validator("risk_pct", "daily_drawdown_limit_pct", "reentry_cooldown_min", mode="before")
+    @classmethod
+    def no_bool_or_null(cls, value):
+        if isinstance(value, bool) or value is None:
+            raise ValueError("Sayısal değer gerekli")
+        return value
+
+
 class BrokerType(str, Enum):
     MT5 = "MT5"
     CTRADER = "CTRADER"

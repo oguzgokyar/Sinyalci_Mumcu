@@ -219,7 +219,8 @@ def test_cockpit_layout_positions_only_right_and_chain_card_beside_radar():
 
     assert "function renderCockpitChainCard" in content
     assert "Sweep+CHoCH Algo Platformu" in content
-    assert "Sweep+CHoCH • 1:2R" in content
+    assert "Sweep+CHoCH" in content
+    assert "Sweep+CHoCH • 1:2R" not in content  # TP artık yapılandırılabilir
     assert "YAPISAL SL" in content
 
 

@@ -16,6 +16,9 @@ tags: [ayarlar, entegrasyonlar, broker, feeds, telegram, risk_yonetimi, api_rota
 
 ---
 
+## SL/TP ortak ayarı — kodda, henüz yayınlanmadı
+Ayarlar → Strateji yeni SL/TP kartı GET/PUT `/operations/trade-geometry`; varsayılan 1/2R. Kasa riski mevcut alandan ve `paper_risk_pct` üzerinden gelir; ikinci risk alanı yok. Açık işlemler korunur, değişiklikte eski bekleyen sinyaller iptal edilir. [[04_Gelisme_ve_Hafiza/Ortak_SL_TP_Backtest_Risk_Yapilandirmasi_2026-12-08]].
+
 ## 1. Mimari Vizyon ve Çalışma Prensibi
 
 Sinyalci Mumcu botunun tüm operasyonel parametrelerinin, harici servis bağlantılarının ve strateji katsayılarının tek bir noktadan, sistem durdurulmadan (**Zero-Downtime Hot-Reload**) güvenle yönetilmesini sağlar.

@@ -8,8 +8,8 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
 # Uygulama Fazı ve Test Doğrulama Raporu
 
 - durum:: tamamlandi
-- toplam_test:: 772_passed
-- basarisiz_test:: 1_onceden_mevcut_strategy_config
+- toplam_test:: 785_passed
+- basarisiz_test:: 0
 - son_guncelleme:: 2026-12-08_backtest_coklu_sonuc (767 pytest passed, 1 mevcut failed; ilgili 68 Node PASS; kontrollü restart, health 200)
 - kod_kapsami:: tum_moduller_tdd_ile_dogrulandi
 - dal_smc_v2:: 515_passed (dal `smc-v2`, birleştirilmedi; +40 `test_smc_v2.py`, `test_score_symbol.py`, H4 portu, zincir giriş/R bandı testleri; `golden_cycle.json` değişmedi)
@@ -48,6 +48,8 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
    - TradingView Lightweight Charts grafikli, 8 sekmeli (Kokpit, İşlemler, Sinyaller, Strateji, Ayarlar, Bilgi Bankası, Backtest Lab, Notlar) Web Arayüzü (`ui/index.html`, `ui/signals/*.js`, `ui/bt.js`).
 
 ## 2. Test Sonuçları
+
+> 08.12 Ortak SL/TP + E08 risk deneyi: **785 pytest passed, 97 Node passed**, mevcut 2 uyarı. Şema, API save/readback, geometri, pending sinyal iptali, varsayılan parite, CLI doğrulaması, frozen/benzersiz E08, Runner TP1,75R/muhasebe ve izole Chromium form payload doğrulandı. Eski haber testi canlı guard değerine bağlandı; canlı ayar değiştirilmedi. Restart/deploy/commit/push yok. [[04_Gelisme_ve_Hafiza/Ortak_SL_TP_Backtest_Risk_Yapilandirmasi_2026-12-08]].
 
 > 08.12 Test amacı bilgi kartı: 772 pytest passed,1 önceden mevcut failed,2 uyarı;69 Node passed. Frozen metadata/JSON farkları, eksik snapshot ve secret allowlist, UI escaping. Gerçek kayıtlı E19 kartı Chromium390/1440,0 JS hata/taşma. Bilgi kartı kontrollü restart ile yüklendi; yerel/HTTPS health200, anonim result-view401; oturumlu canlı DOM doğrulanmadı. Bkz. [[04_Gelisme_ve_Hafiza/Backtest_Test_Amaci_Bilgi_Karti_2026-12-08]].
 

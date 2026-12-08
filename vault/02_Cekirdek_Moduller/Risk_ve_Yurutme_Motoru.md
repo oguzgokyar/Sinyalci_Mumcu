@@ -11,6 +11,9 @@ tags: [risk, yurutme, stop_loss, take_profit, partial, trailing]
 - durum:: taslak_onaylandi
 - sermaye_riski:: sabit_yuzde_0_75_ila_1_0
 
+## Güncel kod notu — 08.12 (yayınlanmadı)
+Paper motor TP1 tam kapanış kullanır; aşağıdaki kademeli çıkış maddeleri eski tasarımdır. Ortak `trade_geometry_config` varsayılan SL çarpanı 1 / TP 2R; kasa riski mevcut `paper_risk_pct`. Stop ölçeklenince risk bazlı lot fiili stop mesafesinden hesaplanır. [[04_Gelisme_ve_Hafiza/Ortak_SL_TP_Backtest_Risk_Yapilandirmasi_2026-12-08]].
+
 ## 1. Pozisyon Boyutlandırma (Position Sizing)
 Her işlemde riske edilen sermaye miktarı sabit yüzdedir:
 $$\text{Risk Tutarı} = \text{Bakiye} \times 0.01 \quad (\%1.0 \ \text{Maksimum})$$

@@ -6,6 +6,7 @@ from src.common.types import TimeFrame
 from src.storage.db_manager import DatabaseManager
 from src.ingestion.live_feed import LiveMarketEngine
 from src.common.settings_schema import (
+    TradeGeometryConfig, WalletConfigUpdate,
     AppSettings,
     SignalLifecycleConfig,
     CircuitBreakerConfig,
@@ -130,9 +131,27 @@ def reset_wallet(req: Dict[str, float] = Body(...)):
     return {"status": "ok", "balance": balance, "message": "Sanal kasa ve açık işlemler sıfırlandı."}
 
 
+@router.get("/operations/trade-geometry")
+def get_trade_geometry():
+    return {"config": autopilot_engine.geometry_cfg.model_dump(),
+            "risk_pct": autopilot_engine.risk_pct, "error": autopilot_engine.geometry_error}
+
+
+@router.put("/operations/trade-geometry")
+async def put_trade_geometry(cfg: TradeGeometryConfig):
+    # Same event-loop lock as automatic and manual execution: no mixed-config signal.
+    import asyncio
+    if not hasattr(autopilot_engine, "_cycle_lock"):
+        autopilot_engine._cycle_lock = asyncio.Lock()
+    async with autopilot_engine._cycle_lock:
+        autopilot_engine.save_trade_geometry_config(cfg)
+    return get_trade_geometry()
+
+
 @router.post("/operations/wallet/config")
-def update_wallet_config(req: Dict[str, float] = Body(...)):
-    """Updates risk percentage, daily drawdown circuit breaker, and reentry cooldown."""
+def update_wallet_config(body: WalletConfigUpdate):
+    """Updates the existing single-source wallet risk configuration."""
+    req = body.model_dump(exclude_unset=True)
     if "risk_pct" in req:
         autopilot_engine.risk_pct = float(req["risk_pct"])
         db.set_kv("paper_risk_pct", str(autopilot_engine.risk_pct))
@@ -342,7 +361,15 @@ def update_signal_lifecycle_config(cfg: SignalLifecycleConfig):
 
 
 @router.post("/signals/{signal_id}/execute")
-def execute_signal(signal_id: int, force: bool = Query(False)):
+async def execute_signal(signal_id: int, force: bool = Query(False)):
+    import asyncio
+    if not hasattr(autopilot_engine, "_cycle_lock"):
+        autopilot_engine._cycle_lock = asyncio.Lock()
+    async with autopilot_engine._cycle_lock:
+        return _execute_signal(signal_id, force)
+
+
+def _execute_signal(signal_id: int, force: bool = False):
     """
     Sinyali canlı fiyattan kağıt işleme dönüştürür.
     - Sinyal ACTIVE değilse reddedilir.
@@ -695,7 +722,7 @@ def get_knowledge_base():
                     }
                 ]
             },
-            build_signal_lifecycle_knowledge(autopilot_engine.signal_cfg),
+            build_signal_lifecycle_knowledge(autopilot_engine.signal_cfg, autopilot_engine.geometry_cfg.tp_r_multiple),
             build_market_calendar_knowledge(autopilot_engine.calendar_cfg)
         ]
     }

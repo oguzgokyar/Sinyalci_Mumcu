@@ -31,7 +31,7 @@ CATALOG = [
     {"code": "E06", "title": "RSI tavanını SMC puanlarından sonra uygulamak", "kind": "correctness", "flag": None},
     {"code": "E07", "title": "SL yöntemi (sabit / bölgeye dayalı / ATR) × lot yöntemi", "kind": "risk",
      "flag": "chain_experiment_config", "b_kv": _exp(sl_mode="atr", sl_atr_mult=2.0, lot_mode="risk_pct")},
-    {"code": "E08", "title": "TP yöntemi (2R tam / 1R / kısmi + BE / runner)", "kind": "performance", "flag": None},
+    {"code": "E08", "title": "Canlı strateji — Risk / SL / TP testi", "kind": "performance", "flag": "trade_geometry_config"},
     {"code": "E09", "title": "Seans penceresi", "kind": "performance", "flag": None},
     {"code": "E10", "title": "Bölge yakınlığı eşiği", "kind": "performance", "flag": None},
     {"code": "E11", "title": "Örtüşmeye dayalı bölge tekilliği", "kind": "correctness",
@@ -65,4 +65,6 @@ CATALOG = [
 
 
 def get(code: str):
+    if code.startswith("E08-"):
+        code = "E08"
     return next((c for c in CATALOG if c["code"] == code), None)

@@ -28,7 +28,7 @@ from src.execution.screener_engine import score_bars
 from src.ingestion.live_feed import is_in_rollover_window
 
 # Canlıdan kopyalanan ayar anahtarları (KV). RunConfig.kv bunları geçersiz kılabilir.
-LIVE_KV_KEYS = ("reentry_cooldown_min", "paper_initial_balance", "paper_risk_pct", "daily_drawdown_limit_pct",
+LIVE_KV_KEYS = ("trade_geometry_config", "reentry_cooldown_min", "paper_initial_balance", "paper_risk_pct", "daily_drawdown_limit_pct",
                 "signal_lifecycle_config", "circuit_breaker_config", "market_calendar_guard", "chain_experiment_config")
 
 

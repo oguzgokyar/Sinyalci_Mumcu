@@ -247,7 +247,7 @@
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-1 text-[10px]">
           <div class="flex justify-between gap-2"><span class="text-gray-400">Lookahead=0 Kurulum:</span>${okPill(a.setup_ok, 'Eşleşti', a.setup_code)}</div>
-          <div class="flex justify-between gap-2"><span class="text-gray-400">Yapısal SL &amp; 1:2R:</span>${okPill(a.sl_ok && a.rr_ok, `1:${a.rr_actual ?? 2}R`, `Sapma (${a.rr_actual ?? '-'}R)`)}</div>
+          <div class="flex justify-between gap-2"><span class="text-gray-400">Koşuya özgü SL &amp; TP:</span>${okPill(a.sl_ok && a.rr_ok, `1:${a.rr_actual ?? 2}R`, `Sapma (${a.rr_actual ?? '-'}R)`)}</div>
           <div class="flex justify-between gap-2"><span class="text-gray-400">M1 Giriş Fiyatı:</span>${okPill(a.entry_m1_ok, a.entry_m1_price != null ? st.fmtPrice(a.entry_m1_price, sym) : 'OK', 'Uyuşmuyor')}</div>
           <div class="flex justify-between gap-2"><span class="text-gray-400">M1 Çıkış Teması:</span><span class="${a.exit_m1_ok ? 'text-emerald-400' : 'text-red-400'} font-bold truncate" title="${st.esc(a.exit_m1_detail)}">${exitBadge}</span></div>
         </div>

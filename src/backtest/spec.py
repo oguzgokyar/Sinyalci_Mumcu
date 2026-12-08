@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 HOLDOUT_START = "2026-08-01"  # K3: 2026-08 → 2026-11 kilitli (kullanıcı kararı)
 DEFAULT_START = "2023-01-01"
@@ -31,6 +31,17 @@ class RunSpec(BaseModel):
     cost_mult: float = 1.0
     seed: int = 1
     unlock_holdout: bool = False
+    frozen_kv: bool = False  # Complete preregistered snapshot; do not read current live KV.
+
+    @field_validator("kv")
+    @classmethod
+    def validate_trade_parameters(cls, value):
+        from src.common.settings_schema import TradeGeometryConfig, WalletConfigUpdate
+        if "trade_geometry_config" in value:
+            TradeGeometryConfig.model_validate_json(value["trade_geometry_config"])
+        if "paper_risk_pct" in value:
+            WalletConfigUpdate(risk_pct=float(value["paper_risk_pct"]))
+        return value
 
     def start_dt(self) -> datetime:
         return datetime.fromisoformat(self.start).replace(tzinfo=timezone.utc)

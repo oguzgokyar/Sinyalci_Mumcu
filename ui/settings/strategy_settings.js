@@ -54,12 +54,48 @@
       <span>· Lot ${esc(LOT_LABEL[p.lot_mode] || p.lot_mode)}</span>
       <span>· TP ${esc(p.tp_r)}R</span>
       <span>· ${p.closed_only ? 'yalnız kapanmış H1 mumu' : 'oluşan mum dahil'}</span></div>
-      <div class="text-[10px] text-gray-500 mt-1">Salt okunur. Bu kurallar buradan değişmez; değişiklik önce Backtest Lab'da ölçülür (tek karar zinciri).</div>`;
+      <div class="text-[10px] text-gray-500 mt-1">Çekirdek salt okunur. SL/TP aşağıdaki karttan yönetilir; farklı değerleri önce Backtest Lab'da ölçün.</div>`;
   }
+
+  async function loadTradeGeometry() {
+    const msg = document.getElementById('set-geometry-msg');
+    try {
+      const r = await fetch('/api/v1/operations/trade-geometry', { cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const d = await r.json();
+      document.getElementById('set-sl-mult').value = d.config.sl_distance_mult;
+      document.getElementById('set-tp-r').value = d.config.tp_r_multiple;
+      if (typeof SIG_TP_RR !== 'undefined') SIG_TP_RR = d.config.tp_r_multiple;
+      msg.textContent = d.error || `Kasa riski mevcut kasa ayarından: %${d.risk_pct}.`;
+      return d;
+    } catch (e) { msg.textContent = 'SL/TP yüklenemedi: ' + e.message; }
+  }
+
+  async function saveTradeGeometry() {
+    const msg = document.getElementById('set-geometry-msg');
+    const sl = Number(document.getElementById('set-sl-mult').value);
+    const tp = Number(document.getElementById('set-tp-r').value);
+    if (!Number.isFinite(sl) || sl < 0.25 || sl > 4 || !Number.isFinite(tp) || tp < 0.25 || tp > 10) {
+      msg.textContent = 'SL çarpanı 0,25–4; TP 0,25–10R olmalı.'; return;
+    }
+    try {
+      const r = await fetch('/api/v1/operations/trade-geometry', {method: 'PUT',
+        headers: {'Content-Type': 'application/json'}, body: JSON.stringify({sl_distance_mult: sl, tp_r_multiple: tp})});
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const d = await loadTradeGeometry();
+      if (!d || d.config.sl_distance_mult !== sl || d.config.tp_r_multiple !== tp) throw new Error('Kayıt doğrulanamadı');
+      msg.textContent = 'SL/TP kaydedildi. Yeni sinyallere uygulanır; eski bekleyen sinyaller iptal edildi. Açık işlemler değişmedi.';
+      if (typeof window.loadStrategyPipeline === 'function') window.loadStrategyPipeline();
+    } catch (e) { msg.textContent = 'Kaydedilemedi: ' + e.message; }
+  }
+
+  window.loadTradeGeometry = loadTradeGeometry;
+  window.saveTradeGeometry = saveTradeGeometry;
 
   function loadStrategySettingsPage() {
     PAGE_LOADERS.forEach((fn) => { if (typeof window[fn] === 'function') window[fn](); });
     loadNewsBlackout();
+    loadTradeGeometry();
   }
 
   // Strateji sekmesindeki "Ayarlara git" bağlantısı: tek yükleme için sayfayı önceden seç

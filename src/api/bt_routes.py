@@ -228,6 +228,8 @@ def bt_experiment(code: str):
 def bt_preregister(body: Dict[str, Any] = Body(...)):
     code = str(body.get("code", "")).upper()
     cand = catalog.get(code)
+    if cand and cand['code'] != code:
+        raise HTTPException(400, "Yeni deney için katalog aday kodunu kullanın")
     if cand is None:
         raise HTTPException(404, f"katalogda yok: {code}")
     if not cand.get("flag"):
@@ -241,8 +243,40 @@ def bt_preregister(body: Dict[str, Any] = Body(...)):
     if not over and not kv_b and cand.get("b_kv"):
         kv_b = dict(cand["b_kv"])  # adayın hazır B ayarı (tek değişken)
     try:
-        a = RunSpec(name=code, arm="A", description="Kontrol: bugünkü canlı motor", **common)
+        frozen = {}
+        is_geometry = code == "E08"
+        if is_geometry:
+            from src.backtest.spec import live_kv_snapshot
+            from src.common.config import load_app_config
+            from src.common.settings_schema import TradeGeometryConfig
+            import math
+            frozen = live_kv_snapshot(load_app_config().storage.sqlite_path)
+            base_geometry = TradeGeometryConfig.model_validate_json(frozen.get("trade_geometry_config", "{}"))
+            frozen["trade_geometry_config"] = base_geometry.model_dump_json()
+            frozen.setdefault("paper_risk_pct", "1.0")
+            if over or set(kv_b) - {"trade_geometry_config", "paper_risk_pct"}:
+                raise ValueError("R testi yalnız SL/TP ve kasa risk farklarını kabul eder")
+            candidate_kv = dict(frozen)
+            if "trade_geometry_config" in kv_b:
+                diff = json.loads(kv_b["trade_geometry_config"])
+                if not isinstance(diff, dict):
+                    raise ValueError("SL/TP JSON nesnesi gerekli")
+                candidate_kv["trade_geometry_config"] = TradeGeometryConfig.model_validate(
+                    {**base_geometry.model_dump(), **diff}).model_dump_json()
+            if "paper_risk_pct" in kv_b:
+                risk = float(kv_b["paper_risk_pct"])
+                if not math.isfinite(risk) or not 0.1 <= risk <= 2:
+                    raise ValueError("Kasa riski %0,1–2 olmalı")
+                candidate_kv["paper_risk_pct"] = str(risk)
+            if (candidate_kv["trade_geometry_config"] == frozen["trade_geometry_config"]
+                    and float(candidate_kv["paper_risk_pct"]) == float(frozen["paper_risk_pct"])):
+                raise ValueError("B kolu A ile aynı: SL, TP veya risk değişmeli")
+            kv_b = candidate_kv
+            code = f"E08-{uuid.uuid4().hex[:12].upper()}"
+        a = RunSpec(name=code, arm="A", description="Kontrol: bugünkü canlı motor", kv=frozen,
+                    frozen_kv=is_geometry, **common)
         b = RunSpec(name=code, arm="B", description=str(body.get("hypothesis", "")), kv=kv_b,
+                    frozen_kv=is_geometry,
                     **{**common, **{k: v for k, v in over.items() if k in RunSpec.model_fields}})
         a.check_holdout()
         b.check_holdout()
@@ -253,7 +287,7 @@ def bt_preregister(body: Dict[str, Any] = Body(...)):
     da, db_ = a.model_dump(exclude={"arm", "description", "kv"}), b.model_dump(exclude={"arm", "description", "kv"})
     touched = {k for k in da if da[k] != db_[k]} | {k for k, v in b.kv.items() if a.kv.get(k) != v}
     flag_key = str(cand["flag"]).split("=")[0]
-    if flag_key not in touched:
+    if not is_geometry and flag_key not in touched:
         raise HTTPException(400, f"B kolu adayın bayrağını ({flag_key}) değiştirmiyor; değişen: "
                                  f"{', '.join(sorted(touched)) or 'yok'}. Deney adındaki değişikliği ölçmez.")
     if a.cadence_min == 0 and not b.include_forming and not kv_b and \

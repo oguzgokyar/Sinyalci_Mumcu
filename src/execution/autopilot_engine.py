@@ -15,7 +15,7 @@ from src.ml.news_guard import NewsGuard
 from src.ml.news_service import NewsService
 from src.ingestion.live_feed import is_in_rollover_window, SYMBOL_ALIAS_MAP
 from src.common.settings_schema import (
-    SignalLifecycleConfig, CircuitBreakerConfig, MarketCalendarGuardConfig, ChainExperimentConfig, ChartDisplayConfig,
+    SignalLifecycleConfig, CircuitBreakerConfig, MarketCalendarGuardConfig, ChainExperimentConfig, ChartDisplayConfig, TradeGeometryConfig,
 )
 from src.common import market_calendar
 from src.execution.signal_lifecycle import compute_expires_at, evaluate_signal
@@ -344,6 +344,13 @@ class AutopilotEngine:
             self.calendar_cfg = MarketCalendarGuardConfig.model_validate_json(raw_mc) if raw_mc else MarketCalendarGuardConfig()
         except Exception:
             self.calendar_cfg = MarketCalendarGuardConfig()
+        self.geometry_error = None
+        try:
+            raw_geometry = self.db.get_kv("trade_geometry_config", "")
+            self.geometry_cfg = TradeGeometryConfig.model_validate_json(raw_geometry) if raw_geometry else TradeGeometryConfig()
+        except ValueError:
+            self.geometry_cfg = TradeGeometryConfig()
+            self.geometry_error = "SL/TP yapılandırması geçersiz"
         raw_exp = self.db.get_kv(CHAIN_EXP_KV_KEY, "")
         self.exp_cfg_error: Optional[str] = None
         try:
@@ -408,6 +415,13 @@ class AutopilotEngine:
             return zkey in self.traded_zones
         probe = SimpleNamespace(ticker=parts[0], setup=parts[1], ob_top=top, ob_bottom=bottom)
         return self._is_zone_used(probe, zkey)
+
+    def save_trade_geometry_config(self, cfg: TradeGeometryConfig) -> TradeGeometryConfig:
+        if cfg != self.geometry_cfg or self.geometry_error:
+            self.db.save_trade_geometry(cfg.model_dump_json())
+            self.geometry_cfg = cfg
+            self.geometry_error = None
+        return cfg
 
     def save_chain_experiment_config(self, cfg: ChainExperimentConfig) -> ChainExperimentConfig:
         self.db.set_kv(CHAIN_EXP_KV_KEY, cfg.model_dump_json())
@@ -731,7 +745,7 @@ class AutopilotEngine:
         equity = current_balance + unrealized_pnl
 
         risk_amount = round(current_balance * (self.risk_pct / 100.0), 2)
-        target_amount = round(risk_amount * 2.0, 2)
+        target_amount = round(risk_amount * self.geometry_cfg.tp_r_multiple, 2)
 
         # Günlük Devre Kesici Kontrolü (yalnızca bugünün kapanışları + yüzen PnL veya açık SL riski)
         open_worst_pnl = 0.0
@@ -860,7 +874,7 @@ class AutopilotEngine:
     # ---------- Tek karar zinciri (INVARIANT 8): otopilot ve elle uygulama aynı kapıları kullanır ----------
     def entry_shield_block(self, symbol: str, now: datetime) -> Optional[Tuple[str, Optional[str]]]:
         """Yeni işlem kalkanları: bekleme süresi, haber, piyasa takvimi, deney zaman/sıklık filtreleri."""
-        cfg_err = getattr(self, "exp_cfg_error", None)
+        cfg_err = getattr(self, "exp_cfg_error", None) or getattr(self, "geometry_error", None)
         if cfg_err:
             return "CONFIG_INVALID", cfg_err
         if self.is_in_cooldown(symbol, now):
@@ -977,6 +991,8 @@ class AutopilotEngine:
                     "zones": len(getattr(self, "traded_zones", {}) or {}),
                     "locked": result.get("status") == "circuit_breaker_active",
                     "enabled": self.enabled,
+                    "trade_geometry_config": self.geometry_cfg.model_dump(),
+                    "risk_pct": self.risk_pct,
                     "exp_cfg": self.exp_cfg.model_dump() if getattr(self, "exp_cfg", None) else None,
                 },
                 "result": result,
@@ -1057,7 +1073,8 @@ class AutopilotEngine:
             "min_signal_score": chain.MIN_SIGNAL_SCORE,
             "fixed_sl": {"FX": chain.fixed_sl_distance("EURUSD"), "JPY": chain.fixed_sl_distance("USDJPY"),
                          "XAU": chain.fixed_sl_distance("XAUUSD"), "NAS": chain.fixed_sl_distance("NAS100")},
-            "tp_r": chain.TP_R_MULTIPLE,
+            "tp_r": self.geometry_cfg.tp_r_multiple,
+            "sl_distance_mult": self.geometry_cfg.sl_distance_mult,
             "max_open_positions": chain.MAX_OPEN_POSITIONS,
             "cooldown_min": self.reentry_cooldown_min,
             "risk_pct": self.risk_pct,
@@ -1173,8 +1190,17 @@ class AutopilotEngine:
             else:
                 sl_dist = chain.fixed_sl_distance(cand.ticker)
                 sl = round(price - sign * sl_dist, 5)
-            tp1 = round(price + sign * sl_dist * chain.TP_R_MULTIPLE, 5)
-            tp2 = round(price + sign * sl_dist * chain.TP2_R_MULTIPLE, 5)
+            sl = round(price - sign * sl_dist * self.geometry_cfg.sl_distance_mult, 5)
+            sl_dist = sign * (price - sl)
+            if sl_dist <= 0 or (
+                self.exp_cfg.sl_mode == "structural" and cand.atr14 > 0
+                and not self.exp_cfg.r_min_atr * cand.atr14 <= sl_dist <= self.exp_cfg.r_max_atr * cand.atr14
+            ):
+                trades_blocked.append({"signal_uid": None, "symbol": cand.ticker, "reason": "R_BAND"})
+                trace.append(chain.trace_row(cand, "R_BAND"))
+                continue
+            tp1 = round(price + sign * sl_dist * self.geometry_cfg.tp_r_multiple, 5)
+            tp2 = round(price + sign * sl_dist * max(chain.TP2_R_MULTIPLE, self.geometry_cfg.tp_r_multiple), 5)
             signal_uid = self.uid_fn(cand.ticker)
             expires_at = (
                 compute_expires_at(now_dt, cand.ticker, self.signal_cfg).isoformat()

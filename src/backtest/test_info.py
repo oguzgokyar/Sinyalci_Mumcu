@@ -13,6 +13,7 @@ KV_LABELS = {
     'daily_drawdown_limit_pct': 'Günlük düşüş sınırı',
 }
 JSON_FIELDS = {
+    'trade_geometry_config': {'sl_distance_mult': 'SL mesafe çarpanı', 'tp_r_multiple': 'TP hedefi (R)'},
     'chain_experiment_config': {
         'strategy_core': 'Strateji çekirdeği', 'entry_mode': 'Giriş yöntemi',
         'sl_mode': 'Stop yöntemi', 'lot_mode': 'Lot yöntemi', 'closed_only': 'Yalnız kapanmış mum',

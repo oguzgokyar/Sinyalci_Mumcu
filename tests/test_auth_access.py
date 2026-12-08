@@ -180,6 +180,7 @@ def _classify(path: str) -> str:
 # Uzmana hiçbir sayfa izniyle açılmayan, bilinçli olarak yalnız-admin bırakılan GET uçları.
 # Yeni bir GET rotası eklendiğinde bu teste takılır: ya sayfa haritasına ya bu listeye eklenmeli.
 ADMIN_ONLY_GET = {
+    "/api/v1/operations/trade-geometry",
     "/api/v1/strategy", "/api/v1/news/calendar", "/api/v1/settings",
     "/api/v1/feed/biquote/raw", "/api/v1/journal/{day}", "/api/v1/logs/export", "/api/v1/smt/matrix",
     "/api/v1/operations/market-calendar",   # Ayarlar → Strateji (yalnız admin) — 07.12 taşıma

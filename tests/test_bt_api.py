@@ -182,8 +182,29 @@ def test_external_process_scan_finds_bt_cli(tmp_path, monkeypatch):
 
 # ---------- P0.1: ön kayıt bütünlüğü (28.11: E02/E03/E08/E10 aslında E01-XAU ölçmüştü) ----------
 
+def test_risk_geometry_experiments_frozen_unique_and_validated(client, monkeypatch):
+    import src.api.bt_routes as br
+    from src.backtest.spec import RunSpec
+    monkeypatch.setattr(br, '_git_commit', lambda *args: None)
+    body = {'code': 'E08', 'symbols': ['GBPUSD'], 'start': '2025-01-01', 'end': '2025-02-01',
+            'b_overrides': {'kv': {'trade_geometry_config': '{"tp_r_multiple":1.75}'}}}
+    one = client.post('/api/v1/bt/experiments', json=body)
+    assert one.status_code == 200, one.text
+    two = client.post('/api/v1/bt/experiments', json=body)
+    assert two.status_code == 200 and one.json()['code'] != two.json()['code']
+    a, b = [RunSpec.from_yaml(p) for p in one.json()['specs']]
+    assert a.frozen_kv and b.frozen_kv
+    assert json.loads(a.kv['trade_geometry_config'])['tp_r_multiple'] == 2
+    assert json.loads(b.kv['trade_geometry_config'])['tp_r_multiple'] == 1.75
+    risk = dict(body, b_overrides={'kv': {'paper_risk_pct': '0.5'}})
+    assert client.post('/api/v1/bt/experiments', json=risk).status_code == 200
+    for kv in ({'trade_geometry_config': '{"tp_r_multiple":0}'}, {'paper_risk_pct': 'nan'},
+               {'reentry_cooldown_min': '45'}, {'trade_geometry_config': '{"tp_r_multiple":2}'}):
+        assert client.post('/api/v1/bt/experiments', json=dict(body, b_overrides={'kv': kv})).status_code == 400
+
+
 def test_prereg_rejects_unimplemented_flag(client):
-    body = {"code": "E08", "symbols": ["XAUUSD"], "start": "2025-01-01", "end": "2025-07-01", "cadence_min": 5,
+    body = {"code": "E09", "symbols": ["XAUUSD"], "start": "2025-01-01", "end": "2025-07-01", "cadence_min": 5,
             "b_overrides": {"include_forming": False}}
     r = client.post("/api/v1/bt/experiments", json=body)
     assert r.status_code == 400 and "kodda yok" in r.json()["detail"]

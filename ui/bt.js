@@ -125,7 +125,9 @@
   // ------------------------------------------------------------------ 2. karar defteri
   function renderLedger() {
     const byCode = Object.fromEntries(st.experiments.map((e) => [e.experiment, e]));
-    const rows = st.catalog.map((c) => {
+    const ledgerItems = [...st.catalog, ...st.experiments.filter(e => /^E08-[A-F0-9]{12}$/.test(e.experiment))
+      .map(e => ({code: e.experiment, title: e.title || 'Risk / SL / TP deneyi', kind: (e.result || {}).kind || 'performance'}))];
+    const rows = ledgerItems.map((c) => {
       const e = byCode[c.code]; const r = e && e.result && e.result.oos_result; const d = r && r.delta;
       const status = e ? e.status : '—';
       const color = /geçersiz/.test(status) ? 'text-gray-500 line-through' : /kabul/.test(status) ? 'text-emerald-300' : /red/.test(status) ? 'text-rose-300' : /çalışıyor/.test(status) ? 'text-blue-300' : /belirsiz/.test(status) ? 'text-amber-300' : 'text-gray-500';
@@ -143,10 +145,28 @@
   // ------------------------------------------------------------------ 3. yeni deney
   function renderForm() {
     $('btlab-code').innerHTML = st.catalog.map((c) => `<option value="${c.code}">${c.code} — ${esc(c.title)} (${c.kind})</option>`).join('');
-    $('btlab-symbols').innerHTML = SYMS.map((s) => `<label class="flex items-center gap-1"><input type="checkbox" class="btlab-sym accent-blue-500" value="${s}" checked /> ${s}</label>`).join('');    const fill = () => {   // adayın hazır B ayarı (tek değişken) forma yazılır
+    $('btlab-symbols').innerHTML = SYMS.map((s) => `<label class="flex items-center gap-1"><input type="checkbox" class="btlab-sym accent-blue-500" value="${s}" checked /> ${s}</label>`).join('');
+    const fill = async () => {   // adayın hazır B ayarı (tek değişken) forma yazılır
       const c = st.catalog.find((x) => x.code === $('btlab-code').value);
       $('btlab-kv').value = c && c.b_kv ? JSON.stringify(c.b_kv) : '';
       $('btlab-forming').checked = !!(c && c.code === 'E01');
+      const isR = c && c.code === 'E08';
+      $('btlab-r-panel').classList.toggle('hidden', !isR);
+      $('btlab-forming').disabled = !!isR;
+      if (isR) {
+        $('btlab-r-control').textContent = 'Canlı ayarlar yükleniyor…';
+        $('btlab-run-btn').disabled = true;
+        try {
+          const d = await api('/api/v1/operations/trade-geometry');
+          if ($('btlab-code').value !== 'E08') return;
+          if (d.error) throw new Error(d.error);
+          $('btlab-r-sl').value = d.config.sl_distance_mult;
+          $('btlab-r-tp').value = d.config.tp_r_multiple;
+          $('btlab-r-risk').value = d.risk_pct;
+          $('btlab-r-control').textContent = `A: SL ×${d.config.sl_distance_mult} / TP ${d.config.tp_r_multiple}R / kasa riski %${d.risk_pct}. Ön kayıtta yeniden sabitlenir.`;
+        } catch (e) { $('btlab-r-control').textContent = 'Yüklenemedi: ' + e.message; }
+        finally { $('btlab-run-btn').disabled = false; }
+      }
     };
     $('btlab-code').onchange = fill;
     fill();
@@ -161,6 +181,14 @@
     const raw = $('btlab-kv').value.trim();
     if (raw) { try { kv = JSON.parse(raw); } catch (e) { msg.textContent = 'Ayar farkı geçerli JSON değil.'; return; } }
     const forming = $('btlab-forming').checked;
+    if (code === 'E08' && !$('btlab-r-json').checked) {
+      if (raw) { msg.textContent = 'Form ve JSON birlikte kullanılamaz; JSON modunu seçin veya JSON alanını temizleyin.'; return; }
+      const sl = Number($('btlab-r-sl').value), tp = Number($('btlab-r-tp').value), risk = Number($('btlab-r-risk').value);
+      if (![sl, tp, risk].every(Number.isFinite) || sl < 0.25 || sl > 4 || tp < 0.25 || tp > 10 || risk < 0.1 || risk > 2) {
+        msg.textContent = 'SL: 0,25–4; TP: 0,25–10R; kasa riski: %0,1–2 olmalı.'; return;
+      }
+      kv = {trade_geometry_config: JSON.stringify({sl_distance_mult: sl, tp_r_multiple: tp}), paper_risk_pct: String(risk)};
+    }
     if (!forming && !Object.keys(kv).length) { msg.textContent = 'B kolu A ile aynı: en az bir fark seçin (kapanmış mum ya da ayar).'; return; }
     if (forming && !Object.keys(kv).length && $('btlab-cadence').value === '0') {
       msg.textContent = 'Hızlı modda karar H1 kapanışında verilir; o anda oluşan mum yoktur, A ile B aynı çıkar. 5 dk ya da 1 dk mod seçin.'; return;

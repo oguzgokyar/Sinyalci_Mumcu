@@ -49,6 +49,24 @@ def run(paths, plan, **kw):
     return BacktestRunner(market, cfg, scorer=scripted_scorer(plan), **kw).run()
 
 
+def test_runner_uses_shared_geometry_and_risk():
+    import json
+    path = const_path(70) + [(1.1000, 1.1036, 1.0999, 1.1035)] + const_path(20, 1.1035)
+    plan = {('EURUSD', 60, 65): ('BUY', 80, {})}
+    common = {'chain_experiment_config': json.dumps({'lot_mode': 'risk_pct'}), 'paper_risk_pct': '0.5'}
+    control = run({'EURUSD': path}, plan, kv=common)
+    candidate = run({'EURUSD': path}, plan, kv={**common, 'trade_geometry_config': '{"sl_distance_mult":1,"tp_r_multiple":1.75}'})
+    assert control.trades[0]['take_profit'] == pytest.approx(1.104)
+    assert candidate.trades[0]['take_profit'] == pytest.approx(1.1035)
+    assert candidate.trades[0]['exit_reason'] == 'TP1_HIT'
+    assert candidate.trades[0]['r_gross'] == pytest.approx(1.75)
+    assert candidate.accounting['ok']
+    from src.backtest.test_info import build_test_info
+    info = build_test_info({'id': 1, 'spec': {'kv': common}},
+                           {'id': 2, 'spec': {'kv': {**common, 'trade_geometry_config': '{"sl_distance_mult":1,"tp_r_multiple":1.75}'}}})
+    assert any(r['path'].endswith('tp_r_multiple') for r in info['differences'])
+
+
 def test_entry_at_decision_minute_close_and_sl_exit_at_level():
     path = const_path(120) + [(1.1000, 1.1001, 1.0975, 1.0978)] + const_path(60, 1.0978)
     res = run({"EURUSD": path}, {("EURUSD", 60, 70): ("BUY", 80, {})})

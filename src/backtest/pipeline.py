@@ -165,7 +165,7 @@ def run_spec(spec, market=None, registry=None, progress: Optional[Callable[[str]
 
     spec.check_holdout()
     say = progress or (lambda m: None)
-    kv = dict(kv_base if kv_base is not None else live_kv_snapshot())
+    kv = {} if spec.frozen_kv else dict(kv_base if kv_base is not None else live_kv_snapshot())
     kv.update(spec.kv)
     cfg = RunConfig(symbols=spec.symbols, start=spec.start_dt(), end=spec.end_dt(), cadence_min=spec.cadence_min,
                     kv=kv, seed=spec.seed, include_forming=spec.include_forming)

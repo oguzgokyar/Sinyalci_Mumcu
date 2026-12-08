@@ -382,7 +382,7 @@
       <div id="cockpit-positions-panel" class="bg-dark-900 border border-gray-800 rounded p-3 flex flex-col shadow-xl">
         <div class="flex items-center justify-between border-b border-gray-800 pb-2 mb-3">
           <h3 class="text-xs font-bold uppercase tracking-wider text-gray-300">Algoritmik Pozisyon & Kurulum</h3>
-          <span class="text-[11px] text-emerald-400 bg-emerald-950 border border-emerald-800 px-2 py-0.5 rounded font-bold">Sweep+CHoCH • 2R</span>
+          <span class="text-[11px] text-emerald-400 bg-emerald-950 border border-emerald-800 px-2 py-0.5 rounded font-bold">Sweep+CHoCH</span>
         </div>
 
         <div id="active-position-card" class="space-y-2.5">
@@ -500,7 +500,7 @@
             <span class="text-[11px] bg-dark-950 border border-gray-800 text-blue-300 px-2 py-0.5 rounded font-num">(<span id="op-sig-logs-count">0</span>)</span>
           </div>
           <div class="flex items-center gap-2">
-            <span class="text-[10px] text-emerald-400 font-num">Sweep+CHoCH • 1:2R</span>
+            <span class="text-[10px] text-emerald-400 font-num">Sweep+CHoCH</span>
             <button type="button" onclick="switchTab('signals')" class="text-[11px] text-blue-400 hover:text-blue-300 font-semibold">Sinyallere Git ↗</button>
           </div>
         </div>
@@ -639,6 +639,17 @@
           </div>
         </div>
         <!-- Aktif çekirdek (salt okunur): /api/v1/strategy/pipeline params — renderStrategyCoreCard -->
+        <section class="bg-dark-900 border border-gray-800 rounded-lg p-3 space-y-2 text-xs">
+          <h3 class="font-bold text-gray-200">SL / TP yapılandırması</h3>
+          <div class="flex flex-wrap gap-3">
+            <label>SL mesafe çarpanı <input id="set-sl-mult" type="number" min="0.25" max="4" step="0.05" value="1" class="bg-dark-950 border border-gray-800 rounded p-1 w-20" /></label>
+            <label>TP hedefi (R) <input id="set-tp-r" type="number" min="0.25" max="10" step="0.05" value="2" class="bg-dark-950 border border-gray-800 rounded p-1 w-20" /></label>
+            <button type="button" onclick="saveTradeGeometry()" class="bg-blue-700 rounded px-3 py-1">Canlı stratejiye kaydet</button>
+            <button type="button" onclick="document.getElementById('set-sl-mult').value=1;document.getElementById('set-tp-r').value=2" class="border border-gray-700 rounded px-2">Varsayılan 1 / 2R</button>
+          </div>
+          <p class="text-gray-400">1R = fiili giriş–SL mesafesi. SL çarpanı stop mesafesini ölçekler; kasa riski değildir. Kaydetme yeni sinyalleri etkiler, eski bekleyen sinyalleri iptal eder; açık işlemleri değiştirmez.</p>
+          <div id="set-geometry-msg" role="status" class="text-gray-400"></div>
+        </section>
         <div id="strat-core-card" class="bg-dark-900 border border-gray-800 rounded-lg p-3 text-[11px] text-gray-300 font-num">Aktif çekirdek yükleniyor...</div>
         <div class="space-y-2.5 text-xs">
           <!-- Strateji 1: Sanal Kasa & Risk -->
@@ -666,7 +677,7 @@
               <div class="grid grid-cols-2 gap-2">
                 <div>
                   <label class="block text-[11px] text-gray-400 mb-1">İşlem Riski (%):</label>
-                  <input type="number" id="wallet-risk-pct" step="0.1" min="0.5" max="3.0" value="1.0" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-100 font-num text-xs" />
+                  <input type="number" id="wallet-risk-pct" step="0.1" min="0.1" max="2.0" value="1.0" class="w-full bg-dark-950 border border-gray-800 rounded p-1.5 text-gray-100 font-num text-xs" />
                 </div>
                 <div>
                   <label class="block text-[11px] text-gray-400 mb-1">Günlük Devre Kesici (%):</label>
@@ -1257,6 +1268,16 @@
           </label>
           <label class="text-gray-400 flex items-end gap-2 pb-1.5"><input type="checkbox" id="btlab-forming" class="accent-blue-500" /> B kolu: yalnızca kapanmış mum</label>
         </div>
+        <div id="btlab-r-panel" class="hidden border border-gray-700 rounded p-2 space-y-2">
+          <p id="btlab-r-control" class="text-gray-400">A: canlı ayarların ön kayıt anındaki kopyası.</p>
+          <div class="flex flex-wrap gap-2">
+            <label>B SL mesafe çarpanı <input id="btlab-r-sl" type="number" value="1" min="0.25" max="4" step="0.05" class="bg-dark-950 border border-gray-800 rounded p-1 w-20" /></label>
+            <label>B TP (R) <input id="btlab-r-tp" type="number" value="2" min="0.25" max="10" step="0.05" class="bg-dark-950 border border-gray-800 rounded p-1 w-20" /></label>
+            <label>B kasa riski (%) <input id="btlab-r-risk" type="number" value="1" min="0.1" max="2" step="0.1" class="bg-dark-950 border border-gray-800 rounded p-1 w-20" /></label>
+          </div>
+          <label><input id="btlab-r-json" type="checkbox" /> Form yerine aşağıdaki JSON'u kullan</label>
+          <p class="text-gray-400">Yalnız B değişir; canlı ayarlar kaydedilmez. Her kolun fiili stop mesafesi 1R'dir. Kasa riski para/lot büyüklüğünü etkiler; çoklu değişiklik birleşik testtir.</p>
+        </div>
         <label class="block text-gray-400">B kolu ayar farkı (JSON, canlı KV anahtarları)
           <textarea id="btlab-kv" rows="2" placeholder='{"reentry_cooldown_min": "30.0"}' class="mt-1 w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num text-[11px]"></textarea>
         </label>
@@ -1462,7 +1483,7 @@
             <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-sm bg-purple-400"></span> Bacak FVG</span>
             <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-blue-500"></span> Giriş</span>
             <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-red-500"></span> SL (-1R)</span>
-            <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-emerald-400"></span> TP1 (+2R)</span>
+            <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-emerald-400"></span> TP1</span>
             <span id="sig-legend-tp2" class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-purple-400"></span> TP2 (+4R)</span>
             <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-gray-400"></span> Ön Likidite</span>
             <span id="sig-legend-news" class="hidden flex items-center gap-1"><span class="h-2 w-2 rounded-sm bg-red-500"></span> Haber ±15dk</span>
@@ -3891,6 +3912,7 @@
           body: JSON.stringify({ risk_pct: risk, daily_drawdown_limit_pct: dd, reentry_cooldown_min: cooldown })
         });
         const d = await res.json();
+        if (!res.ok) throw new Error(JSON.stringify(d.detail || d));
         alert(`Kasa ayarları güncellendi: Risk: %${d.risk_pct}, Devre Kesici: %${d.daily_drawdown_limit_pct}, Soğuma: ${d.reentry_cooldown_min} dk`);
         logEvent(`Kasa ve risk ayarları güncellendi. Soğuma: ${d.reentry_cooldown_min} dk.`);
         loadOperationsData();
@@ -3910,7 +3932,7 @@
       flat60:   { ttl: {}, def: 60, cap: true, drift: 0.25 },
       swing4h:  { ttl: {}, def: 240, cap: false, drift: 0.5 },
     };
-    const SIG_TP_RR = 2.0; // otopilot TP1 sabit 1:2 (autopilot_engine.py)
+    let SIG_TP_RR = 2.0; // etkin SL/TP ayarı sayfa yüklemesinde güncellenir
 
     function fmtRemaining(sec) {
       sec = Math.max(0, Math.floor(sec));

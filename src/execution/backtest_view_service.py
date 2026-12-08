@@ -72,7 +72,9 @@ def _extract_sweep_cfg(run: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         return None
     if cfg.get("strategy_core") != "sweep_reversal":
         return None
-    return cfg
+    from src.common.settings_schema import TradeGeometryConfig
+    geometry = TradeGeometryConfig.model_validate_json(kv.get('trade_geometry_config', '{}'))
+    return {**cfg, **geometry.model_dump()}
 
 
 def _is_holdout_run(spec: Dict[str, Any]) -> bool:
@@ -342,13 +344,14 @@ def _verify_trade_truth(
 
     # 2. Yapısal SL birebirliği (sembol bazlı fiyat adımı toleransı)
     tol = 0.02 if ("XAU" in sym or "NAS" in sym) else (0.002 if "JPY" in sym else 0.00005)
-    sl_ok = bool(geometry is not None and abs(float(geometry["structural_sl"]) - sl_px) <= tol)
+    expected_sl = entry_px + (float(geometry["structural_sl"]) - entry_px) * cfg.get("sl_distance_mult", 1.0) if geometry else None
+    sl_ok = bool(expected_sl is not None and abs(expected_sl - sl_px) <= tol)
 
     # 3. 1:2R hedef oranı
     risk = abs(entry_px - sl_px)
     rew = abs(tp_px - entry_px)
     rr_actual = round(rew / risk, 3) if risk > 0 else None
-    rr_ok = bool(rr_actual is not None and abs(rr_actual - 2.0) <= 0.01)
+    rr_ok = bool(rr_actual is not None and abs(rr_actual - cfg.get("tp_r_multiple", 2.0)) <= 0.01)
 
     # 4a. M1 giriş denetimi — as_of=entry_time'da kapanmış son M1 kapanışı fill fiyatı olmalı
     et = _parse_dt(trade["entry_time"])
@@ -392,6 +395,7 @@ def _verify_trade_truth(
         "setup_code": ev.code or "OK",
         "sl_ok": sl_ok,
         "rr_actual": rr_actual,
+        "rr_expected": cfg.get("tp_r_multiple", 2.0),
         "rr_ok": rr_ok,
         "entry_m1_ok": entry_m1_ok,
         "entry_m1_price": round(entry_m1_price, dec) if entry_m1_price is not None else None,

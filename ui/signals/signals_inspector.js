@@ -119,7 +119,7 @@
       <div class="grid ${hasTp2 ? 'grid-cols-4' : 'grid-cols-3'} gap-2 bg-dark-950 border border-gray-800 rounded p-2.5 text-center font-num text-[11px]">
         <div><div class="text-[9px] text-gray-500 uppercase">Giriş</div><div class="font-bold text-blue-300">${st.fmtPrice(lv.entry, sym)}</div></div>
         <div><div class="text-[9px] text-gray-500 uppercase">SL (-1R)</div><div class="font-bold text-red-400">${st.fmtPrice(lv.sl, sym)}</div></div>
-        <div><div class="text-[9px] text-gray-500 uppercase">TP1 (+2R)</div><div class="font-bold text-emerald-400">${st.fmtPrice(lv.tp1, sym)}</div></div>
+        <div><div class="text-[9px] text-gray-500 uppercase">TP1</div><div class="font-bold text-emerald-400">${st.fmtPrice(lv.tp1, sym)}</div></div>
         ${hasTp2 ? `<div><div class="text-[9px] text-gray-500 uppercase">TP2 (+4R)</div><div class="font-bold text-purple-300">${st.fmtPrice(lv.tp2, sym)}</div></div>` : ''}
       </div>`;
 
@@ -206,7 +206,7 @@
 
     if (!d) return;
     const dir = d.signal ? d.signal.direction : (d.trade ? d.trade.direction : '');
-    const strat = d.structure && d.structure.strategy_core === 'legacy' ? 'Legacy OB' : 'Sweep+CHoCH · 1:2R';
+    const strat = d.structure && d.structure.strategy_core === 'legacy' ? 'Legacy OB' : 'Sweep+CHoCH';
     if (titleEl) titleEl.innerText = `${d.symbol}${dir ? ' · ' + dir : ''}`;
     if (subEl) {
       let tag;
