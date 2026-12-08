@@ -59,7 +59,7 @@
     "daily_drawdown_limit_pct": 0.03
   },
   "shields": {
-    "news_blackout_before_min": 45,
+    "news_blackout_before_min": 15,
     "news_blackout_after_min": 15
   },
   "instruments": {}
