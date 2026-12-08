@@ -302,3 +302,117 @@ test('login keeps only a safe in-app hash when returning after sign-in', async (
   assert.equal(await run('#javascript:alert(1)'), '/');
   assert.equal(await run('#/x"><img src=x onerror=1>'), '/');
 });
+
+// ------------------------------------------------------------------ Sinyaller sayfası ↔ adres
+function signalsEnv({ activeTab = 'signals' } = {}) {
+  const nodes = new Map();
+  const node = (nid) => {
+    if (!nodes.has(nid)) {
+      const classes = new Set();
+      nodes.set(nid, { id: nid, innerText: '', innerHTML: '', className: '', style: {}, dataset: {},
+        setAttribute(k, v) { this[k] = v; },
+        classList: { add: (x) => classes.add(x), remove: (x) => classes.delete(x), contains: (x) => classes.has(x),
+          toggle(x, on) { const y = on === undefined ? !classes.has(x) : on; if (y) classes.add(x); else classes.delete(x); return y; } } });
+    }
+    return nodes.get(nid);
+  };
+  const urls = [];
+  const updates = [];
+  const ctx = vm.createContext({
+    console, URLSearchParams, AbortController, setTimeout, clearTimeout, Map, Set, Date, Promise,
+    document: { getElementById: node }, localStorage: { getItem: () => null, setItem() {} },
+    activeTab,
+    AppRouter: { update: (p) => updates.push(JSON.parse(JSON.stringify(p))) },
+  });
+  ctx.window = ctx;
+  const load = (p) => vm.runInContext(fs.readFileSync(p, 'utf8'), ctx, { filename: p });
+  load('ui/view_runtime.js');
+  load('ui/signals/signals_state.js');
+  ctx.SignalsState.apiJson = async (url) => {
+    urls.push(url);
+    if (url.includes('/feed?')) return { counts: {}, open_orders: [{ trade_id: 1, signal_id: 2, symbol: 'EURUSD' }], active_signals: [], radar_pairs: [], history_signals: [] };
+    if (url.includes('/bt/runs/') && url.includes('/trades?')) return { trades: [{ run_id: 52, trade_id: 77, symbol: 'XAUUSD' }], summary: {}, total: 1 };
+    if (url.endsWith('/bt/runs')) return { runs: [{ id: 52, metrics: {} }, { id: 9, metrics: {} }] };
+    return { symbol: 'EURUSD', kind: 'x' };
+  };
+  ctx.SignalsSidebar = { render() {} };
+  ctx.SignalsInspector = { renderAll() {}, renderMetricsCard() {}, renderHeader() {} };
+  ctx.SignalsChart = { renderDetail() {}, resize() {}, onWsPrice() {}, refocus() {} };
+  load('ui/signals/signals_bt_panel.js');
+  load('ui/signals/signals_page.js');
+  return { ctx, urls, updates, last: () => updates.filter((u) => u.signals).at(-1)?.signals };
+}
+
+test('signals: every selection change reports side/tf/run/selection to the router', async () => {
+  const e = signalsEnv();
+  e.ctx.SignalsPage.selectOpenOrder(5, 6, 'EURUSD');
+  assert.deepEqual(e.last().sel, { kind: 'open_order', tradeId: 5, signalId: 6, symbol: 'EURUSD' });
+  assert.equal(e.last().side, 'live');
+  e.ctx.SignalsPage.setTimeframe('M15');
+  assert.equal(e.last().tf, 'M15');
+  e.ctx.SignalsPage.selectRadar('XAUUSD');
+  assert.equal(e.last().sel.kind, 'live_radar');
+  e.ctx.SignalsPage.selectBtTrade(52, 77, 'XAUUSD');
+  assert.deepEqual(e.last().sel, { kind: 'bt_trade', runId: 52, tradeId: 77, symbol: 'XAUUSD' });
+  e.ctx.SignalsPage.setSidebarTab('history');
+  assert.equal(e.last().side, 'history');
+  await settle();
+});
+
+test('signals: restore before activation loads exactly the linked record (no default pick)', async () => {
+  const e = signalsEnv();
+  e.ctx.SignalsPage.restoreSelection({ side: 'live', tf: 'M15', runId: null, sel: { kind: 'open_order', tradeId: 123 } }, { activate: false });
+  assert.equal(e.urls.length, 0, 'sekme açılmadan istek yok');
+  e.ctx.SignalsPage.onTabActivated();                 // switchTab('signals') yolu
+  await settle(); await settle();
+  assert.ok(e.urls.includes('/api/v1/signals-view/trade/123?tf=M15'));
+  assert.equal(e.ctx.SignalsState.selected.tradeId, 123, 'feed ilk emri seçip linki ezmez');
+});
+
+test('signals: restore while open (back/forward) switches side and loads in place', async () => {
+  const e = signalsEnv();
+  e.ctx.SignalsPage.restoreSelection({ side: 'backtest', tf: 'H1', runId: 9, sel: { kind: 'bt_trade', runId: 9, tradeId: 4 } }, { activate: true });
+  await settle(); await settle();
+  assert.equal(e.ctx.SignalsState.sidebarTab, 'backtest');
+  assert.equal(e.ctx.SignalsState.bt.runId, 9);
+  assert.ok(e.urls.some((u) => u.startsWith('/api/v1/signals-view/bt/runs/9/trades/4?tf=H1')));
+  assert.ok(e.urls.some((u) => u.startsWith('/api/v1/signals-view/bt/runs/9/trades?')));
+  assert.equal(e.ctx.SignalsState.selected.tradeId, 4);
+});
+
+test('signals: backtest run link without trade picks that run\'s first trade', async () => {
+  const e = signalsEnv();
+  e.ctx.SignalsPage.restoreSelection({ side: 'backtest', tf: 'H1', runId: 52, sel: null }, { activate: true });
+  for (let i = 0; i < 10; i++) await settle();
+  assert.equal(e.ctx.SignalsState.bt.runId, 52);
+  assert.deepEqual({ ...e.ctx.SignalsState.selected }, { kind: 'bt_trade', runId: 52, tradeId: 77, symbol: 'XAUUSD' });
+});
+
+test('signals: changing the backtest run updates the address', async () => {
+  const e = signalsEnv();
+  e.ctx.SignalsState.sidebarTab = 'backtest';
+  e.ctx.SignalsBtPanel.setRun(9);
+  assert.equal(e.last().runId, 9);
+  await settle();
+});
+
+test('signals: inspector header offers a copy-link button for every record kind', () => {
+  const src = fs.readFileSync('ui/signals/signals_inspector.js', 'utf8');
+  assert.match(src, /AppRouter\.copyLink\(this\)/);
+});
+
+test('signals: a dead link (404) shows the load error and keeps the page usable', async () => {
+  const e = signalsEnv();
+  const base = e.ctx.SignalsState.apiJson;
+  e.ctx.SignalsState.apiJson = async (url) => {
+    if (url.includes('/signal/999')) throw new Error('HTTP 404');
+    return base(url);
+  };
+  e.ctx.SignalsPage.restoreSelection({ side: 'history', tf: 'H1', runId: null, sel: { kind: 'history_signal', signalId: 999 } }, { activate: true });
+  await settle(); await settle();
+  const notice = e.ctx.document.getElementById('sig-chart-notice');
+  assert.match(notice.innerText, /Detay yüklenemedi: HTTP 404/);
+  e.ctx.SignalsPage.setSidebarTab('live');            // kullanıcı devam edebilir
+  await settle(); await settle();
+  assert.equal(e.ctx.SignalsState.selected.kind, 'open_order');
+});

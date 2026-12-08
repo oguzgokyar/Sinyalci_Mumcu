@@ -4,6 +4,15 @@
   const detailGate = window.ViewRuntime.latest();
   const feedGate = window.ViewRuntime.latest();
   let renderedSelectionKey = null;
+
+  // Derin bağlantı: Sinyaller durumunu adrese bildir (ui/router.js; yoksa no-op)
+  function syncAddress() {
+    if (!window.AppRouter) return;
+    const st = S();
+    window.AppRouter.update({ signals: { side: st.sidebarTab, tf: st.tf, runId: st.bt ? st.bt.runId : null,
+      sel: st.selected ? { ...st.selected } : null } });
+  }
+
   function selectionKey() {
     const st = S();
     const s = st.selected || {};
@@ -123,6 +132,7 @@
 
   function selectOpenOrder(tradeId, signalId, symbol) {
     S().selected = { kind: 'open_order', tradeId, signalId, symbol };
+    syncAddress();
     window.SignalsSidebar.render();
     loadSelectedDetail();
   }
@@ -131,18 +141,22 @@
     const feed = S().feed || {};
     const isActive = (feed.active_signals || []).some((x) => x.signal_id === signalId);
     S().selected = { kind: isActive ? 'active_signal' : 'history_signal', signalId, symbol };
+    syncAddress();
     window.SignalsSidebar.render();
     loadSelectedDetail();
   }
 
   function selectRadar(symbol) {
     S().selected = { kind: 'live_radar', symbol };
+    syncAddress();
     window.SignalsSidebar.render();
     loadSelectedDetail();
   }
 
   function selectBtTrade(runId, tradeId, symbol) {
     S().selected = { kind: 'bt_trade', runId: Number(runId), tradeId: Number(tradeId), symbol };
+    if (S().bt) S().bt.runId = Number(runId);
+    syncAddress();
     window.SignalsSidebar.render();
     loadSelectedDetail();
   }
@@ -157,6 +171,7 @@
     feedGate.invalidate();
     if (window.SignalsBtPanel) window.SignalsBtPanel.invalidate();
     st.sidebarTab = ['live', 'history', 'backtest'].includes(tab) ? tab : 'live';
+    syncAddress();
     window.SignalsSidebar.render();
     if (st.sidebarTab === 'backtest') {
       if (window.SignalsBtPanel) window.SignalsBtPanel.loadRunTrades(true).catch(console.error);
@@ -184,6 +199,7 @@
 
   function setTimeframe(tf) {
     S().tf = tf;
+    syncAddress();
     loadSelectedDetail(true);
   }
 
@@ -258,6 +274,32 @@
     else onTabActivated();
   }
 
+  // Adresteki kaydı geri yükler. activate=false: switchTab('signals') ardından onTabActivated yükler
+  // (openTrade ile aynı yol). activate=true: sayfa zaten açıkken (Geri/İleri) yerinde yükler.
+  function restoreSelection(route, opts) {
+    const st = S();
+    if (!route) return;
+    detailGate.invalidate();
+    feedGate.invalidate();
+    if (window.SignalsBtPanel) window.SignalsBtPanel.invalidate();
+    st.sidebarTab = ['live', 'history', 'backtest'].includes(route.side) ? route.side : 'live';
+    st.tf = ['H4', 'H1', 'M15'].includes(route.tf) ? route.tf : 'H1';
+    if (st.sidebarTab === 'backtest' && route.runId && st.bt.runId !== Number(route.runId)) {
+      st.bt.runId = Number(route.runId);
+      st.bt.contextFilter = 'all';
+      st.bt.contextSummary = null;
+      st.bt.offset = 0;
+    }
+    st.selected = route.sel ? { ...route.sel } : null;
+    st.detail = null;
+    renderedSelectionKey = null;
+    syncAddress();
+    if (opts && opts.activate) {
+      window.SignalsSidebar.render();
+      onTabActivated();
+    }
+  }
+
   function onTabActivated() {
     window.SignalsChart.resize();
     if (S().sidebarTab === 'backtest' && window.SignalsBtPanel) {
@@ -314,6 +356,7 @@
     selectRadar,
     selectBtTrade,
     setSidebarTab,
+    restoreSelection,
     setFilterMode,
     setSymbolFilter,
     setTimeframe,

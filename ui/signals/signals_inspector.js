@@ -244,6 +244,9 @@
       } else {
         btns += `<button type="button" onclick="goToCockpitSymbol('${st.esc(d.symbol)}')" class="px-2.5 py-1 rounded bg-dark-950 hover:bg-gray-800 border border-gray-700 text-blue-300 text-xs">Kokpit ↗</button>`;
       }
+      if (window.AppRouter) {
+        btns += `<button type="button" id="sig-copy-link" onclick="AppRouter.copyLink(this)" title="Bu kaydın adresini kopyala" class="px-2.5 py-1 rounded bg-dark-950 hover:bg-gray-800 border border-gray-700 text-gray-300 text-xs">🔗 Linki kopyala</button>`;
+      }
       actEl.innerHTML = btns;
     }
 

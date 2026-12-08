@@ -373,6 +373,10 @@
   function setRun(runId) {
     const bt = S().bt;
     bt.runId = Number(runId) || null;
+    if (window.AppRouter) {
+      const st = S();
+      window.AppRouter.update({ signals: { side: st.sidebarTab, tf: st.tf, runId: bt.runId, sel: null } });
+    }
     bt.contextFilter = 'all';
     bt.contextSummary = null;
     bt.offset = 0;
