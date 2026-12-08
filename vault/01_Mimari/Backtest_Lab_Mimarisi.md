@@ -86,6 +86,9 @@ Amaç: strateji/risk değişikliklerini **canlı motorun kendi koduyla**, gelece
 6. Kilitli dönem paneli (kod yazarak + onay). 7. Canlı izleme + canlı bayraklar.
 - Eski "İnteraktif Backtest Laboratuvarı" kartı: "Hızlı test — kanıt değildir" + Lab bağlantısı.
 
+## Test açıklaması
+Result-view v2 `test_info`: frozen spec/extra üzerinden amaç, A/B gerçek alan farkları, ortak koşullar ve kaynak uyarıları. Sonuç başlığı altında bilgi kartı; filtre uygulanan kapsamı günceller. Canlı KV/YAML/LLM kullanılmaz; allowlist dışı değerler gösterilmez. Bkz. [[04_Gelisme_ve_Hafiza/Backtest_Test_Amaci_Bilgi_Karti_2026-12-08]]. Kart kontrollü restart ile yüklendi; yerel/HTTPS health200, anonim API401 doğrulandı.
+
 ## CLI
 ```
 PYTHONPATH=. .venv/bin/python scripts/bt.py status

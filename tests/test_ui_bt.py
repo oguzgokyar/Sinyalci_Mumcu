@@ -15,6 +15,13 @@ def _html():
     return HTML.read_text(encoding="utf-8")
 
 
+def test_test_info_card_present_before_result_cards():
+    h = _html()
+    assert 'id="btlab-test-info"' in h
+    assert h.index('id="btlab-test-info"') < h.index('id="btlab-cards"')
+    assert 'renderTestInfo(rv)' in JS.read_text()
+
+
 def test_tab_and_nav_exist():
     h = _html()
     assert 'id="nav-btlab"' in h and 'id="tab-btlab"' in h

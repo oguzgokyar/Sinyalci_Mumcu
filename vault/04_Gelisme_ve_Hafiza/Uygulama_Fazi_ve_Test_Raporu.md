@@ -8,7 +8,7 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
 # Uygulama Fazı ve Test Doğrulama Raporu
 
 - durum:: tamamlandi
-- toplam_test:: 767_passed
+- toplam_test:: 772_passed
 - basarisiz_test:: 1_onceden_mevcut_strategy_config
 - son_guncelleme:: 2026-12-08_backtest_coklu_sonuc (767 pytest passed, 1 mevcut failed; ilgili 68 Node PASS; kontrollü restart, health 200)
 - kod_kapsami:: tum_moduller_tdd_ile_dogrulandi
@@ -48,6 +48,8 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
    - TradingView Lightweight Charts grafikli, 8 sekmeli (Kokpit, İşlemler, Sinyaller, Strateji, Ayarlar, Bilgi Bankası, Backtest Lab, Notlar) Web Arayüzü (`ui/index.html`, `ui/signals/*.js`, `ui/bt.js`).
 
 ## 2. Test Sonuçları
+
+> 08.12 Test amacı bilgi kartı: 772 pytest passed,1 önceden mevcut failed,2 uyarı;69 Node passed. Frozen metadata/JSON farkları, eksik snapshot ve secret allowlist, UI escaping. Gerçek kayıtlı E19 kartı Chromium390/1440,0 JS hata/taşma. Bilgi kartı kontrollü restart ile yüklendi; yerel/HTTPS health200, anonim result-view401; oturumlu canlı DOM doğrulanmadı. Bkz. [[04_Gelisme_ve_Hafiza/Backtest_Test_Amaci_Bilgi_Karti_2026-12-08]].
 
 > 08.12 Çoklu parite tüm sonuç görünümü: **767 pytest passed / 1 önceden mevcut failed**, 2 uyarı; ilgili **68 Node passed**. Yeni servis/API 12 test, UI ortak filtre testleri ve iki eski mock yeni sözleşmeye uyarlandı. Gerçek kayıtlı #49 ve E19 ile izole Chromium çoklu seçim/kart/grafik/kırılım/A-B listeleri doğrulandı; 0 JS hata/yatay taşma. Resmi karar/V3 korunur, filtrede keşif değerlendirmesi ve seçili PnL. Yeni backend kontrollü restart ile yüklendi; yerel/HTTPS health 200, anonim uçlar 401; oturumlu canlı kontrol yapılmadı. Bkz. [[04_Gelisme_ve_Hafiza/Backtest_Coklu_Parite_Tum_Sonuclar_2026-12-08]].
 

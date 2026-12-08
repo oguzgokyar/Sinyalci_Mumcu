@@ -3,6 +3,23 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
+test('test info renderer escapes stored text and reflects applied scope', () => {
+  const node = { innerHTML: '', textContent: '' };
+  const source = fs.readFileSync('ui/bt.js', 'utf8');
+  const start = source.indexOf('  function renderTestInfo(rv)');
+  const end = source.indexOf('  function commitResultView(', start);
+  const ctx = vm.createContext({ $: () => node, esc: s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c])) });
+  vm.runInContext(source.slice(start, end), ctx);
+  ctx.rv = { selection: { label: 'XAUUSD + EURUSD', is_filtered: true }, test_info: {
+    mode: 'run', purpose: { text: '<img src=x onerror=alert(1)>', source: 'Kayıtlı açıklama' },
+    arms: [], shared_conditions: [], warnings: [], provenance: 'Frozen' } };
+  vm.runInContext('renderTestInfo(rv)', ctx);
+  assert.ok(node.innerHTML.includes('&lt;img'));
+  assert.ok(!node.innerHTML.includes('<img'));
+  assert.ok(node.innerHTML.includes('XAUUSD + EURUSD'));
+  assert.ok(node.innerHTML.includes('yeni test değildir'));
+});
+
 function makeClassList(initial = []) {
   const set = new Set(initial);
   return {

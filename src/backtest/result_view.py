@@ -16,9 +16,10 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 import numpy as np
 
 from src.backtest.eval import metrics
+from src.backtest.test_info import build_test_info
 from src.backtest.pipeline import apply_cost_mult, compare_trades, summarize_run
 
-RESULT_VIEW_VERSION = 1
+RESULT_VIEW_VERSION = 2
 _CACHE_MAX_SIZE = 16
 _CACHE_TTL_SEC = 60.0
 
@@ -346,6 +347,7 @@ def build_run_result_view(run: Dict[str, Any], symbols: Optional[Sequence[str]] 
     result = _sanitize_finite(
         {
             "kind": "run",
+            "test_info": build_test_info(run),
             "version": RESULT_VIEW_VERSION,
             "selection": selection,
             "source": {
@@ -512,6 +514,7 @@ def build_experiment_result_view(
     result = _sanitize_finite(
         {
             "kind": "experiment",
+            "test_info": build_test_info(run_a, run_b),
             "version": RESULT_VIEW_VERSION,
             "selection": selection,
             "source": {

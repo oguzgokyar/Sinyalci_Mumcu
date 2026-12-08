@@ -538,7 +538,36 @@
     renderReplayFromResultView();
   }
 
+  function renderTestInfo(rv) {
+    const el = $('btlab-test-info');
+    if (!el) return;
+    const info = rv.test_info;
+    if (!info) {
+      el.textContent = 'Test açıklaması bu yanıtta bulunmuyor.';
+      return;
+    }
+    const value = (v, available) => !available ? 'Kaydedilmemiş'
+      : v === null ? 'Bilinmiyor' : v === true ? 'Açık' : v === false ? 'Kapalı'
+      : Array.isArray(v) ? v.join(', ') : String(v);
+    const rows = (items, two) => (items || []).map(d => `<tr class="border-b border-gray-800"><td class="py-1 pr-3">${esc(d.label)}</td>` +
+      `<td class="py-1 pr-3 break-words">${esc(value(d.a, d.a_available))}</td>` +
+      (two ? `<td class="py-1 break-words">${esc(value(d.b, d.b_available))}</td>` : '') + '</tr>').join('');
+    const two = info.mode === 'experiment';
+    el.innerHTML = '<h4 class="font-bold text-gray-100">Bu test neyi ölçüyor?</h4>' +
+      `<p class="text-gray-300 break-words"><b>${esc((info.purpose || {}).source || 'Kayıtlı açıklama')}:</b> ${esc((info.purpose || {}).text || 'Test amacı belirtilmemiş.')}</p>` +
+      (info.arms || []).map(a => `<p class="text-gray-400 break-words"><b>${two ? esc(a.arm) + (a.arm === 'A' ? ' — Kontrol' : ' — Aday') : 'Tek koşu'} #${esc(a.run_id)}:</b> ${esc(a.description)}</p>`).join('') +
+      (two ? '<div class="overflow-x-auto"><table class="w-full text-left text-[11px]"><thead class="text-gray-500"><tr><th>Değişen kayıtlı alan</th><th>A</th><th>B</th></tr></thead><tbody>' +
+        (rows(info.differences, true) || '<tr><td colspan="3">Kayıtlı ayar farkı bulunamadı.</td></tr>') + '</tbody></table></div>' : '') +
+      `<p class="text-blue-300 break-words"><b>Görüntülenen kapsam:</b> ${esc((rv.selection || {}).label || 'Tümü')}${(rv.selection || {}).is_filtered ? ' · Kayıtlı sonucun alt kümesi; yeni test değildir.' : ''}</p>` +
+      '<details id="btlab-test-info-details"><summary class="cursor-pointer text-gray-400">Test koşulları ve kaynak ayrıntıları</summary>' +
+      '<div class="overflow-x-auto mt-2"><table class="w-full text-left text-[11px]"><tbody>' + rows(info.shared_conditions, false) + '</tbody></table></div>' +
+      `<p class="text-gray-500 mt-2 break-words">${esc(info.provenance)}</p>` +
+      (info.arms || []).map(a => `<p class="font-num text-[10px] text-gray-500 break-all">#${esc(a.run_id)} · kod ${esc(a.git_commit)} · spec ${esc(a.spec_hash)}</p>`).join('') + '</details>' +
+      (info.warnings || []).map(w => `<p class="text-amber-300 text-[11px] break-words">${esc(w)}</p>`).join('');
+  }
+
   function commitResultView(rv, meta = {}) {
+    renderTestInfo(rv);
     const rvState = st.resultView;
     const sel = rv.selection || {};
     const available = sel.available_symbols || [];
@@ -693,6 +722,8 @@
     if (st.eqChart) { st.eqChart.remove(); st.eqChart = null; }
     const el = $('btlab-equity');
     if (el) el.innerHTML = '';
+    const testInfo = $('btlab-test-info');
+    if (testInfo) testInfo.innerHTML = '';
     const cards = $('btlab-cards');
     if (cards) cards.innerHTML = '';
     const delta = $('btlab-delta-bar');

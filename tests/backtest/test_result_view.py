@@ -76,6 +76,7 @@ def test_build_run_result_view_filters_symbols_and_computes_metrics_without_muta
     view = build_run_result_view(run, symbols=["XAUUSD", "EURUSD"])
 
     assert view["kind"] == "run"
+    assert view['test_info']['arms'][0]['run_id'] == run['id']
     assert view["selection"]["mode"] == "filtered"
     assert view["selection"]["is_filtered"] is True
     assert view["selection"]["selected_symbols"] == ["XAUUSD", "EURUSD"]
