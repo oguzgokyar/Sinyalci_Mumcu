@@ -48,6 +48,7 @@
       }
     });
     writeStored(target);
+    if (window.AppRouter) window.AppRouter.update({ settingsPage: target });
     if (!(opts && opts.skipLoad)) loaders[target]();
     return target;
   }

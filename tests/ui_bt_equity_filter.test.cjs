@@ -893,3 +893,48 @@ test('filter_change_clears_excluded_replay_and_cancels_pending_context', async (
   await env.ctx.btLabToggleReplayContext(false);
   assert.doesNotMatch(env.node('btlab-replay-info').innerHTML, /XAUUSD/);
 });
+
+// ------------------------------------------------------------------ derin bağlantı (ui/router.js)
+test('router: shown run/experiment is reported to the address', async () => {
+  const rv = makeRunResultView();
+  const env = createBtEnv({
+    fetch: async (url) => {
+      if (url === '/api/v1/bt/runs/101/result-view') return { ok: true, json: async () => rv };
+      if (url === '/api/v1/bt/runs/101') return { ok: true, json: async () => ({ id: 101, spec: { cadence_min: 0 } }) };
+      if (url === '/api/v1/bt/experiments/E01/result-view') return { ok: true, json: async () => makeExperimentResultView() };
+      if (url === '/api/v1/bt/experiments/E01') return { ok: true, json: async () => ({ experiment: 'E01' }) };
+      return { ok: false, status: 404, json: async () => ({}) };
+    },
+  });
+  const updates = [];
+  env.ctx.AppRouter = { update: (p) => updates.push(JSON.parse(JSON.stringify(p))), takePendingBt: () => null };
+  await env.ctx.btLabShowRun(101);
+  assert.deepEqual(updates.at(-1), { btlab: { kind: 'run', id: 101 } });
+  await env.ctx.btLabShowExperiment('E01');
+  assert.deepEqual(updates.at(-1), { btlab: { kind: 'exp', code: 'E01' } });
+});
+
+test('router: loadBtLab opens the linked run/experiment instead of the newest run', async () => {
+  // loadBtLab'ın tamamı ~15 kart çiziyor; yalnız açılış seçimi bloğunu gerçek kaynaktan dilimleyip çalıştır
+  const src = fs.readFileSync('ui/bt.js', 'utf8');
+  const a = src.indexOf('    if (!st.shown) {');
+  const b = src.indexOf('\n  }\n', a);
+  assert.ok(a > 0 && b > a, 'loadBtLab açılış seçimi bulunamadı');
+  const block = src.slice(a, b);
+  const run = (pending, runs = [{ id: 500 }]) => {
+    const calls = [];
+    const ctx = vm.createContext({
+      st: { shown: null, runs },
+      window: { AppRouter: pending === undefined ? undefined : { takePendingBt: () => pending } },
+      btLabShowRun: (id) => calls.push(`run:${id}`),
+      btLabShowExperiment: (c) => calls.push(`exp:${c}`),
+    });
+    vm.runInContext(block, ctx);
+    return calls;
+  };
+  assert.deepEqual(run({ kind: 'exp', code: 'E01' }), ['exp:E01']);
+  assert.deepEqual(run({ kind: 'run', id: 42 }), ['run:42']);
+  assert.deepEqual(run(null), ['run:500']);
+  assert.deepEqual(run(undefined), ['run:500'], 'router yoksa eski davranış');
+  assert.deepEqual(run(null, []), []);
+});

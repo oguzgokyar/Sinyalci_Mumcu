@@ -416,3 +416,48 @@ test('signals: a dead link (404) shows the load error and keeps the page usable'
   await settle(); await settle();
   assert.equal(e.ctx.SignalsState.selected.kind, 'open_order');
 });
+
+// ------------------------------------------------------------------ alt sayfalar ↔ adres
+function lightEnv(updates) {
+  const nodes = new Map();
+  const node = (nid) => {
+    if (!nodes.has(nid)) {
+      const classes = new Set();
+      nodes.set(nid, { id: nid, className: '', innerHTML: '', setAttribute() {},
+        classList: { toggle(x, on) { if (on) classes.add(x); else classes.delete(x); }, add: (x) => classes.add(x), remove: (x) => classes.delete(x), contains: (x) => classes.has(x) } });
+    }
+    return nodes.get(nid);
+  };
+  const ctx = vm.createContext({ console, document: { getElementById: node }, localStorage: { getItem: () => null, setItem() {} },
+    AppRouter: { update: (p) => updates.push(JSON.parse(JSON.stringify(p))) } });
+  ctx.window = ctx;
+  ctx.localStorage = ctx.localStorage;
+  return { ctx, load: (p) => vm.runInContext(fs.readFileSync(p, 'utf8'), ctx, { filename: p }) };
+}
+
+test('settings sub-page and strategy subtab changes are reported to the address', () => {
+  const updates = [];
+  const e = lightEnv(updates);
+  e.load('ui/settings/settings_shell.js');
+  e.ctx.switchSettingsPage('system', { skipLoad: true });
+  assert.deepEqual(updates.at(-1), { settingsPage: 'system' });
+  e.ctx.SETTINGS_ALLOWED_PAGES = ['user'];                 // uzman: izinsiz sayfa → 'user'
+  e.ctx.switchSettingsPage('admin', { skipLoad: true });
+  assert.deepEqual(updates.at(-1), { settingsPage: 'user' });
+  e.load('ui/strategy_guide.js');
+  e.ctx.renderStrategyGuide = () => {};            // SVG çizimi bu testin konusu değil
+  e.ctx.switchStrategySubtab('summary');
+  assert.deepEqual(updates.at(-1), { sub: 'summary' });
+  const src = fs.readFileSync('ui/strategy_guide.js', 'utf8');
+  const a = src.indexOf('    window.activeStrategySubtab = target;');
+  assert.ok(a > 0 && src.indexOf('window.AppRouter.update({ sub: target })', a) - a < 120);
+});
+
+test('notes: selecting a note updates the address; link selects it instead of the first note', () => {
+  const src = fs.readFileSync('ui/notes/notes_page.js', 'utf8');
+  assert.match(src, /AppRouter\.update\(\{ noteId: id \}\)/);
+  assert.match(src, /AppRouter\.update\(\{ noteId: null \}\)/);
+  const a = src.indexOf('  async function selectNote(id) {');
+  const body = src.slice(a, src.indexOf('\n  }\n', a));
+  assert.ok(body.indexOf('st.selectedId = id;') < body.indexOf('AppRouter.update({ noteId: id })'));
+});

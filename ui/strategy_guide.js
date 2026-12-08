@@ -351,6 +351,7 @@
   function switchStrategySubtab(subtab) {
     const target = subtab === 'guide' ? 'guide' : 'summary';
     window.activeStrategySubtab = target;
+    if (window.AppRouter) window.AppRouter.update({ sub: target });
 
     const sumPane = document.getElementById('strat-subtab-summary');
     const guidePane = document.getElementById('strat-subtab-guide');

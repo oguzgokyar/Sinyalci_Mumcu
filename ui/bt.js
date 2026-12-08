@@ -50,7 +50,13 @@
     if (flags.status === 'fulfilled') renderFlags(flags.value);
     const running = (st.status && st.status.jobs || []).find((j) => ['queued', 'running'].includes(j.status));
     if (running) btLabOnProgress(running);
-    if (!st.shown && st.runs.length) btLabShowRun(st.runs[0].id);
+    if (!st.shown) {
+      // Derin bağlantı (#/backtest/kosu/N, #/backtest/deney/KOD) en yeni koşuya göre önceliklidir
+      const want = window.AppRouter && window.AppRouter.takePendingBt ? window.AppRouter.takePendingBt() : null;
+      if (want && want.kind === 'exp') btLabShowExperiment(want.code);
+      else if (want && want.kind === 'run') btLabShowRun(want.id);
+      else if (st.runs.length) btLabShowRun(st.runs[0].id);
+    }
   }
 
   // ------------------------------------------------------------------ 1. durum şeridi
@@ -613,6 +619,7 @@
       const fv = rv.formal_verdict || {};
       const cmp = rv.comparison || {};
       st.shown = { kind: 'exp', code: src.experiment, runId: src.run_a_id, runIds: src.run_ids || [src.run_a_id, src.run_b_id] };
+      if (window.AppRouter && src.experiment) window.AppRouter.update({ btlab: { kind: 'exp', code: String(src.experiment).toUpperCase() } });
       const titleText = rvState.meta.title ? ` — ${rvState.meta.title}` : '';
       const trialsText = fv.trials != null ? ` · deneme sayısı ${fv.trials}` : '';
       const holdoutText = fv.holdout_used ? ' · KİLİTLİ DÖNEM' : '';
@@ -652,6 +659,7 @@
       const armA = rv.arms.A || {};
       const runMeta = rvState.meta || {};
       st.shown = { kind: 'run', runId: src.run_id, runIds: [src.run_id] };
+      if (window.AppRouter && src.run_id) window.AppRouter.update({ btlab: { kind: 'run', id: Number(src.run_id) } });
       if ($('btlab-run-select')) $('btlab-run-select').value = String(src.run_id);
       const cadText = runMeta.cadence_min != null ? ` · ${runMeta.cadence_min === 0 ? 'hızlı' : runMeta.cadence_min + ' dk'}` : '';
       const commitText = runMeta.git_commit ? ` · ${String(runMeta.git_commit).slice(0, 8)}` : '';

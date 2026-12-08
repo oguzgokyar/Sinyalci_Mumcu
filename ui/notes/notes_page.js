@@ -390,6 +390,7 @@
     cancelPendingSearch();
     const ticket = detailGate.begin(id);
     st.selectedId = id;
+    if (window.AppRouter) window.AppRouter.update({ noteId: id });
     st.detail = null;
     st.mode = 'read';
     st.mobileDetail = true;
@@ -533,6 +534,7 @@
     st.uncertainCreate = false;
     st.mode = 'create';
     st.selectedId = null;
+    if (window.AppRouter) window.AppRouter.update({ noteId: null });
     st.detail = null;
     st.mobileDetail = true;
     st.draft = { title: '', tags: [], content: '', tagInput: '' };
@@ -667,6 +669,7 @@
       st.uncertainCreate = false;
       st.detail = saved;
       st.selectedId = saved.id;
+      if (window.AppRouter) window.AppRouter.update({ noteId: saved.id });
       st.mode = 'read';
       st.draft = { title: '', tags: [], content: '', tagInput: '' };
       st.baseline = { title: '', tags: [], content: '' };
@@ -719,6 +722,7 @@
       });
       st.writing = false;
       st.selectedId = null;
+      if (window.AppRouter) window.AppRouter.update({ noteId: null });
       st.detail = null;
       st.mode = 'empty';
       st.mobileDetail = false;
