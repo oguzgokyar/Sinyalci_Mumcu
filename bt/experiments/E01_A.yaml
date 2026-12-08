@@ -1,11 +1,13 @@
-# Ön kayıt E01 (Kararı yalnızca kapanmış mumla vermek) — 2026-12-08T08:16:29.139190+00:00
+# Ön kayıt E01 (Kararı yalnızca kapanmış mumla vermek) — 2026-12-08T15:26:10.668611+00:00
 # tür: correctness · hipotez: 
 name: E01
 arm: A
 description: 'Kontrol: bugünkü canlı motor'
 symbols:
 - XAUUSD
+- EURUSD
 - GBPUSD
+- USDJPY
 - NAS100
 start: '2023-01-01'
 end: '2026-08-01'
