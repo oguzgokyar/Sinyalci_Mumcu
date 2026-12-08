@@ -4,12 +4,12 @@ from __future__ import annotations
 import os
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Body, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi import APIRouter, Body, HTTPException, Query, Request
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 from src.security import permissions as perm
-from src.security.auth import COOKIE_NAME, SESSION_TTL_SEC, auth_enabled, generate_password, sign_session
+from src.security.auth import COOKIE_NAME, SESSION_TTL_SEC, auth_enabled, generate_password, read_session, sign_session
 from src.security.client_info import client_info
 from src.security.users import get_store
 
@@ -224,6 +224,61 @@ def admin_revoke_sessions(user_id: int, request: Request):
     me_ = _require_admin(request)
     n = get_store().revoke_all_sessions(user_id, except_sid=me_.get("sid") if user_id == me_.get("id") else None)
     return {"status": "ok", "revoked": n}
+
+
+# ---------------- yapay zekâ araçları için erişim linki ----------------
+# Mevcut uzman hesabı (salt okunur, seçili sayfalar) için süreli oturum jetonu üretir. Yeni rol/tablo yok:
+# jeton = normal giriş jetonu; kapatma = mevcut "Oturumları kapat" / "Pasifleştir".
+@auth_router.post("/api/v1/admin/users/{user_id}/access-link")
+def admin_access_link(user_id: int, request: Request, hours: int = Query(24, ge=1, le=168)):
+    _require_admin(request)
+    store = get_store()
+    user = store.get_user(user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı.")
+    if user["role"] != "expert":
+        raise HTTPException(status_code=422, detail="Erişim linki yalnız uzman (salt okunur) hesaplar için üretilir.")
+    if not user["active"]:
+        raise HTTPException(status_code=422, detail="Hesap pasif; önce etkinleştirin.")
+    info = _client(request)
+    info["user_agent"] = "Erişim linki (" + str(hours) + " sa)"
+    sid = store.create_session(user_id, info)
+    ttl = hours * 3600
+    import time as _time
+    from datetime import datetime, timezone
+    exp = int(_time.time()) + ttl
+    token = sign_session({"uid": user_id, "sid": sid, "sv": user["session_version"], "exp": exp, "lnk": 1})
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or "localhost"
+    proto = request.headers.get("x-forwarded-proto") or request.url.scheme
+    store.log_access(None, "ACCESS_LINK", f"user:{user_id} {hours}h", 200, info.get("ip"))
+    return {"url": f"{proto}://{host}/l/{token}", "hours": hours,
+            "expires_at": datetime.fromtimestamp(exp, timezone.utc).isoformat(timespec="seconds")}
+
+
+@auth_router.get("/l/{token}", include_in_schema=False)
+def open_access_link(token: str, request: Request):
+    data = read_session(token)
+    user = None
+    if data and data.get("lnk"):
+        try:
+            user = get_store().session_user(int(data["uid"]), str(data["sid"]), int(data["sv"]))
+        except Exception:
+            user = None
+    if not data or not user or user.get("role") != "expert":
+        return RedirectResponse("/login", status_code=303, headers={"cache-control": "no-store"})
+    import time as _time
+    max_age = max(60, int(data["exp"]) - int(_time.time()))
+    # SameSite=Lax: başka uygulamadan tıklanan linkte çerez ilk istekle birlikte gitsin.
+    # Yönlendirme HTML ile (aynı site gezinmesi) yapılır; jeton adres geçmişinde kalmaz.
+    html = ('<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex">'
+            '<title>Sinyalci</title><script>var h=location.hash;'
+            'location.replace("/"+(/^#\\/[A-Za-z0-9_\\-\\/?=&.%]{0,200}$/.test(h)?h:""))</script><a href="/">Devam</a>')
+    resp = HTMLResponse(html, headers={"cache-control": "no-store", "x-robots-tag": "noindex, nofollow",
+                                       "referrer-policy": "no-referrer"})
+    resp.set_cookie(COOKIE_NAME, token, max_age=max_age, httponly=True, samesite="lax",
+                    secure=_secure_cookie(request), path="/")
+    get_store().log_access(user["id"], "LINK_OPEN", "/l", 200, _client(request).get("ip"))
+    return resp
 
 
 @auth_router.post("/api/v1/admin/sessions/{sid}/revoke")

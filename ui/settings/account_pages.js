@@ -168,6 +168,7 @@
           <div class="flex flex-wrap gap-1.5">
             ${isAdm ? '' : `<button type="button" class="${BTN} bg-blue-600 hover:bg-blue-500 text-white" data-act="save" data-id="${u.id}">İzinleri kaydet</button>`}
             <button type="button" class="${BTN} border border-gray-700 text-gray-200 hover:text-white" data-act="reset" data-id="${u.id}" data-name="${esc(u.username)}">Şifre sıfırla</button>
+            ${isAdm || !u.active ? '' : `<span class="inline-flex items-center gap-1"><select id="adm-link-hours-${u.id}" class="${INPUT} !w-auto py-1" title="Link süresi"><option value="2">2 sa</option><option value="24" selected>24 sa</option><option value="72">3 gün</option><option value="168">7 gün</option></select><button type="button" class="${BTN} border border-sky-800 text-sky-300 hover:bg-sky-950" data-act="link" data-id="${u.id}" title="Giriş ekranı olmadan salt okunur erişim (yapay zekâ araçları için)">🔗 Erişim linki</button></span>`}
             <button type="button" class="${BTN} border border-gray-700 text-gray-200 hover:text-white" data-act="revoke" data-id="${u.id}">Oturumları kapat</button>
             <button type="button" class="${BTN} border border-gray-700 text-gray-200 hover:text-white" data-act="activity" data-id="${u.id}">Kayıtlar</button>
             ${isAdm ? '' : `<button type="button" class="${BTN} border ${u.active ? 'border-amber-800 text-amber-300' : 'border-emerald-800 text-emerald-300'}" data-act="toggle" data-id="${u.id}" data-active="${u.active ? 1 : 0}">${u.active ? 'Pasifleştir' : 'Etkinleştir'}</button>
@@ -222,6 +223,16 @@
           const r = await api(`/api/v1/admin/users/${id}/reset-password`, { method: 'POST' });
           await loadSettingsAdminPage();
           showSecret('Şifre sıfırlandı', b.dataset.name, r.temporary_password);
+        } else if (b.dataset.act === 'link') {
+          const sel = document.getElementById(`adm-link-hours-${id}`);
+          const r = await api(`/api/v1/admin/users/${id}/access-link?hours=${encodeURIComponent(sel ? sel.value : '24')}`, { method: 'POST' });
+          let copied = false;
+          try { if (navigator.clipboard) { await navigator.clipboard.writeText(r.url); copied = true; } } catch (_) { copied = false; }
+          const box = document.getElementById(`adm-activity-${id}`);
+          box.innerHTML = `<div class="mt-2 space-y-1.5 border-t border-gray-800 pt-2 text-[11px]">
+            <div class="font-bold text-sky-300">Erişim linki ${copied ? '(panoya kopyalandı)' : ''} · bitiş ${esc(fmtTs(r.expires_at))}</div>
+            <input readonly value="${esc(r.url)}" class="${INPUT} font-num text-[11px]" onclick="this.select()" />
+            <div class="text-gray-500">Linki açan, bu hesabın işaretli sayfalarını giriş yapmadan <b>yalnız görüntüler</b>. Belirli bir ekranı açtırmak için linkin sonuna o ekranın adresini ekleyin (ör. <span class="font-num">…/l/…#/backtest/deney/E19</span>). Kapatmak için “Oturumları kapat”.</div></div>`;
         } else if (b.dataset.act === 'revoke') {
           const r = await api(`/api/v1/admin/users/${id}/revoke-sessions`, { method: 'POST' });
           b.textContent = `${r.revoked} oturum kapatıldı`; setTimeout(loadSettingsAdminPage, 900);
