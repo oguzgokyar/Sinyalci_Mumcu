@@ -51,11 +51,18 @@
     };
   }
 
+  // Link ile erişim açıkken admin'in adres çubuğunda ?t=<anahtar> durur (her sayfa paylaşılabilir)
+  function applyShareAddress() {
+    const me = state.me;
+    if (!me || me.role !== 'admin' || !window.AppRouter || !window.AppRouter.setShareToken) return;
+    window.AppRouter.setShareToken(me.share && me.share.token ? me.share.token : null);
+  }
+
   function canSeeTab(tab) {
     const me = state.me;
     if (!me || me.role === 'admin') return true;
     const page = TAB_PAGE[tab];
-    if (page === '*') return true;
+    if (page === '*') return !me.shared;
     return !!page && (me.pages || []).includes(page);
   }
 
@@ -73,6 +80,12 @@
     chip.id = 'session-chip';
     // Kontrol satırının en sonunda, işlem düğmelerinden (PANIC/DURAKLAT) ayırıcıyla ayrık
     chip.className = 'flex items-center gap-1.5 text-xs md:ml-2 md:pl-3 md:border-l md:border-gray-800';
+    if (me.shared) {
+      // Link ile erişim ziyaretçisi: hesap yok, çıkış yok — yalnız salt okunur bilgi çipi
+      chip.innerHTML = '<span class="px-2 py-1 rounded border text-sky-300 border-sky-800 bg-sky-950/40 font-semibold whitespace-nowrap" title="Link ile erişim · yalnız görüntüleme">Paylaşılan görünüm · salt okunur</span>';
+      anchor.parentNode.appendChild(chip);
+      return;
+    }
     const roleCls = me.role === 'admin' ? 'text-amber-300 border-amber-800 bg-amber-950/40' : 'text-sky-300 border-sky-800 bg-sky-950/40';
     const roleTxt = me.role === 'admin' ? 'Yönetici' : 'Uzman';
     const name = me.display_name || me.username;
@@ -94,10 +107,16 @@
     document.body.classList.toggle('role-expert', me.role !== 'admin');
     document.body.classList.toggle('role-admin', me.role === 'admin');
     window.SETTINGS_ALLOWED_PAGES = me.role === 'admin' ? ['strategy', 'system', 'user', 'admin'] : ['user'];
+    applyShareAddress();
     TAB_ORDER.forEach(tab => {
       const btn = document.getElementById(`nav-${tab}`);
       if (btn) btn.style.display = canSeeTab(tab) ? '' : 'none';
     });
+    if (me.shared) {
+      // Paylaşım ziyaretçisinin hesabı yok: Ayarlar/Hesabım sekmesi gizli
+      const settingsBtn = document.getElementById('nav-settings');
+      if (settingsBtn) settingsBtn.style.display = 'none';
+    }
     if (me.role !== 'admin') {
       // Sinyaller → Backtest alt sekmesi ayrı izin
       const bt = document.getElementById('sig-tab-bt');
@@ -118,7 +137,7 @@
       if (!canSeeTab(tab)) return false;
       const res = orig.apply(this, arguments);
       if (res === false) return false;
-      if (state.me && state.me.role !== 'admin' && state.me.auth_enabled !== false) {
+      if (state.me && state.me.role !== 'admin' && state.me.auth_enabled !== false && !state.me.shared) {
         try {
           origFetch('/api/v1/me/page-open', { method: 'POST', credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ page: tab }) });
@@ -153,6 +172,7 @@
     esc,
     logout,
     reload: load,
+    applyShareAddress,
   };
   window.SinyalciSession.ready = load();
 })();

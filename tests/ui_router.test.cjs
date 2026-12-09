@@ -12,7 +12,14 @@ function makeEnv({ hash = '', session = null } = {}) {
   const winListeners = {};
   const writes = [];
   const loc = { pathname: '/', search: '', hash, get href() { return `https://fvg.example${this.pathname}${this.search}${this.hash}`; } };
-  const setUrl = (url) => { const i = url.indexOf('#'); loc.hash = i >= 0 ? url.slice(i) : ''; };
+  const setUrl = (url) => {
+    const i = url.indexOf('#');
+    loc.hash = i >= 0 ? url.slice(i) : '';
+    const pre = i >= 0 ? url.slice(0, i) : url;
+    const q = pre.indexOf('?');
+    loc.pathname = q >= 0 ? pre.slice(0, q) : pre;
+    loc.search = q >= 0 && q < pre.length - 1 ? pre.slice(q) : '';
+  };
   const ctx = {
     console, URLSearchParams, setTimeout, clearTimeout, Promise, queueMicrotask,
     location: loc,
@@ -460,4 +467,35 @@ test('notes: selecting a note updates the address; link selects it instead of th
   const a = src.indexOf('  async function selectNote(id) {');
   const body = src.slice(a, src.indexOf('\n  }\n', a));
   assert.ok(body.indexOf('st.selectedId = id;') < body.indexOf('AppRouter.update({ noteId: id })'));
+});
+
+// ------------------------------------------------------------------ link ile erişim (?t=)
+test('share token: ?t= is added/removed in the address while the #/ route is kept', async () => {
+  const env = makeEnv({ hash: '#/sinyaller/gecmis/sinyal/4' });
+  stubSwitchTab(env);
+  env.ctx.SignalsPage = { restoreSelection(route) { env.ctx.AppRouter.update({ signals: route }); } };
+  await env.boot();
+  env.ctx.AppRouter.setShareToken('Ab3kP9xQ');
+  assert.equal(env.loc.search, '?t=Ab3kP9xQ');
+  assert.equal(env.loc.hash, '#/sinyaller/gecmis/sinyal/4');
+  assert.equal(env.loc.href, 'https://fvg.example/?t=Ab3kP9xQ#/sinyaller/gecmis/sinyal/4');
+  env.ctx.switchTab('operations');
+  await settle();
+  assert.equal(env.loc.href, 'https://fvg.example/?t=Ab3kP9xQ#/islemler', 'sayfa değişince anahtar kalır');
+  env.ctx.AppRouter.setShareToken(null);
+  assert.equal(env.loc.search, '');
+  assert.equal(env.loc.href, 'https://fvg.example/#/islemler');
+  env.ctx.AppRouter.setShareToken('bad token!');          // biçimsiz anahtar adrese yazılmaz
+  assert.equal(env.loc.search, '');
+});
+
+test('share token: other query params are preserved', async () => {
+  const env = makeEnv({ hash: '#/islemler' });
+  env.loc.search = '?x=1';
+  stubSwitchTab(env);
+  await env.boot();
+  env.ctx.AppRouter.setShareToken('Ab3kP9xQ');
+  assert.equal(env.loc.search, '?x=1&t=Ab3kP9xQ');
+  env.ctx.AppRouter.setShareToken(null);
+  assert.equal(env.loc.search, '?x=1');
 });

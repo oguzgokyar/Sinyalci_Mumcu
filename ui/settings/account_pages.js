@@ -122,6 +122,66 @@
       <input type="checkbox" class="accent-blue-500" data-page-of="${uid}" value="${esc(p.key)}" ${selected.includes(p.key) ? 'checked' : ''}/>${esc(p.label)}${p.sensitive ? ' ⚠' : ''}</label>`).join('');
   }
 
+  // ---------------- Link ile erişim (24 saatlik paylaşım anahtarı) ----------------
+  function fmtLeft(sec) {
+    sec = Math.max(0, Number(sec) || 0);
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
+    return h ? `${h} sa ${m} dk` : `${m} dk`;
+  }
+
+  function shareCard(st) {
+    if (!st) return '';
+    const cat = st.page_catalog || [];
+    const head = '<div class="text-xs font-bold text-gray-200">Link ile erişim</div>';
+    const help = '<p class="text-[11px] text-gray-400">Açıkken gezdiğiniz her sayfanın adresinde <span class="font-num">?t=…</span> anahtarı durur. Adres çubuğundaki linki yapay zekâ aracına ya da bir kişiye gönderin: giriş yapmadan o sayfayı <b>yalnız görüntüler</b> (işlem/ayar değiştiremez). 24 saat sonra ya da Kapat ile tüm linkler geçersiz olur.</p>';
+    if (!st.active) {
+      return `<div id="share-card" class="${CARD}">${head}${help}
+        <div><div class="text-[11px] text-gray-500 mb-1">Linki açanın görebileceği sayfalar</div>${pageChecks(cat, st.pages || [], 'share')}</div>
+        <div class="flex items-center gap-3"><button type="button" id="share-enable" class="${BTN} bg-emerald-700 hover:bg-emerald-600 text-white">Etkinleştir (24 saat)</button>
+        <span id="share-msg" class="text-[11px] text-gray-400"></span></div></div>`;
+    }
+    const pages = (st.pages || []).map(k => (cat.find(c => c.key === k) || { label: k }).label).join(', ');
+    return `<div id="share-card" class="${CARD} border-emerald-800">${head}
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span class="px-2 py-1 rounded border border-emerald-800 text-emerald-300 bg-emerald-950/40 font-bold">AÇIK</span>
+        <span class="text-gray-400">Anahtar</span><span id="share-token" class="font-num font-bold text-gray-100">${esc(st.token)}</span>
+        <span class="text-gray-400">· kalan <b id="share-left" class="text-gray-200">${fmtLeft(st.expires_in_sec)}</b></span>
+      </div>
+      <div class="text-[11px] text-gray-500">Görünen sayfalar: ${esc(pages)}</div>
+      ${help}
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" id="share-copy" class="${BTN} bg-blue-600 hover:bg-blue-500 text-white">🔗 Bu sayfanın linkini kopyala</button>
+        <button type="button" id="share-disable" class="${BTN} border border-red-800 text-red-300 hover:bg-red-950">Kapat</button>
+        <span id="share-msg" class="text-[11px] text-gray-400"></span>
+      </div></div>`;
+  }
+
+  function bindShareCard(root, checked) {
+    const msg = () => document.getElementById('share-msg');
+    const after = async () => {
+      if (window.SinyalciSession && window.SinyalciSession.reload) await window.SinyalciSession.reload();
+      await loadSettingsAdminPage();
+    };
+    const en = document.getElementById('share-enable');
+    if (en) en.onclick = async () => {
+      try { await api('/api/v1/admin/share', { method: 'POST', body: { pages: checked('share') } }); await after(); }
+      catch (e) { const m = msg(); if (m) { m.textContent = e.message; m.className = 'text-[11px] text-red-400'; } }
+    };
+    const dis = document.getElementById('share-disable');
+    if (dis) dis.onclick = async () => {
+      if (!confirm('Link ile erişim kapatılsın mı? Gönderilmiş tüm linkler hemen çalışmaz olur.')) return;
+      try { await api('/api/v1/admin/share', { method: 'DELETE' }); await after(); }
+      catch (e) { alert(e.message); }
+    };
+    const cp = document.getElementById('share-copy');
+    if (cp) cp.onclick = async () => {
+      let ok = false;
+      try { if (navigator.clipboard) { await navigator.clipboard.writeText(window.location.href); ok = true; } } catch (_) { ok = false; }
+      const m = msg();
+      if (m) { m.textContent = ok ? 'Kopyalandı: ' + window.location.href : 'Adres çubuğundan kopyalayın.'; m.className = 'text-[11px] text-emerald-300 break-all'; }
+    };
+  }
+
   function showSecret(title, username, password) {
     const box = document.getElementById('adm-secret');
     if (!box) return;
@@ -146,9 +206,10 @@
       root.innerHTML = `<div class="${CARD} text-xs text-gray-400">Giriş sistemi kapalı (yerel mod).</div>`;
       return;
     }
-    let users, logins;
+    let users, logins, share;
     try {
-      [users, logins] = await Promise.all([api('/api/v1/admin/users'), api('/api/v1/admin/logins?limit=50')]);
+      [users, logins, share] = await Promise.all([api('/api/v1/admin/users'), api('/api/v1/admin/logins?limit=50'),
+        api('/api/v1/admin/share').catch(() => null)]);
     } catch (e) {
       root.innerHTML = `<div class="${CARD} text-xs text-red-400">${esc(e.message)}</div>`;
       return;
@@ -168,7 +229,6 @@
           <div class="flex flex-wrap gap-1.5">
             ${isAdm ? '' : `<button type="button" class="${BTN} bg-blue-600 hover:bg-blue-500 text-white" data-act="save" data-id="${u.id}">İzinleri kaydet</button>`}
             <button type="button" class="${BTN} border border-gray-700 text-gray-200 hover:text-white" data-act="reset" data-id="${u.id}" data-name="${esc(u.username)}">Şifre sıfırla</button>
-            ${isAdm || !u.active ? '' : `<span class="inline-flex items-center gap-1"><select id="adm-link-hours-${u.id}" class="${INPUT} !w-auto py-1" title="Link süresi"><option value="2">2 sa</option><option value="24" selected>24 sa</option><option value="72">3 gün</option><option value="168">7 gün</option></select><button type="button" class="${BTN} border border-sky-800 text-sky-300 hover:bg-sky-950" data-act="link" data-id="${u.id}" title="Giriş ekranı olmadan salt okunur erişim (yapay zekâ araçları için)">🔗 Erişim linki</button></span>`}
             <button type="button" class="${BTN} border border-gray-700 text-gray-200 hover:text-white" data-act="revoke" data-id="${u.id}">Oturumları kapat</button>
             <button type="button" class="${BTN} border border-gray-700 text-gray-200 hover:text-white" data-act="activity" data-id="${u.id}">Kayıtlar</button>
             ${isAdm ? '' : `<button type="button" class="${BTN} border ${u.active ? 'border-amber-800 text-amber-300' : 'border-emerald-800 text-emerald-300'}" data-act="toggle" data-id="${u.id}" data-active="${u.active ? 1 : 0}">${u.active ? 'Pasifleştir' : 'Etkinleştir'}</button>
@@ -183,6 +243,7 @@
     }).join('');
 
     root.innerHTML = `
+      ${shareCard(share)}
       <div id="adm-secret"></div>
       <form id="adm-new-form" class="${CARD}" autocomplete="off">
         <div class="text-xs font-bold text-gray-200">Yeni uzman ekle</div>
@@ -201,6 +262,7 @@
 
     const checked = (uid) => Array.from(root.querySelectorAll(`input[data-page-of="${uid}"]:checked`)).map(i => i.value);
     document.getElementById('adm-refresh').onclick = loadSettingsAdminPage;
+    bindShareCard(root, checked);
     document.getElementById('adm-new-form').onsubmit = async (ev) => {
       ev.preventDefault();
       const msg = document.getElementById('adm-new-msg');
@@ -223,16 +285,6 @@
           const r = await api(`/api/v1/admin/users/${id}/reset-password`, { method: 'POST' });
           await loadSettingsAdminPage();
           showSecret('Şifre sıfırlandı', b.dataset.name, r.temporary_password);
-        } else if (b.dataset.act === 'link') {
-          const sel = document.getElementById(`adm-link-hours-${id}`);
-          const r = await api(`/api/v1/admin/users/${id}/access-link?hours=${encodeURIComponent(sel ? sel.value : '24')}`, { method: 'POST' });
-          let copied = false;
-          try { if (navigator.clipboard) { await navigator.clipboard.writeText(r.url); copied = true; } } catch (_) { copied = false; }
-          const box = document.getElementById(`adm-activity-${id}`);
-          box.innerHTML = `<div class="mt-2 space-y-1.5 border-t border-gray-800 pt-2 text-[11px]">
-            <div class="font-bold text-sky-300">Erişim linki ${copied ? '(panoya kopyalandı)' : ''} · bitiş ${esc(fmtTs(r.expires_at))}</div>
-            <input readonly value="${esc(r.url)}" class="${INPUT} font-num text-[11px]" onclick="this.select()" />
-            <div class="text-gray-500">Linki açan, bu hesabın işaretli sayfalarını giriş yapmadan <b>yalnız görüntüler</b>. Belirli bir ekranı açtırmak için linkin sonuna o ekranın adresini ekleyin (ör. <span class="font-num">…/l/…#/backtest/deney/E19</span>). Kapatmak için “Oturumları kapat”.</div></div>`;
         } else if (b.dataset.act === 'revoke') {
           const r = await api(`/api/v1/admin/users/${id}/revoke-sessions`, { method: 'POST' });
           b.textContent = `${r.revoked} oturum kapatıldı`; setTimeout(loadSettingsAdminPage, 900);

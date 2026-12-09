@@ -715,3 +715,71 @@ test('strategy tab only refreshes the pipeline (chain settings moved to Ayarlar)
   vm.runInContext("switchTab('strategy')", e.ctx);
   assert.equal(JSON.stringify(calls), JSON.stringify(['loadStrategyPipeline']));
 });
+
+test('share card: inactive shows page checkboxes + enable; active shows token, left time, copy + close', async () => {
+  const e = environment();
+  const root = e.node('settings-admin-root');
+  const calls = [];
+  const share = { active: false, pages: ['cockpit', 'signals'], page_catalog: [{ key: 'cockpit', label: 'Canlı Kokpit' },
+    { key: 'signals', label: 'Sinyaller' }, { key: 'notes', label: 'Notlar', sensitive: true }] };
+  e.ctx.SinyalciSession = { me: { role: 'admin', auth_enabled: true } };
+  e.ctx.fetch = async (url, o) => {
+    calls.push(`${(o && o.method) || 'GET'} ${url}`);
+    if (url.startsWith('/api/v1/admin/users')) return { ok: true, status: 200, json: async () => ({ users: [], page_catalog: [] }) };
+    if (url.startsWith('/api/v1/admin/logins')) return { ok: true, status: 200, json: async () => ({ logins: [] }) };
+    if (url === '/api/v1/admin/share') return { ok: true, status: 200, json: async () => share };
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+  e.ctx.document.querySelectorAll = () => [];
+  root.querySelectorAll = () => [];
+  e.load('ui/settings/account_pages.js');
+  await e.ctx.loadSettingsAdminPage();
+  assert.match(root.innerHTML, /Link ile erişim/);
+  assert.match(root.innerHTML, /Etkinleştir \(24 saat\)/);
+  assert.match(root.innerHTML, /data-page-of="share" value="cockpit" checked/);
+  assert.doesNotMatch(root.innerHTML, /data-page-of="share" value="notes" checked/);
+  Object.assign(share, { active: true, token: 'Ab3kP9xQ', expires_in_sec: 23 * 3600 + 41 * 60, pages: ['cockpit'] });
+  await e.ctx.loadSettingsAdminPage();
+  assert.match(root.innerHTML, /AÇIK/);
+  assert.match(root.innerHTML, /Ab3kP9xQ/);
+  assert.match(root.innerHTML, /23 sa 41 dk/);
+  assert.match(root.innerHTML, /Bu sayfanın linkini kopyala/);
+  assert.match(root.innerHTML, /id="share-disable"/);
+  share.token = '<img src=x>';
+  await e.ctx.loadSettingsAdminPage();
+  assert.doesNotMatch(root.innerHTML, /<img src=x>/);
+});
+
+test('session: admin with active share gets ?t= in address; shared visitor sees read-only chip, no settings', async () => {
+  for (const [me, want] of [
+    [{ role: 'admin', auth_enabled: true, share: { token: 'Ab3kP9xQ' } }, 'Ab3kP9xQ'],
+    [{ role: 'admin', auth_enabled: true, share: null }, null],
+  ]) {
+    const e = environment();
+    const got = [];
+    e.ctx.AppRouter = { setShareToken: (t) => got.push(t) };
+    e.ctx.fetch = async () => ({ ok: true, status: 200, json: async () => me });
+    e.ctx.document.head = { appendChild() {} };
+    e.ctx.document.body = { classList: { toggle() {} } };
+    e.ctx.document.createElement = () => ({ style: {}, set innerHTML(v) { this._h = v; }, get innerHTML() { return this._h; } });
+    e.load('ui/auth/session.js');
+    await e.ctx.SinyalciSession.ready;
+    assert.deepEqual(got, [want]);
+  }
+  const e = environment();
+  let chipHtml = '';
+  const conn = e.node('connection-status');
+  conn.parentNode = { appendChild: (c) => { chipHtml = c.innerHTML; } };
+  e.ctx.fetch = async () => ({ ok: true, status: 200, json: async () => ({ role: 'expert', shared: true, auth_enabled: true, pages: ['cockpit'] }) });
+  e.ctx.document.head = { appendChild() {} };
+  e.ctx.document.body = { classList: { toggle() {} } };
+  e.ctx.document.createElement = () => ({ style: {}, set innerHTML(v) { this._h = v; }, get innerHTML() { return this._h; } });
+  const baseGet = e.ctx.document.getElementById;
+  e.ctx.document.getElementById = (id) => (id === 'session-chip' ? null : baseGet(id));
+  e.load('ui/auth/session.js');
+  await e.ctx.SinyalciSession.ready;
+  assert.match(chipHtml, /Paylaşılan görünüm · salt okunur/);
+  assert.doesNotMatch(chipHtml, /Çıkış/);
+  assert.equal(e.node('nav-settings').style.display, 'none');
+  assert.equal(e.ctx.SinyalciSession.canSeeTab('settings'), false);
+});

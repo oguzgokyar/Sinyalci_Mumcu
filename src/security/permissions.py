@@ -28,7 +28,7 @@ TAB_PAGE = {
 }
 
 PUBLIC_EXACT = {"/login", "/logout", "/api/v1/auth/login", "/api/v1/health", "/favicon.ico"}
-PUBLIC_PREFIX = ("/static/auth/", "/l/")   # /l/<jeton>: süreli salt okunur erişim linki (jeton imzalı)
+PUBLIC_PREFIX = ("/static/auth/",)
 
 # Giriş yapmış herkes (GET): kabuk, kenar çubuğu parite listesi, başlık haber rozeti, kendi hesabı
 COMMON_GET: Tuple[str, ...] = (

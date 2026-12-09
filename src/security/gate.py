@@ -15,7 +15,7 @@ from src.security.auth import COOKIE_NAME, auth_enabled, read_session
 from src.security.client_info import client_ip
 
 EXPERT_RATE_PER_MIN = 240
-_rate: Dict[int, Deque[float]] = defaultdict(deque)
+_rate: Dict[Any, Deque[float]] = defaultdict(deque)
 
 
 def _headers(scope) -> Dict[str, str]:
@@ -50,7 +50,7 @@ def resolve_user(scope) -> Optional[Dict[str, Any]]:
     return user
 
 
-def _rate_ok(uid: int) -> bool:
+def _rate_ok(uid: Any) -> bool:
     now = time.monotonic()
     q = _rate[uid]
     while q and now - q[0] > 60:
@@ -91,6 +91,14 @@ class AuthGate:
         from src.security.users import get_store
         store = get_store()
         peer = (scope.get("client") or (None,))[0]
+        share_cookie: Optional[str] = None
+        if not user:
+            # Link ile erişim: ?t=<anahtar> veya sinyalci_share çerezi → sanal salt okunur uzman
+            from src.security import share
+            hdrs = _headers(scope)
+            user, share_cookie = share.resolve(scope, hdrs)
+            if user and share_cookie and scope["type"] == "http":
+                store.log_access(None, "SHARE_OPEN", path[:120], 200, client_ip(peer, hdrs))
 
         if scope["type"] == "websocket":
             if not user:
@@ -108,10 +116,13 @@ class AuthGate:
 
         role, pages = user["role"], user.get("pages") or []
         if not perm.allowed(role, pages, method, path):
-            store.log_access(user["id"], "DENIED", f"{method} {path}", 403, client_ip(peer, _headers(scope)))
+            store.log_access(None if user.get("shared") else user["id"], "DENIED", f"{method} {path}", 403,
+                             client_ip(peer, _headers(scope)))
             return await _send_json(send, 403, {"detail": "Bu işlem için yetkiniz yok.", "code": "FORBIDDEN"})
-        if role != "admin" and path.startswith("/api/") and not _rate_ok(user["id"]):
-            store.log_access(user["id"], "RATE_LIMIT", f"{method} {path}", 429, client_ip(peer, _headers(scope)))
+        rate_key = f"share:{client_ip(peer, _headers(scope))}" if user.get("shared") else user["id"]
+        if role != "admin" and path.startswith("/api/") and not _rate_ok(rate_key):
+            store.log_access(None if user.get("shared") else user["id"], "RATE_LIMIT", f"{method} {path}", 429,
+                             client_ip(peer, _headers(scope)))
             return await _send_json(send, 429, {"detail": "Çok fazla istek; biraz bekleyin.", "code": "RATE_LIMIT"})
         if role != "admin":
             q: bytes = scope.get("query_string") or b""
@@ -121,4 +132,26 @@ class AuthGate:
                 scope["query_string"] = nq
         state: Dict[str, Any] = scope.setdefault("state", {})
         state["user"] = user
+        if user.get("shared"):
+            return await self.app(scope, receive, _share_send(send, share_cookie, _is_https(scope)))
         return await self.app(scope, receive, send)
+
+
+def _is_https(scope) -> bool:
+    h = _headers(scope)
+    return (h.get("x-forwarded-proto") or scope.get("scheme") or "") == "https"
+
+
+def _share_send(send, cookie_token: Optional[str], secure: bool):
+    """Paylaşım ziyaretçisi yanıtları: arama motoru dizinlemesin; ilk ziyarette çerezi yaz."""
+    from src.security import share
+
+    async def wrapped(message):
+        if message.get("type") == "http.response.start":
+            headers = list(message.get("headers") or [])
+            headers.append((b"x-robots-tag", b"noindex, nofollow"))
+            if cookie_token:
+                headers.append((b"set-cookie", share.cookie_header(cookie_token, secure)))
+            message = dict(message, headers=headers)
+        await send(message)
+    return wrapped

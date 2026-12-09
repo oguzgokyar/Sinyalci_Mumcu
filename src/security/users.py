@@ -59,6 +59,11 @@ CREATE TABLE IF NOT EXISTS access_log (
   ts TEXT NOT NULL, user_id INTEGER, event TEXT NOT NULL, path TEXT, status INTEGER, ip TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_access_user ON access_log(user_id, ts);
+CREATE TABLE IF NOT EXISTS share_link (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  token TEXT NOT NULL, expires_at INTEGER NOT NULL, pages TEXT NOT NULL DEFAULT '[]',
+  created_by INTEGER, created_at TEXT NOT NULL
+);
 """
 
 
@@ -324,6 +329,27 @@ class UserStore:
                 c.executemany("INSERT INTO access_log (ts, user_id, event, path, status, ip) VALUES (?,?,?,?,?,?)", acc)
             if seen:
                 c.executemany("UPDATE sessions SET last_seen=? WHERE id=?", [(v, k) for k, v in seen.items()])
+
+    # ---------- link ile erişim (tek satır) ----------
+    def get_share(self) -> Optional[Dict[str, Any]]:
+        with self._conn() as c:
+            row = c.execute("SELECT token, expires_at, pages, created_by, created_at FROM share_link WHERE id=1").fetchone()
+        if not row:
+            return None
+        d = dict(row)
+        d["pages"] = normalize_pages(json.loads(d.get("pages") or "[]"))
+        return d
+
+    def set_share(self, token: str, expires_at: int, pages: List[str], created_by: Optional[int]) -> None:
+        with self._conn() as c:
+            c.execute("INSERT INTO share_link (id, token, expires_at, pages, created_by, created_at) VALUES (1,?,?,?,?,?) "
+                      "ON CONFLICT(id) DO UPDATE SET token=excluded.token, expires_at=excluded.expires_at, "
+                      "pages=excluded.pages, created_by=excluded.created_by, created_at=excluded.created_at",
+                      (token, int(expires_at), json.dumps(normalize_pages(pages)), created_by, _iso()))
+
+    def clear_share(self) -> None:
+        with self._conn() as c:
+            c.execute("DELETE FROM share_link WHERE id=1")
 
     def prune(self) -> None:
         with self._conn() as c:

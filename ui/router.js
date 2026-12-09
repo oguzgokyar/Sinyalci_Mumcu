@@ -157,6 +157,20 @@
     schedule();
   }
 
+  // Link ile erişim: admin'in adres çubuğunda ?t=<anahtar> tutulur (her sayfada kopyalanabilir link).
+  // null → kaldır. Diğer sorgu parametreleri ve #/ rotası korunur. Geçmişe kayıt eklenmez.
+  const SHARE_RE = /^[A-Za-z0-9]{6,32}$/;
+  function setShareToken(token) {
+    const want = token && SHARE_RE.test(String(token)) ? String(token) : null;
+    let params;
+    try { params = new URLSearchParams(String(window.location.search || '').replace(/^\?/, '')); } catch (_) { return; }
+    if ((params.get('t') || null) === want) return;
+    if (want) params.set('t', want); else params.delete('t');
+    const qs = params.toString();
+    const full = `${window.location.pathname || '/'}${qs ? '?' + qs : ''}${window.location.hash || ''}`;
+    try { window.history.replaceState(null, '', full); } catch (_) { /* yoksay */ }
+  }
+
   function setWatchlist(list) { watchlist = Array.isArray(list) ? list : null; }
 
   function initialCockpit(list, fallbackSymbol, fallbackTf) {
@@ -255,7 +269,7 @@
     return ok;
   }
 
-  window.AppRouter = { parse, build, setTab, update, setWatchlist, initialCockpit, takePendingBt, copyLink,
+  window.AppRouter = { parse, build, setTab, update, setWatchlist, setShareToken, initialCockpit, takePendingBt, copyLink,
     get state() { return { ...cur }; } };
 
   if (typeof window.addEventListener === 'function') {
