@@ -294,8 +294,8 @@
     st.detail = null;
     renderedSelectionKey = null;
     syncAddress();
+    window.SignalsSidebar.render();          // sol sekme (Canlı/Geçmiş/Backtest) hemen doğru vurgulansın
     if (opts && opts.activate) {
-      window.SignalsSidebar.render();
       onTabActivated();
     }
   }

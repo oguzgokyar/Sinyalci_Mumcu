@@ -499,3 +499,11 @@ test('share token: other query params are preserved', async () => {
   env.ctx.AppRouter.setShareToken(null);
   assert.equal(env.loc.search, '?x=1');
 });
+
+test('signals: restoring a backtest link highlights the Backtest side tab before activation', () => {
+  const e = signalsEnv();
+  const renders = [];
+  e.ctx.SignalsSidebar = { render() { renders.push(e.ctx.SignalsState.sidebarTab); } };
+  e.ctx.SignalsPage.restoreSelection({ side: 'backtest', tf: 'H1', runId: 53, sel: { kind: 'bt_trade', runId: 53, tradeId: 205 } }, { activate: false });
+  assert.deepEqual(renders, ['backtest']);
+});
