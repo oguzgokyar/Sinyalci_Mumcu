@@ -8,8 +8,9 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
 # Uygulama Fazı ve Test Doğrulama Raporu
 
 - durum:: tamamlandi
-- toplam_test:: 845_passed
-- basarisiz_test:: 2 (başka oturumun commit'lenmemiş tests/test_bt_deleted_links.py; bu işten önce de kırmızı)
+- toplam_test:: 837_passed
+- basarisiz_test:: 10 (2026-12-09 21:00 UTC çalıştırmasında tests/test_signal_api.py; canlı saate bağlı ROLLOVER engeli)
+- son_github_snapshot_testi:: 2026-12-09 (PYTHONPATH=. .venv/bin/python -m pytest tests/ -q; 837 passed, 10 failed, 2 warnings; 87,84 sn. Backtest referans kimliği, silinmiş koşu önbelleği ve signals BT view testleri geçti; tam paket yeşil değil.)
 - son_guncelleme_saatlik_analiz:: 2026-12-09 (845 pytest passed: +13 test_hourly, +9 test_bt_hourly_api, +10 test_bt_api E22, +2 test_runner, +1 test_ui_bt, +1 test_hourly_cli, +1 test_ui_bt_hourly; Node +9 ui_bt_hourly)
 - son_guncelleme_link_ile_erisim:: 2026-12-09 (805 pytest passed: +14 test_share_link, −4 eski /l/ testi; Node 132 PASS; canlı HTTPS + 2 Chromium 13/13)
 - son_guncelleme_url:: 2026-12-08_uniq_url (791 pytest passed; Node 127 PASS: +28 ui_router, +2 ui_bt_equity_filter; gerçek Chromium CDP derin link/F5/Geri-İleri/uzman yetki probu)

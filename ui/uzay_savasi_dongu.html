@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Derin Uzay İt Dalaşı — Gerçek GLB + HDRI + PBR (Three.js r187)</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #02040a;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #e2e8f0;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  .badge {
+    position: fixed; top: 14px; left: 16px;
+    font-size: clamp(9.5px, 2.4vw, 11px); letter-spacing: 0.5px; text-transform: uppercase;
+    white-space: nowrap;
+    color: rgba(226, 232, 240, 0.92);
+    background: rgba(4, 8, 20, 0.65);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    padding: 5px 12px; border-radius: 999px;
+    pointer-events: none; z-index: 20;
+  }
+  .credit {
+    position: fixed; right: 16px; bottom: 18px;
+    font-size: 11px; color: rgba(203, 213, 225, 0.78);
+    background: rgba(4, 8, 20, 0.62);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    padding: 5px 11px; border-radius: 999px;
+    pointer-events: none; z-index: 20;
+  }
+  .hud {
+    position: fixed; left: 16px; bottom: 18px;
+    display: flex; align-items: center; gap: 10px;
+    background: rgba(4, 8, 20, 0.72);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    border-radius: 999px;
+    padding: 7px 14px; font-size: 12px; z-index: 20;
+  }
+  .btn {
+    background: rgba(56, 189, 248, 0.22);
+    color: #7dd3fc;
+    border: 1px solid rgba(56, 189, 248, 0.5);
+    border-radius: 999px;
+    padding: 5px 12px; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: all 0.2s ease;
+  }
+  .btn.active {
+    background: rgba(16, 185, 129, 0.28);
+    color: #6ee7b7; border-color: rgba(16, 185, 129, 0.55);
+  }
+  .bar { width: 88px; height: 4px; background: rgba(148, 163, 184, 0.22); border-radius: 999px; overflow: hidden; }
+  .fill { height: 100%; width: 0%; background: linear-gradient(90deg, #22d3ee, #f97316); }
+  #errBanner {
+    display: none;
+    position: fixed; top: 52px; left: 16px; right: 16px;
+    background: rgba(127, 29, 29, 0.92);
+    color: #fecaca; border: 1px solid #f87171;
+    border-radius: 10px; padding: 10px 14px;
+    font-size: 12px; font-family: monospace; z-index: 99;
+    white-space: pre-wrap;
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div class="badge">Three.js r187 · Gerçek GLB + HDRI + PBR · 18s Döngü</div>
+<div id="errBanner"></div>
+<div class="hud">
+  <button id="audioBtn" class="btn">🔇 Sesi Aç</button>
+  <div class="bar"><div id="fill" class="fill"></div></div>
+  <span id="timer" style="font-variant-numeric:tabular-nums;color:#cbd5e1;">00.0s / 18.0s</span>
+</div>
+<div class="credit">Assets: Poly Haven (CC0) &amp; Kenney (CC0)</div>
+
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+const errBanner = document.getElementById("errBanner");
+function showErr(msg) {
+  errBanner.style.display = "block";
+  errBanner.textContent = "Hata: " + msg;
+}
+window.onerror = (msg, src, line, col) => { showErr(`${msg} (${line}:${col})`); return false; };
+window.addEventListener("unhandledrejection", (e) => { showErr(String(e.reason || e)); });
+
+const TAU = Math.PI * 2;
+const LOOP_SEC = 18.0;
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  powerPreference: "high-performance",
+  preserveDrawingBuffer: true
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.25;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const initAspect = window.innerWidth / window.innerHeight;
+const baseFov = (a) => (a < 1.0 ? 66 : 54);
+const camera = new THREE.PerspectiveCamera(baseFov(initAspect), initAspect, 0.1, 650);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.50, 0.45, 0.80
+);
+composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
+
+scene.add(new THREE.HemisphereLight(0x60a5fa, 0x3b1d5e, 0.85));
+const sunRim = new THREE.DirectionalLight(0xffe0b2, 2.8);
+sunRim.position.set(-70, 42, -55);
+scene.add(sunRim);
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+pmrem.compileEquirectangularShader();
+new HDRLoader().load(
+  "./assets/rogland_clear_night_1k.hdr",
+  (hdrTex) => {
+    hdrTex.mapping = THREE.EquirectangularReflectionMapping;
+    const envRT = pmrem.fromEquirectangular(hdrTex);
+    scene.environment = envRT.texture;
+    scene.environmentIntensity = 1.55;
+    hdrTex.dispose();
+    pmrem.dispose();
+  },
+  undefined,
+  (err) => showErr("HDRI yüklenemedi: " + err)
+);
+
+const nebulaMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  depthWrite: false,
+  vertexShader: `varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    varying vec3 vDir;
+    float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+    float noise(vec3 p) {
+      vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+        mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
+    }
+    void main() {
+      vec3 d = normalize(vDir);
+      float n1 = noise(d * 3.5), n2 = noise(d * 7.5 + 2.3);
+      float band = exp(-pow(d.y * 2.2 + 0.15, 2.0));
+      vec3 col = vec3(0.008, 0.012, 0.032) + vec3(0.04, 0.19, 0.38) * n1 * band + vec3(0.24, 0.07, 0.36) * n2 * band;
+      gl_FragColor = vec4(col, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }
+  `
+});
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(280, 32, 24), nebulaMat));
+
+const starGeo = new THREE.BufferGeometry();
+const starPos = new Float32Array(2200 * 3);
+for (let i = 0; i < 2200; i++) {
+  const th = Math.random() * TAU, ph = Math.acos(2 * Math.random() - 1), r = 190 + Math.random() * 75;
+  starPos[i * 3] = r * Math.sin(ph) * Math.cos(th);
+  starPos[i * 3 + 1] = r * Math.cos(ph);
+  starPos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
+}
+starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
+scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xe2e8f0, size: 0.72, transparent: true, opacity: 0.9 })));
+
+const planetGroup = new THREE.Group();
+planetGroup.position.set(64, 14, -142);
+const planetMat = new THREE.ShaderMaterial({
+  vertexShader: `varying vec3 vNormal; varying vec3 vWorldPos; void main() { vNormal = normalize(mat3(modelMatrix) * normal); vec4 wp = modelMatrix * vec4(position, 1.0); vWorldPos = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+  fragmentShader: `
+    varying vec3 vNormal; varying vec3 vWorldPos;
+    void main() {
+      vec3 N = normalize(vNormal), V = normalize(cameraPosition - vWorldPos), L = normalize(vec3(-0.7, 0.4, -0.5));
+      float diff = max(dot(N, L), 0.04), fres = pow(1.0 - max(dot(N, V), 0.0), 3.2);
+      vec3 bandCol = mix(vec3(0.12, 0.24, 0.42), vec3(0.28, 0.46, 0.65), 0.5 + 0.5 * sin(N.y * 14.0));
+      gl_FragColor = vec4(bandCol * diff + vec3(0.35, 0.75, 1.0) * fres * 0.85, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }
+  `
+});
+planetGroup.add(new THREE.Mesh(new THREE.SphereGeometry(24, 40, 32), planetMat));
+const ringGeo = new THREE.RingGeometry(31, 48, 64);
+ringGeo.rotateX(Math.PI * 0.42); ringGeo.rotateY(0.25);
+planetGroup.add(new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x7dd3fc, side: THREE.DoubleSide, transparent: true, opacity: 0.28, depthWrite: false })));
+scene.add(planetGroup);
+
+function buildShieldMesh(rx, ry, rz, colorHex) {
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    uniforms: { uIntensity: { value: 0.0 }, uColor: { value: new THREE.Color(colorHex) } },
+    vertexShader: `varying vec3 vNormal; varying vec3 vWorldPos; varying vec2 vUv; void main() { vUv = uv; vNormal = normalize(mat3(modelMatrix) * normal); vec4 wp = modelMatrix * vec4(position, 1.0); vWorldPos = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+    fragmentShader: `
+      uniform float uIntensity; uniform vec3 uColor; varying vec3 vNormal; varying vec3 vWorldPos; varying vec2 vUv;
+      void main() {
+        vec3 N = normalize(vNormal), V = normalize(cameraPosition - vWorldPos);
+        float fres = pow(1.0 - abs(dot(N, V)), 2.2);
+        vec2 p = vUv * vec2(26.0, 14.0);
+        float hex = abs(sin(p.x * 3.14159) * sin(p.y * 3.14159));
+        float grid = smoothstep(0.08, 0.28, hex);
+        float alpha = (fres * 0.52 + (1.0 - grid) * 0.25) * uIntensity * 0.65;
+        gl_FragColor = vec4(uColor * (0.95 + fres * 0.6), clamp(alpha, 0.0, 0.52));
+      }
+    `
+  });
+  const geo = new THREE.SphereGeometry(1, 24, 18); geo.scale(rx, ry, rz);
+  return { mesh: new THREE.Mesh(geo, mat), mat };
+}
+
+function normalizeAndCenterGLB(root, targetLen, forwardYaw = 0) {
+  root.rotation.y = forwardYaw;
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root);
+  const size = new THREE.Vector3(), center = new THREE.Vector3();
+  box.getSize(size); box.getCenter(center);
+  const scale = targetLen / Math.max(size.x, size.y, size.z, 0.001);
+  root.scale.setScalar(scale);
+  root.position.sub(center.multiplyScalar(scale));
+  return root;
+}
+
+const ship1Group = new THREE.Group(), ship2Group = new THREE.Group();
+const ship1Shield = buildShieldMesh(2.7, 1.15, 2.9, 0x22d3ee);
+const ship2Shield = buildShieldMesh(2.9, 1.20, 2.9, 0xff6b2c);
+ship1Group.add(ship1Shield.mesh); ship2Group.add(ship2Shield.mesh);
+
+const glowMat1 = new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+const glowMat2 = new THREE.MeshBasicMaterial({ color: 0xff551c, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
+const ship1Cones = [], ship2Cones = [];
+[-0.42, 0.42].forEach(x => {
+  const c1 = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.35, 12), glowMat1);
+  c1.rotation.x = -Math.PI / 2; c1.position.set(x, 0.05, -2.55); ship1Group.add(c1); ship1Cones.push(c1);
+});
+[-0.55, 0.55].forEach(x => {
+  const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.55, 12), glowMat2);
+  c2.rotation.x = -Math.PI / 2; c2.position.set(x, 0.05, -2.65); ship2Group.add(c2); ship2Cones.push(c2);
+});
+scene.add(ship1Group, ship2Group);
+
+const gltfLoader = new GLTFLoader();
+Promise.all([
+  gltfLoader.loadAsync("./assets/ship_interceptor.glb"),
+  gltfLoader.loadAsync("./assets/ship_assault.glb"),
+  gltfLoader.loadAsync("./assets/asteroid_detailed.glb")
+]).then(([g1, g2, gA]) => {
+  // Kenney gemileri +Z veya -Z yönelimine göre 180 deg (Math.PI) hizala -> motor konileri arkada kalır
+  const m1 = normalizeAndCenterGLB(g1.scene, 4.6, Math.PI);
+  m1.traverse(o => { if (o.isMesh && o.material) { o.material.metalness = Math.max(o.material.metalness ?? 0.6, 0.72); o.material.roughness = Math.min(o.material.roughness ?? 0.4, 0.34); } });
+  ship1Group.add(m1);
+
+  const m2 = normalizeAndCenterGLB(g2.scene, 4.8, Math.PI);
+  m2.traverse(o => { if (o.isMesh && o.material) { o.material.metalness = Math.max(o.material.metalness ?? 0.65, 0.78); o.material.roughness = Math.min(o.material.roughness ?? 0.45, 0.38); } });
+  ship2Group.add(m2);
+
+  astSpecs.forEach(([ax, ay, az, ar], idx) => {
+    const m = normalizeAndCenterGLB(gA.scene.clone(), ar, idx * 0.9);
+    const p = new THREE.Vector3(ax, ay, az);
+    for (let s = 0; s < 32; s++) {
+      const u = s / 32;
+      [curve1.getPointAt(u), curve2.getPointAt(u)].forEach(cp => {
+        const d = p.distanceTo(cp);
+        if (d < ar + 5.5) p.addScaledVector(p.clone().sub(cp).normalize(), (ar + 5.5) - d);
+      });
+    }
+    m.position.copy(p); scene.add(m);
+    asteroids.push({ mesh: m, rx: (idx % 2 === 0 ? 1 : -1), ry: (idx % 3 === 0 ? 2 : 1) });
+  });
+  if (fixedPhase !== null) animate();
+}).catch(err => showErr("GLB yüklenemedi: " + err));
+
+const curve1 = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(  0,  1.5,  26), new THREE.Vector3( 22,  5.0,  12),
+  new THREE.Vector3( 26, -3.5, -14), new THREE.Vector3(  6,  2.0, -30),
+  new THREE.Vector3(-22, -2.5, -18), new THREE.Vector3(-26,  4.5,   8)
+], true, "centripetal", 0.5);
+
+const curve2 = new THREE.CatmullRomCurve3([
+  new THREE.Vector3( -6.5,  5.5,  33), new THREE.Vector3( 17.5,  6.8,  17),
+  new THREE.Vector3( 31.0,  0.5,  -9), new THREE.Vector3( 12.5,  5.0, -25),
+  new THREE.Vector3(-17.0, -5.8, -22), new THREE.Vector3(-22.5,  1.2,  14)
+], true, "centripetal", 0.5);
+
+const camCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3( -7.5,  5.6,  42.5), new THREE.Vector3( 19.5,  8.0,  22.5),
+  new THREE.Vector3( 35.5, -0.5,  -8.5), new THREE.Vector3(  4.5,  7.0, -39.0),
+  new THREE.Vector3(-31.0, -0.8, -17.5), new THREE.Vector3(-30.5,  7.2,  19.0)
+], true, "centripetal", 0.5);
+
+const asteroids = [];
+const astSpecs = [
+  [ 14,  3.5,  12, 5.2], [-18, -4.5,  16, 6.4], [ 26,  6.0, -14, 5.8],
+  [-24,  2.5, -18, 6.8], [  0,  8.5, -34, 5.6], [  8, -7.5,  32, 5.5],
+  [ 34, -3.0,   4, 7.2], [-35,  5.0,  -4, 6.2], [ 19, -8.0, -28, 5.4],
+  [-16,  9.0,  26, 6.0], [ 40,  4.0,  22, 7.6], [-42, -5.0,  20, 6.8],
+  [ 28,  9.5,  35, 5.8], [-28, -9.0, -32, 6.4], [  4, 11.0,   6, 4.6],
+  [ -6,-10.5,  -8, 4.8], [ 46, -6.0, -24, 7.5], [-45,  7.0, -28, 6.9]
+];
+
+const laserGeo = new THREE.CylinderGeometry(0.06, 0.06, 3.2, 8); laserGeo.rotateX(Math.PI / 2);
+const laserCyanMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, blending: THREE.AdditiveBlending });
+const laserOrangeMat = new THREE.MeshBasicMaterial({ color: 0xff5a1f, blending: THREE.AdditiveBlending });
+const laserPool = Array.from({ length: 6 }, (_, i) => {
+  const m = new THREE.Mesh(laserGeo, i < 3 ? laserCyanMat : laserOrangeMat);
+  m.visible = false; scene.add(m); return m;
+});
+
+const DUST_COUNT = 160;
+const dustInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.03, 0.03, 0.9), new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.45 }), DUST_COUNT);
+scene.add(dustInst);
+const dustSeeds = Array.from({ length: DUST_COUNT }, (_, i) => ({ x: Math.sin(i * 12.7) * 42, y: Math.cos(i * 7.1) * 18, z: Math.sin(i * 3.9) * 42 }));
+
+const SPARK_COUNT = 24;
+const sparkInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 6, 6), new THREE.MeshBasicMaterial({ color: 0x38bdf8, blending: THREE.AdditiveBlending }), SPARK_COUNT);
+scene.add(sparkInst);
+
+const TRAIL_LEN = 14, trail1 = [], trail2 = [];
+for (let i = 0; i < TRAIL_LEN; i++) {
+  const t1 = new THREE.Mesh(new THREE.SphereGeometry(0.14 * (1 - i / TRAIL_LEN), 8, 8), new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.55 * (1 - i / TRAIL_LEN), blending: THREE.AdditiveBlending, depthWrite: false }));
+  const t2 = new THREE.Mesh(new THREE.SphereGeometry(0.17 * (1 - i / TRAIL_LEN), 8, 8), new THREE.MeshBasicMaterial({ color: 0xff551c, transparent: true, opacity: 0.55 * (1 - i / TRAIL_LEN), blending: THREE.AdditiveBlending, depthWrite: false }));
+  scene.add(t1, t2); trail1.push(t1); trail2.push(t2);
+}
+
+const _p1 = new THREE.Vector3(), _t1 = new THREE.Vector3();
+const _p2 = new THREE.Vector3(), _t2 = new THREE.Vector3();
+const _camLook = new THREE.Vector3(), _dummy = new THREE.Object3D();
+const _up = new THREE.Vector3(0, 1, 0), _m4 = new THREE.Matrix4();
+
+function orientShip(mesh, pos, tangent, rollAngle) {
+  mesh.position.copy(pos);
+  _m4.lookAt(pos.clone().add(tangent), pos, _up);
+  mesh.quaternion.setFromRotationMatrix(_m4);
+  mesh.rotateZ(rollAngle);
+}
+
+function updateScene(phase) {
+  const p = ((phase % 1.0) + 1.0) % 1.0, t = p * TAU;
+  asteroids.forEach(a => { a.mesh.rotation.x = t * a.rx; a.mesh.rotation.y = t * a.ry; });
+
+  curve1.getPointAt(p, _p1); curve1.getTangentAt(p, _t1);
+  orientShip(ship1Group, _p1, _t1, Math.sin(t) * 0.65 + t);
+
+  const p2 = (p + 0.015 * Math.sin(t)) % 1.0, p2Norm = p2 < 0 ? p2 + 1.0 : p2;
+  curve2.getPointAt(p2Norm, _p2); curve2.getTangentAt(p2Norm, _t2);
+  orientShip(ship2Group, _p2, _t2, -Math.sin(t) * 0.55 - t);
+
+  const pulse = 0.85 + 0.25 * Math.sin(t * 12.0);
+  ship1Cones.forEach(c => c.scale.set(1, pulse, 1));
+  ship2Cones.forEach(c => c.scale.set(1, pulse, 1));
+
+  for (let i = 0; i < TRAIL_LEN; i++) {
+    const dt = (i + 1) * 0.0045;
+    trail1[i].position.copy(curve1.getPointAt((p - dt + 1.0) % 1.0));
+    trail2[i].position.copy(curve2.getPointAt((p2Norm - dt + 1.0) % 1.0));
+  }
+
+  const shotWindows = [0.20, 0.48, 0.74];
+  let laserActive = 0;
+  for (let i = 0; i < 3; i++) {
+    const age = (p - shotWindows[i] + 1.0) % 1.0;
+    const b1 = laserPool[i], b2 = laserPool[i + 3];
+    if (age < 0.09) {
+      const f = age / 0.09;
+      b1.visible = true; b1.position.lerpVectors(_p2, _p1, f); b1.lookAt(_p1);
+      b2.visible = true; b2.position.lerpVectors(_p1, _p2, f); b2.lookAt(_p2);
+      laserActive = Math.max(laserActive, 1.0 - f);
+    } else { b1.visible = false; b2.visible = false; }
+  }
+
+  const hit1 = Math.exp(-Math.pow((p - 0.28) / 0.032, 2));
+  const hit2 = Math.exp(-Math.pow((p - 0.82) / 0.032, 2));
+  ship1Shield.mat.uniforms.uIntensity.value = hit1;
+  ship2Shield.mat.uniforms.uIntensity.value = hit2;
+
+  const hitGlow = Math.max(hit1, hit2), hitCenter = hit1 >= hit2 ? _p1 : _p2;
+  for (let i = 0; i < SPARK_COUNT; i++) {
+    const a = (i / SPARK_COUNT) * TAU, rad = 1.6 + (1.0 - hitGlow) * 3.8;
+    _dummy.position.set(hitCenter.x + Math.cos(a) * rad, hitCenter.y + Math.sin(a * 2.0) * rad * 0.5, hitCenter.z + Math.sin(a) * rad);
+    _dummy.scale.setScalar(hitGlow > 0.05 ? hitGlow : 0.0001);
+    _dummy.updateMatrix(); sparkInst.setMatrixAt(i, _dummy.matrix);
+  }
+  sparkInst.instanceMatrix.needsUpdate = true;
+
+  for (let i = 0; i < DUST_COUNT; i++) {
+    const ds = dustSeeds[i];
+    _dummy.position.set(ds.x + Math.sin(t + i) * 0.6, ds.y + Math.cos(t + i) * 0.4, ds.z);
+    _dummy.lookAt(_dummy.position.clone().add(_t1));
+    _dummy.updateMatrix(); dustInst.setMatrixAt(i, _dummy.matrix);
+  }
+  dustInst.instanceMatrix.needsUpdate = true;
+
+  camera.position.copy(camCurve.getPointAt(p));
+  _camLook.addVectors(_p1, _p2).multiplyScalar(0.5);
+  camera.lookAt(_camLook);
+  return { laserActive, hitGlow, dist: _p1.distanceTo(camera.position) };
+}
+
+const audioBtn = document.getElementById("audioBtn");
+let audioCtx = null, audioOn = false, masterGain = null;
+let ionOsc1 = null, ionOsc2 = null, laserOsc = null, laserGain = null, shieldGain = null;
+
+function initAudio() {
+  if (audioCtx) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  audioCtx = new AC();
+  masterGain = audioCtx.createGain(); masterGain.gain.value = 0; masterGain.connect(audioCtx.destination);
+  ionOsc1 = audioCtx.createOscillator(); ionOsc1.type = "sawtooth"; ionOsc1.frequency.value = 72;
+  const f1 = audioCtx.createBiquadFilter(); f1.type = "lowpass"; f1.frequency.value = 320;
+  const g1 = audioCtx.createGain(); g1.gain.value = 0.22;
+  ionOsc1.connect(f1); f1.connect(g1); g1.connect(masterGain); ionOsc1.start();
+
+  ionOsc2 = audioCtx.createOscillator(); ionOsc2.type = "triangle"; ionOsc2.frequency.value = 108;
+  const g2 = audioCtx.createGain(); g2.gain.value = 0.16;
+  ionOsc2.connect(g2); g2.connect(masterGain); ionOsc2.start();
+
+  laserOsc = audioCtx.createOscillator(); laserOsc.type = "sawtooth"; laserOsc.frequency.value = 880;
+  laserGain = audioCtx.createGain(); laserGain.gain.value = 0;
+  laserOsc.connect(laserGain); laserGain.connect(masterGain); laserOsc.start();
+
+  const shieldOsc = audioCtx.createOscillator(); shieldOsc.type = "sine"; shieldOsc.frequency.value = 58;
+  shieldGain = audioCtx.createGain(); shieldGain.gain.value = 0;
+  shieldOsc.connect(shieldGain); shieldGain.connect(masterGain); shieldOsc.start();
+
+  [55, 110, 164.81].forEach((f, i) => {
+    const o = audioCtx.createOscillator(); o.type = "sine"; o.frequency.value = f;
+    const g = audioCtx.createGain(); g.gain.value = 0.04 / (i + 1);
+    o.connect(g); g.connect(masterGain); o.start();
+  });
+}
+
+audioBtn.addEventListener("click", () => {
+  initAudio();
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  audioOn = !audioOn;
+  masterGain.gain.setTargetAtTime(audioOn ? 0.78 : 0.0, audioCtx.currentTime, 0.2);
+  audioBtn.textContent = audioOn ? "🔊 Ses Açık (Sentez)" : "🔇 Sesi Aç";
+  audioBtn.classList.toggle("active", audioOn);
+});
+
+const fill = document.getElementById("fill"), timerEl = document.getElementById("timer");
+const params = new URLSearchParams(window.location.search);
+const fixedPhase = params.has("phase") ? parseFloat(params.get("phase")) : null;
+
+const timer = new THREE.Timer();
+timer.connect(document);
+
+window.addEventListener("resize", () => {
+  const a = window.innerWidth / window.innerHeight;
+  camera.aspect = a; camera.fov = baseFov(a); camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+});
+
+function animate() {
+  timer.update();
+  const elapsed = timer.getElapsed();
+  const phase = fixedPhase !== null ? fixedPhase : ((elapsed % LOOP_SEC) / LOOP_SEC);
+  const st = updateScene(phase);
+  composer.render();
+  fill.style.width = `${(phase * 100).toFixed(1)}%`;
+  timerEl.textContent = `${(phase * LOOP_SEC).toFixed(1).padStart(4, "0")}s / ${LOOP_SEC.toFixed(1)}s`;
+  if (audioOn && ionOsc1) {
+    const t = audioCtx.currentTime;
+    const prox = Math.max(0.4, Math.min(1.5, 16.0 / Math.max(4.0, st.dist)));
+    ionOsc1.frequency.setTargetAtTime(65 + prox * 38, t, 0.05);
+    ionOsc2.frequency.setTargetAtTime(98 + prox * 52, t, 0.05);
+    laserOsc.frequency.setTargetAtTime(220 + st.laserActive * 980, t, 0.02);
+    laserGain.gain.setTargetAtTime(st.laserActive * 0.14, t, 0.02);
+    shieldGain.gain.setTargetAtTime(st.hitGlow * 0.35, t, 0.03);
+  }
+}
+
+if (fixedPhase !== null) animate(); else renderer.setAnimationLoop(animate);
+
+window.__VERIFY_SPACE__ = (p) => {
+  updateScene(p);
+  return {
+    camPos: camera.position.toArray(), camLook: _camLook.toArray(),
+    s1Pos: ship1Group.position.toArray(), s1Quat: ship1Group.quaternion.toArray(),
+    s2Pos: ship2Group.position.toArray(), s2Quat: ship2Group.quaternion.toArray()
+  };
+};
+</script>
+</body>
+</html>

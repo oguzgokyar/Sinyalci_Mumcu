@@ -1,0 +1,140 @@
+====================================================================================================
+KOŞU #53  n=205  kayıp=119  kazanç=86  net=+47.58R
+TÜMÜ                   n=205 WR=42.0% E[R]=+0.232 [+0.03;+0.43] Σ= +47.6
+keşif 2023-24          n=121 WR=41.3% E[R]=+0.212 [-0.04;+0.47] Σ= +25.6
+doğrulama 2025-26      n= 84 WR=42.9% E[R]=+0.262 [-0.07;+0.60] Σ= +22.0
+rastgele yön farkı: +0.180R | ters yön E[R]: -0.145R
+kayıpların toplamı: -122.7R, ort -1.031R, en kötü -2.09R; <-1.1R: 4 (gap/spread)
+
+== 1) KAYIP ARKETİPLERİ (yol tabanlı teşhis, filtre değil) ==
+  A1 Haber anında SL (±30dk HIGH)          n= 17 (%14.3)  ΣR= -17.5  medyan süre= 30.2s  keşif/doğ=12/5
+  A2 Hedefe yürüdü, döndü (MFE≥1R)         n= 27 (%22.7)  ΣR= -28.6  medyan süre= 94.9s  keşif/doğ=13/14
+  A3 Anında red (MFE<0.25R, ≤6s)           n= 13 (%10.9)  ΣR= -13.3  medyan süre=  2.8s  keşif/doğ=8/5
+  A4 Hiç gitmedi, yavaş eridi (MFE<0.25R)  n= 20 (%16.8)  ΣR= -20.5  medyan süre= 20.4s  keşif/doğ=11/9
+  A5 Yarım deneme (0.25≤MFE<1R)            n= 42 (%35.3)  ΣR= -42.9  medyan süre= 26.7s  keşif/doğ=27/15
+  Rastgele yürüyüş referansı: kayıpların %25'i önce +1R görür → gözlenen %27
+  Kayıp MFE medyanı 0.46R, kazanç MAE medyanı 0.41R, kazançların %36'i önce −0.5R gördü
+  İlk 3 saat: kayıplarda MAE3 medyan 0.26R vs kazançlarda 0.16R; MFE3 kayıp 0.20 vs kazanç 0.35
+
+== 2) GİRİŞ ANINDA BİLİNEN ÖZELLİKLER — tercile dilimleri (tüm | keşif | doğrulama) ==
+ sl_atr
+   ≤3.18          tüm n= 68 E=+0.297 | keşif n= 41 E=+0.356 | doğ n= 27 E=+0.209
+   3.18–3.74      tüm n= 69 E=+0.111 | keşif n= 36 E=-0.026 | doğ n= 33 E=+0.261
+   >3.74          tüm n= 68 E=+0.289 | keşif n= 44 E=+0.272 | doğ n= 24 E=+0.322
+ atr_regime
+   ≤0.84          tüm n= 68 E=+0.113 | keşif n= 47 E=-0.021 | doğ n= 21 E=+0.413
+   0.84–1.10      tüm n= 69 E=+0.488 | keşif n= 41 E=+0.806 | doğ n= 28 E=+0.021
+   >1.10          tüm n= 68 E=+0.092 | keşif n= 33 E=-0.196 | doğ n= 35 E=+0.363
+ trend_h1
+   ≤0.68          tüm n= 68 E=+0.168 | keşif n= 39 E=+0.199 | doğ n= 29 E=+0.127
+   0.68–2.28      tüm n= 69 E=+0.067 | keşif n= 46 E=+0.084 | doğ n= 23 E=+0.034
+   >2.28          tüm n= 68 E=+0.463 | keşif n= 36 E=+0.388 | doğ n= 32 E=+0.548
+ trend_h4
+   ≤0.45          tüm n= 68 E=+0.167 | keşif n= 43 E=+0.224 | doğ n= 25 E=+0.068
+   0.45–2.63      tüm n= 69 E=+0.054 | keşif n= 41 E=+0.075 | doğ n= 28 E=+0.024
+   >2.63          tüm n= 68 E=+0.478 | keşif n= 37 E=+0.348 | doğ n= 31 E=+0.632
+ slope24
+   ≤0.18          tüm n= 68 E=+0.167 | keşif n= 38 E=+0.229 | doğ n= 30 E=+0.088
+   0.18–2.14      tüm n= 69 E=+0.329 | keşif n= 43 E=+0.232 | doğ n= 26 E=+0.490
+   >2.14          tüm n= 68 E=+0.198 | keşif n= 40 E=+0.173 | doğ n= 28 E=+0.235
+ pos24_dir
+   ≤0.72          tüm n= 68 E=+0.252 | keşif n= 48 E=+0.279 | doğ n= 20 E=+0.187
+   0.72–0.88      tüm n= 69 E=+0.143 | keşif n= 38 E=+0.084 | doğ n= 31 E=+0.214
+   >0.88          tüm n= 68 E=+0.303 | keşif n= 35 E=+0.258 | doğ n= 33 E=+0.352
+ er24
+   ≤0.10          tüm n= 68 E=+0.124 | keşif n= 39 E=+0.045 | doğ n= 29 E=+0.230
+   0.10–0.21      tüm n= 69 E=+0.312 | keşif n= 45 E=+0.374 | doğ n= 24 E=+0.196
+   >0.21          tüm n= 68 E=+0.259 | keşif n= 37 E=+0.190 | doğ n= 31 E=+0.342
+ chase_atr
+   ≤0.91          tüm n= 68 E=+0.083 | keşif n= 41 E=-0.075 | doğ n= 27 E=+0.322
+   0.91–1.40      tüm n= 69 E=+0.327 | keşif n= 36 E=+0.303 | doğ n= 33 E=+0.352
+   >1.40          tüm n= 68 E=+0.285 | keşif n= 44 E=+0.403 | doğ n= 24 E=+0.069
+ fvg_gap_atr
+   ≤0.44          tüm n= 69 E=+0.373 | keşif n= 38 E=+0.241 | doğ n= 31 E=+0.535
+   0.44–0.66      tüm n= 69 E=+0.241 | keşif n= 43 E=+0.300 | doğ n= 26 E=+0.143
+   >0.66          tüm n= 67 E=+0.078 | keşif n= 40 E=+0.089 | doğ n= 27 E=+0.062
+ sweep_depth_atr
+   ≤0.23          tüm n= 68 E=+0.260 | keşif n= 38 E=+0.475 | doğ n= 30 E=-0.012
+   0.23–0.67      tüm n= 69 E=+0.234 | keşif n= 42 E=+0.176 | doğ n= 27 E=+0.323
+   >0.67          tüm n= 68 E=+0.202 | keşif n= 41 E=+0.003 | doğ n= 27 E=+0.504
+ bars_to_choch
+   ≤3.00          tüm n= 69 E=+0.219 | keşif n= 42 E=+0.250 | doğ n= 27 E=+0.170
+   3.00–6.00      tüm n= 86 E=+0.271 | keşif n= 56 E=+0.316 | doğ n= 30 E=+0.188
+   >6.00          tüm n= 50 E=+0.183 | keşif n= 23 E=-0.112 | doğ n= 27 E=+0.434
+ choch_body_atr
+   ≤0.60          tüm n= 68 E=+0.124 | keşif n= 43 E=+0.016 | doğ n= 25 E=+0.309
+   0.60–1.06      tüm n= 69 E=+0.239 | keşif n= 38 E=+0.232 | doğ n= 31 E=+0.248
+   >1.06          tüm n= 68 E=+0.334 | keşif n= 40 E=+0.403 | doğ n= 28 E=+0.235
+ acceptance
+   =0             tüm n=141 E=+0.247 | keşif n= 81 E=+0.267 | doğ n= 60 E=+0.220
+   >0             tüm n= 64 E=+0.199 | keşif n= 40 E=+0.100 | doğ n= 24 E=+0.366
+ barrier_r
+   ≤0.27          tüm n= 56 E=+0.252 | keşif n= 29 E=+0.326 | doğ n= 27 E=+0.173
+   0.27–0.69      tüm n= 56 E=+0.153 | keşif n= 38 E=+0.229 | doğ n= 18 E=-0.010
+   >0.69          tüm n= 56 E=+0.371 | keşif n= 33 E=+0.244 | doğ n= 23 E=+0.554
+ news_next4
+   =0             tüm n=177 E=+0.279 | keşif n=100 E=+0.292 | doğ n= 77 E=+0.261
+   >0             tüm n= 28 E=-0.062 | keşif n= 21 E=-0.173 | doğ n=  7 E=+0.270
+ news_pre2
+   =0             tüm n=180 E=+0.206 | keşif n=104 E=+0.182 | doğ n= 76 E=+0.238
+   >0             tüm n= 25 E=+0.423 | keşif n= 17 E=+0.392 | doğ n=  8 E=+0.490
+ open_n
+   =0             tüm n=144 E=+0.335 | keşif n= 89 E=+0.256 | doğ n= 55 E=+0.461
+   >0             tüm n= 61 E=-0.010 | keşif n= 32 E=+0.087 | doğ n= 29 E=-0.117
+ same_usd_open
+   =0             tüm n=177 E=+0.268 | keşif n=108 E=+0.197 | doğ n= 69 E=+0.380
+   >0             tüm n= 28 E=+0.004 | keşif n= 13 E=+0.335 | doğ n= 15 E=-0.282
+ h_since_prev_sym
+   ≤141.18        tüm n= 67 E=+0.324 | keşif n= 37 E=+0.434 | doğ n= 30 E=+0.189
+   141.18–371.46  tüm n= 68 E=+0.021 | keşif n= 46 E=+0.082 | doğ n= 22 E=-0.106
+   >371.46        tüm n= 67 E=+0.320 | keşif n= 35 E=+0.081 | doğ n= 32 E=+0.582
+ spread_r
+   ≤0.01          tüm n= 68 E=-0.012 | keşif n= 32 E=-0.080 | doğ n= 36 E=+0.047
+   0.01–0.02      tüm n= 69 E=+0.463 | keşif n= 33 E=+0.618 | doğ n= 36 E=+0.321
+   >0.02          tüm n= 68 E=+0.242 | keşif n= 56 E=+0.139 | doğ n= 12 E=+0.726
+
+ Takvim/sembol dilimleri
+   06-11 UTC              n= 44 WR=25.0% E[R]=-0.276 [-0.67;+0.13] Σ= -12.1 | keşif -0.286 (n=24) | doğ -0.264 (n=20)  ◀ İKİ YARIDA NEGATİF
+   00-06 UTC              n= 31 WR=51.6% E[R]=+0.530 [+0.05;+1.02] Σ= +16.4 | keşif +0.126 (n=13) | doğ +0.822 (n=18)
+   11-16 UTC              n= 78 WR=48.7% E[R]=+0.421 [+0.09;+0.74] Σ= +32.8 | keşif +0.495 (n=51) | doğ +0.282 (n=27)
+   16-24 UTC              n= 52 WR=40.4% E[R]=+0.201 [-0.19;+0.61] Σ= +10.4 | keşif +0.169 (n=33) | doğ +0.255 (n=19)
+   Cuma                   n= 36 WR=36.1% E[R]=+0.059 [-0.43;+0.61] Σ=  +2.1 | keşif -0.133 (n=20) | doğ +0.300 (n=16)
+   saat içi giriş (dk>0)  n=  9 WR=33.3% E[R]=-0.132 [-1.13;+0.99] Σ=  -1.2 | keşif -0.013 (n=6) | doğ -0.369 (n=3)
+   H1 kapanışı giriş (dk=0) n=196 WR=42.3% E[R]=+0.249 [+0.04;+0.45] Σ= +48.8 | keşif +0.223 (n=115) | doğ +0.285 (n=81)
+   hafta sonu taşıyan     n= 84 WR=52.4% E[R]=+0.552 [+0.23;+0.88] Σ= +46.3 | keşif +0.412 (n=48) | doğ +0.738 (n=36)
+   önceki aynı sembol kayıp n=116 WR=44.8% E[R]=+0.314 [+0.06;+0.57] Σ= +36.4 | keşif +0.206 (n=68) | doğ +0.467 (n=48)
+
+ İki yarıda da negatif kalan dilimler (aday 'zarar nedeni'):
+   06-11 UTC : n=44 E=-0.276 (keşif -0.286 / doğ -0.264)
+
+== 3) ÇIKIŞ YÖNETİMİ — aynı girişler, M1 yolu (Δ = varyant − taban, gün-blok %95 GA) ==
+ BASE sim toplam +49.18R vs kayıt +47.58R
+  TS4_0.25   E[R]=+0.190 Δ=-0.050 [-0.177;+0.067] keşif -0.056 doğ -0.040 DD 7.4→7.4R  değişen=80
+  TS4_0.5    E[R]=+0.163 Δ=-0.077 [-0.234;+0.072] keşif -0.037 doğ -0.135 DD 7.4→6.4R  değişen=129
+  TS8_0.25   E[R]=+0.234 Δ=-0.006 [-0.100;+0.082] keşif -0.015 doğ +0.007 DD 7.4→6.2R  değişen=55
+  TS8_0.5    E[R]=+0.163 Δ=-0.077 [-0.212;+0.055] keşif -0.064 doğ -0.096 DD 7.4→8.0R  değişen=99
+  TS12_0.25  E[R]=+0.228 Δ=-0.012 [-0.103;+0.067] keşif -0.032 doğ +0.016 DD 7.4→8.3R  değişen=47
+  TS12_0.5   E[R]=+0.186 Δ=-0.054 [-0.178;+0.063] keşif -0.047 doğ -0.064 DD 7.4→9.0R  değişen=87
+  TS24_0.25  E[R]=+0.230 Δ=-0.010 [-0.076;+0.045] keşif -0.023 doğ +0.009 DD 7.4→9.4R  değişen=21
+  TS24_0.5   E[R]=+0.251 Δ=+0.011 [-0.074;+0.087] keşif +0.019 doğ -0.001 DD 7.4→8.9R  değişen=40
+  TS48_0.25  E[R]=+0.237 Δ=-0.003 [-0.058;+0.044] keşif +0.006 doğ -0.015 DD 7.4→7.4R  değişen=14
+  TS48_0.5   E[R]=+0.248 Δ=+0.008 [-0.059;+0.073] keşif +0.029 doğ -0.023 DD 7.4→8.3R  değişen=26
+  CHF        E[R]=+0.118 Δ=-0.122 [-0.280;+0.038] keşif -0.153 doğ -0.077 DD 7.4→6.3R  değişen=156
+  FVGF       E[R]=+0.166 Δ=-0.074 [-0.187;+0.029] keşif -0.043 doğ -0.117 DD 7.4→10.9R  değişen=101
+  BE15       E[R]=+0.206 Δ=-0.034 [-0.098;+0.024] keşif -0.058 doğ +0.000 DD 7.4→6.4R  değişen=17
+
+== 4) RİSK SKORU YÖNTEMİ — keşifte seçilen kurallar, doğrulamada sınanır ==
+ Keşiften seçilen 1 kural:
+   atr_regime high (1.07,inf] keşif E=-0.266 n=40
+  keşif (in-sample):
+    skor 0                 n= 81 WR=49.4% E[R]=+0.448 [+0.13;+0.77] Σ= +36.3
+    skor 1                 n= 40 WR=25.0% E[R]=-0.266 [-0.63;+0.13] Σ= -10.6
+    skor 2                 n=  0
+    skor ≥3                n=  0
+  doğrulama (OOS):
+    skor 0                 n= 46 WR=43.5% E[R]=+0.267 [-0.19;+0.72] Σ= +12.3
+    skor 1                 n= 38 WR=42.1% E[R]=+0.255 [-0.18;+0.69] Σ=  +9.7
+    skor 2                 n=  0
+    skor ≥3                n=  0
+
+Bakılan hücre sayısı (bu rapordaki dilim+varyant): 77. %95 GA ile ~4 sahte 'anlamlı' hücre beklenir.

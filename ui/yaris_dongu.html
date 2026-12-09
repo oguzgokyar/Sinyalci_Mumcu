@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Gece Pisti Düellosu — Three.js r187 Sonsuz Döngü</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #040711;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #e2e8f0;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  .badge {
+    position: fixed; top: 14px; left: 16px;
+    font-size: clamp(9.5px, 2.4vw, 11px); letter-spacing: 0.5px; text-transform: uppercase;
+    white-space: nowrap;
+    color: rgba(226, 232, 240, 0.9);
+    background: rgba(5, 9, 20, 0.60);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    padding: 5px 12px; border-radius: 999px;
+    pointer-events: none; z-index: 20;
+  }
+  .hud {
+    position: fixed; left: 16px; bottom: 18px;
+    display: flex; align-items: center; gap: 10px;
+    background: rgba(5, 9, 20, 0.72);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    border-radius: 999px;
+    padding: 7px 14px; font-size: 12px; z-index: 20;
+  }
+  .btn {
+    background: rgba(56, 189, 248, 0.22);
+    color: #7dd3fc;
+    border: 1px solid rgba(56, 189, 248, 0.5);
+    border-radius: 999px;
+    padding: 5px 12px; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: all 0.2s ease;
+  }
+  .btn.active {
+    background: rgba(16, 185, 129, 0.28);
+    color: #6ee7b7; border-color: rgba(16, 185, 129, 0.55);
+  }
+  .bar { width: 88px; height: 4px; background: rgba(148, 163, 184, 0.22); border-radius: 999px; overflow: hidden; }
+  .fill { height: 100%; width: 0%; background: linear-gradient(90deg, #ef4444, #38bdf8); }
+  #errBanner {
+    display: none;
+    position: fixed; top: 52px; left: 16px; right: 16px;
+    background: rgba(127, 29, 29, 0.92);
+    color: #fecaca; border: 1px solid #f87171;
+    border-radius: 10px; padding: 10px 14px;
+    font-size: 12px; font-family: monospace; z-index: 99;
+    white-space: pre-wrap;
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div class="badge">Three.js r187 · Gece Pisti Düellosu · 16s Sonsuz Döngü</div>
+<div id="errBanner"></div>
+<div class="hud">
+  <button id="audioBtn" class="btn">🔇 Sesi Aç</button>
+  <div class="bar"><div id="fill" class="fill"></div></div>
+  <span id="timer" style="font-variant-numeric:tabular-nums;color:#cbd5e1;">00.0s / 16.0s</span>
+</div>
+
+<script type="module">
+import * as THREE from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+const errBanner = document.getElementById("errBanner");
+function showErr(msg) {
+  errBanner.style.display = "block";
+  errBanner.textContent = "Hata: " + msg;
+}
+window.onerror = (msg, src, line, col) => { showErr(`${msg} (${line}:${col})`); return false; };
+window.addEventListener("unhandledrejection", (e) => { showErr(String(e.reason || e)); });
+
+const TAU = Math.PI * 2;
+const LOOP_SEC = 16.0;
+const TRACK_RADIUS = 38.0;
+const TRACK_WIDTH = 13.0;
+const BANK_ANGLE = 0.145; // ~8.3 derece dışa eğimli (banked) pist
+const LAPS_PER_LOOP = 2;  // 16 saniyede tam 2 tur -> phase=0 ve phase=1 özdeş!
+const FOG_HEX = 0x070b18;
+
+// =========================================================================
+// 1. PROSEDÜREL PBR DOKULAR (ASFALT + KERB + EQUIRECTANGULAR PMREM IBL)
+// =========================================================================
+function makeAsphaltPBR() {
+  const size = 512;
+  const cCol = document.createElement("canvas");
+  const cBmp = document.createElement("canvas");
+  const cRgh = document.createElement("canvas");
+  cCol.width = cBmp.width = cRgh.width = size;
+  cCol.height = cBmp.height = cRgh.height = size;
+  const ctxC = cCol.getContext("2d");
+  const ctxB = cBmp.getContext("2d");
+  const ctxR = cRgh.getContext("2d");
+
+  const imgC = ctxC.createImageData(size, size);
+  const imgB = ctxB.createImageData(size, size);
+  const imgR = ctxR.createImageData(size, size);
+
+  // Deterministik pseudo-random
+  let seed = 1337;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  for (let y = 0; y < size; y++) {
+    const u = y / size; // pist genişliği (0=iç, 1=dış)
+    // İki yarış çizgisinde lastik izi (koyu ve biraz daha parlak/cilalı)
+    const groove1 = Math.exp(-Math.pow((u - 0.34) / 0.11, 2));
+    const groove2 = Math.exp(-Math.pow((u - 0.66) / 0.11, 2));
+    const racingLine = Math.max(groove1, groove2);
+    // Hafif nemli su birikintisi yamaları
+    const puddle = Math.max(0, Math.sin(u * 11.0) * Math.cos((y * 0.04)) * 0.5 + 0.15);
+
+    for (let x = 0; x < size; x++) {
+      const grain = rand();
+      const idx = (y * size + x) * 4;
+      const base = 24 + grain * 18 - racingLine * 9;
+      imgC.data[idx]     = Math.max(8, base) | 0;
+      imgC.data[idx + 1] = Math.max(9, base + 1) | 0;
+      imgC.data[idx + 2] = Math.max(12, base + 4) | 0;
+      imgC.data[idx + 3] = 255;
+
+      const bmp = (90 + grain * 130) | 0;
+      imgB.data[idx] = imgB.data[idx + 1] = imgB.data[idx + 2] = bmp;
+      imgB.data[idx + 3] = 255;
+
+      // Nemli asfalt: racingLine & puddle kısımları düşük roughness (parlak yansıma)
+      const rgh = Math.max(42, Math.min(230, 175 - racingLine * 65 - puddle * 55 + (grain - 0.5) * 45)) | 0;
+      imgR.data[idx] = imgR.data[idx + 1] = imgR.data[idx + 2] = rgh;
+      imgR.data[idx + 3] = 255;
+    }
+  }
+  ctxC.putImageData(imgC, 0, 0);
+  ctxB.putImageData(imgB, 0, 0);
+  ctxR.putImageData(imgR, 0, 0);
+
+  // Pist beyaz şerit kenar çizgileri + kesikli orta şerit çizgisi
+  ctxC.fillStyle = "rgba(235, 240, 248, 0.78)";
+  ctxC.fillRect(0, 16, size, 6);
+  ctxC.fillRect(0, size - 22, size, 6);
+  ctxC.fillStyle = "rgba(226, 232, 240, 0.42)";
+  ctxC.fillRect(32, size * 0.5 - 3, 192, 6);
+
+  const map = new THREE.CanvasTexture(cCol);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const bumpMap = new THREE.CanvasTexture(cBmp);
+  const roughnessMap = new THREE.CanvasTexture(cRgh);
+  [map, bumpMap, roughnessMap].forEach(t => {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(28, 1);
+  });
+  return { map, bumpMap, roughnessMap };
+}
+
+function makeKerbTexture() {
+  const c = document.createElement("canvas");
+  c.width = 256; c.height = 64;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#dc2626";
+  ctx.fillRect(0, 0, 128, 64);
+  ctx.fillStyle = "#f8fafc";
+  ctx.fillRect(128, 0, 128, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(48, 1);
+  return tex;
+}
+
+function makeTwilightEnvEquirect() {
+  const c = document.createElement("canvas");
+  c.width = 512; c.height = 256;
+  const ctx = c.getContext("2d");
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0.0, "#030612");
+  g.addColorStop(0.36, "#0d1b38");
+  g.addColorStop(0.49, "#2d2a5e"); // alacakaranlık mor-lacivert ufuk
+  g.addColorStop(0.54, "#5c345a"); // hafif gün batımı artığı
+  g.addColorStop(0.60, "#10192c");
+  g.addColorStop(1.0, "#03050c");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 256);
+
+  // Pist projektör ışıkları (metalik araçlarda net yansıma şeritleri oluşturur)
+  for (let i = 0; i < 12; i++) {
+    const x = (i / 12) * 512 + 16;
+    const grd = ctx.createRadialGradient(x, 118, 1, x, 118, 22);
+    grd.addColorStop(0, "rgba(255, 245, 225, 0.98)");
+    grd.addColorStop(0.35, "rgba(180, 215, 255, 0.45)");
+    grd.addColorStop(1, "rgba(20, 30, 60, 0)");
+    ctx.fillStyle = grd;
+    ctx.fillRect(x - 24, 94, 48, 48);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeSmokeTexture() {
+  const c = document.createElement("canvas");
+  c.width = 64; c.height = 64;
+  const ctx = c.getContext("2d");
+  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  g.addColorStop(0, "rgba(220, 228, 240, 0.55)");
+  g.addColorStop(0.5, "rgba(180, 195, 215, 0.22)");
+  g.addColorStop(1, "rgba(180, 195, 215, 0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// =========================================================================
+// 2. RENDERER, PMREM IBL, COMPOSER (BLOOM + OUTPUT) & SAHNE
+// =========================================================================
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  powerPreference: "high-performance",
+  preserveDrawingBuffer: true
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const envEquirect = makeTwilightEnvEquirect();
+const pmrem = new THREE.PMREMGenerator(renderer);
+pmrem.compileEquirectangularShader();
+const envRT = pmrem.fromEquirectangular(envEquirect);
+scene.environment = envRT.texture;
+scene.environmentIntensity = 1.25;
+envEquirect.dispose();
+pmrem.dispose();
+
+scene.background = new THREE.Color(FOG_HEX);
+scene.fog = new THREE.FogExp2(FOG_HEX, 0.0115);
+
+const initAspect = window.innerWidth / window.innerHeight;
+const baseFov = (a) => (a < 1.0 ? 64 : 50);
+const camera = new THREE.PerspectiveCamera(baseFov(initAspect), initAspect, 0.1, 450);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.42, // strength
+  0.45, // radius
+  0.80  // threshold
+);
+composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
+
+// Işıklar
+scene.add(new THREE.HemisphereLight(0x6b8cff, 0x111827, 0.85));
+const moonDir = new THREE.DirectionalLight(0xa5b4fc, 1.35);
+moonDir.position.set(-45, 65, -35);
+moonDir.castShadow = true;
+moonDir.shadow.mapSize.set(1024, 1024);
+scene.add(moonDir);
+
+// Alacakaranlık gök kubbesi & yıldızlar
+const skyGeo = new THREE.SphereGeometry(220, 32, 20);
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  depthWrite: false,
+  vertexShader: `
+    varying vec3 vPos;
+    void main() { vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+  `,
+  fragmentShader: `
+    varying vec3 vPos;
+    void main() {
+      float h = normalize(vPos).y;
+      vec3 zenith = vec3(0.015, 0.025, 0.07);
+      vec3 horizon = vec3(0.09, 0.06, 0.16);
+      vec3 col = mix(horizon, zenith, smoothstep(0.0, 0.55, max(0.0, h)));
+      gl_FragColor = vec4(col, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }
+  `
+});
+scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+const starGeo = new THREE.BufferGeometry();
+const starPos = new Float32Array(1100 * 3);
+for (let i = 0; i < 1100; i++) {
+  const th = Math.random() * TAU;
+  const ph = Math.acos(2 * Math.random() - 1);
+  const r = 175 + Math.random() * 25;
+  starPos[i * 3] = r * Math.sin(ph) * Math.cos(th);
+  starPos[i * 3 + 1] = Math.abs(r * Math.cos(ph)) + 14;
+  starPos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
+}
+starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
+scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xe2e8f0, size: 0.7, transparent: true, opacity: 0.8 })));
+
+// =========================================================================
+// 3. BANKED DAİRESEL PİST, KERBLER, BARİYERLER & PİST PROJEKTÖRLERİ
+// =========================================================================
+function buildBankedRingGeo(rInner, rOuter, segs, bankAngle, baseOffsetY = 0) {
+  const pos = [], uvs = [], idx = [];
+  const rMid = (rInner + rOuter) * 0.5;
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const ang = t * TAU;
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+
+    const yIn = baseOffsetY + (rInner - rMid) * Math.sin(bankAngle);
+    const yOut = baseOffsetY + (rOuter - rMid) * Math.sin(bankAngle);
+    const rInCos = rMid + (rInner - rMid) * Math.cos(bankAngle);
+    const rOutCos = rMid + (rOuter - rMid) * Math.cos(bankAngle);
+
+    pos.push(ca * rInCos, yIn, sa * rInCos);
+    pos.push(ca * rOutCos, yOut, sa * rOutCos);
+    uvs.push(t, 0, t, 1);
+  }
+  for (let i = 0; i < segs; i++) {
+    const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+    idx.push(a, c, b, b, c, d);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+const rIn = TRACK_RADIUS - TRACK_WIDTH * 0.5;
+const rOut = TRACK_RADIUS + TRACK_WIDTH * 0.5;
+const SEGS = 240;
+
+// Zemin (pist dışı karanlık toprak/çim)
+const ground = new THREE.Mesh(
+  new THREE.CircleGeometry(180, 64),
+  new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.95 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = -1.2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// Asfalt pist
+const aspPBR = makeAsphaltPBR();
+const asphaltMat = new THREE.MeshStandardMaterial({
+  map: aspPBR.map,
+  bumpMap: aspPBR.bumpMap,
+  bumpScale: 0.035,
+  roughnessMap: aspPBR.roughnessMap,
+  roughness: 0.85,
+  metalness: 0.12
+});
+const trackMesh = new THREE.Mesh(buildBankedRingGeo(rIn, rOut, SEGS, BANK_ANGLE, 0), asphaltMat);
+trackMesh.receiveShadow = true;
+scene.add(trackMesh);
+
+// Kırmızı-beyaz iç & dış kerbler (asfaltla sıfır çakışma)
+const kerbMat = new THREE.MeshStandardMaterial({ map: makeKerbTexture(), roughness: 0.65 });
+const innerKerb = new THREE.Mesh(buildBankedRingGeo(rIn - 0.95, rIn - 0.01, SEGS, BANK_ANGLE, 0.015), kerbMat);
+const outerKerb = new THREE.Mesh(buildBankedRingGeo(rOut + 0.01, rOut + 0.95, SEGS, BANK_ANGLE, 0.015), kerbMat);
+scene.add(innerKerb, outerKerb);
+
+// Metal korkuluk bariyerleri + dikey destek direkleri (iç & dış)
+const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.88, roughness: 0.28 });
+const postGeo = new THREE.CylinderGeometry(0.055, 0.065, 0.72, 6);
+const POST_PER_RING = 48;
+[rIn - 1.35, rOut + 1.35].forEach(rBar => {
+  const yGround = (rBar - TRACK_RADIUS) * Math.sin(BANK_ANGLE);
+  const yBar = yGround + 0.58;
+  const rReal = TRACK_RADIUS + (rBar - TRACK_RADIUS) * Math.cos(BANK_ANGLE);
+  const railRing = new THREE.Mesh(new THREE.TorusGeometry(rReal, 0.08, 8, 160), railMat);
+  railRing.rotation.x = Math.PI / 2;
+  railRing.position.y = yBar;
+  scene.add(railRing);
+
+  const posts = new THREE.InstancedMesh(postGeo, railMat, POST_PER_RING);
+  const pd = new THREE.Object3D();
+  for (let i = 0; i < POST_PER_RING; i++) {
+    const a = (i / POST_PER_RING) * TAU;
+    pd.position.set(Math.cos(a) * rReal, yGround + 0.28, Math.sin(a) * rReal);
+    pd.updateMatrix();
+    posts.setMatrixAt(i, pd.matrix);
+  }
+  posts.instanceMatrix.needsUpdate = true;
+  scene.add(posts);
+});
+
+// Pist çevresinde düzenli ışık direkleri + projektör kafaları + zemin ışık havuzları
+const poleMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.8, roughness: 0.35 });
+const lampHeadMat = new THREE.MeshBasicMaterial({ color: 0xfff3d6 });
+const poolC = document.createElement("canvas");
+poolC.width = poolC.height = 128;
+const pCtx = poolC.getContext("2d");
+const pGrd = pCtx.createRadialGradient(64, 64, 4, 64, 64, 62);
+pGrd.addColorStop(0, "rgba(255, 232, 190, 0.28)");
+pGrd.addColorStop(0.5, "rgba(255, 220, 170, 0.10)");
+pGrd.addColorStop(1, "rgba(255, 220, 170, 0)");
+pCtx.fillStyle = pGrd; pCtx.fillRect(0, 0, 128, 128);
+const poolTex = new THREE.CanvasTexture(poolC);
+poolTex.colorSpace = THREE.SRGBColorSpace;
+const poolMat = new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+
+const POLE_COUNT = 16;
+for (let i = 0; i < POLE_COUNT; i++) {
+  const ang = (i / POLE_COUNT) * TAU;
+  const rPole = rOut + 2.5;
+  const px = Math.cos(ang) * rPole;
+  const pz = Math.sin(ang) * rPole;
+  const py = (rPole - TRACK_RADIUS) * Math.sin(BANK_ANGLE);
+
+  const poleGroup = new THREE.Group();
+  poleGroup.position.set(px, py, pz);
+  poleGroup.lookAt(Math.cos(ang) * TRACK_RADIUS, py, Math.sin(ang) * TRACK_RADIUS);
+
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.14, 7.2, 8), poleMat);
+  post.position.y = 3.6;
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 2.2), poleMat);
+  arm.position.set(0, 7.1, 0.9);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.18, 0.35), lampHeadMat);
+  head.position.set(0, 7.0, 1.85);
+  poleGroup.add(post, arm, head);
+
+  // Her direğin altında asfalta vuran hafif ışık havuzu
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(11.0, 11.0), poolMat);
+  pool.rotation.x = -Math.PI / 2 - BANK_ANGLE;
+  pool.position.set(0, -0.35, 3.8);
+  poleGroup.add(pool);
+
+  if (i % 4 === 0) {
+    const pLight = new THREE.PointLight(0xffe8c2, 16.0, 34, 1.4);
+    pLight.position.set(0, 6.6, 2.0);
+    poleGroup.add(pLight);
+  }
+  scene.add(poleGroup);
+}
+
+// Pist koordinat yardımcısı (dairesel + banka eğimi + radyal ofset)
+function trackTransform(angle, rOffset, targetPos, targetQuat, driftYaw = 0, roll = 0, pitch = 0) {
+  const y = rOffset * Math.sin(BANK_ANGLE);
+  const rHoriz = TRACK_RADIUS + rOffset * Math.cos(BANK_ANGLE);
+  targetPos.set(Math.cos(angle) * rHoriz, y, Math.sin(angle) * rHoriz);
+
+  // d(pos)/d(angle) = (-sin(angle), 0, cos(angle)); +Z ileri yönü = (sin(yaw), 0, cos(yaw)) -> yaw = -angle
+  // yaw = -angle iken +X ekseni dışarı (+r) bakar -> +BANK_ANGLE dışa doğru yükseltir
+  const yaw = -angle;
+  const e = new THREE.Euler(pitch, yaw + driftYaw, BANK_ANGLE + roll, "YXZ");
+  targetQuat.setFromEuler(e);
+}
+
+// =========================================================================
+// 4. AERODİNAMİK GT/SPOR YARIŞ ARABASI MODELİ (EXTRUDE + DETAYLAR)
+// =========================================================================
+function buildWheel() {
+  const wGroup = new THREE.Group();
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.78, metalness: 0.08 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.92, roughness: 0.18 });
+
+  const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.28, 22), tireMat);
+  tire.rotation.z = Math.PI / 2;
+  tire.castShadow = true;
+  wGroup.add(tire);
+
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.29, 16), rimMat);
+  rim.rotation.z = Math.PI / 2;
+  wGroup.add(rim);
+
+  // 5 kollu jant
+  for (let i = 0; i < 5; i++) {
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.045, 0.42), rimMat);
+    spoke.rotation.x = (i / 5) * Math.PI;
+    wGroup.add(spoke);
+  }
+  return wGroup;
+}
+
+function buildGTCar(bodyColorHex, accentHex) {
+  const car = new THREE.Group();
+
+  const paintMat = new THREE.MeshPhysicalMaterial({
+    color: bodyColorHex,
+    metalness: 0.82,
+    roughness: 0.16,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.06
+  });
+  const carbonMat = new THREE.MeshStandardMaterial({ color: 0x141820, roughness: 0.42, metalness: 0.35 });
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: 0x09101d,
+    metalness: 0.1,
+    roughness: 0.05,
+    clearcoat: 1.0,
+    transparent: true,
+    opacity: 0.85
+  });
+  const headLedMat = new THREE.MeshBasicMaterial({ color: 0xe8f6ff });
+  const tailLedMat = new THREE.MeshBasicMaterial({ color: 0xff2222 });
+
+  // Araç temas gölgesi dokusu
+  const cShad = document.createElement("canvas");
+  cShad.width = 128; cShad.height = 128;
+  const sCtx = cShad.getContext("2d");
+  const sGrd = sCtx.createRadialGradient(64, 64, 12, 64, 64, 62);
+  sGrd.addColorStop(0, "rgba(0,0,0,0.88)");
+  sGrd.addColorStop(0.65, "rgba(0,0,0,0.52)");
+  sGrd.addColorStop(1, "rgba(0,0,0,0)");
+  sCtx.fillStyle = sGrd; sCtx.fillRect(0, 0, 128, 128);
+  const shadTex = new THREE.CanvasTexture(cShad);
+  const carShadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.55, 5.1),
+    new THREE.MeshBasicMaterial({ map: shadTex, transparent: true, depthWrite: false })
+  );
+  carShadow.rotation.x = -Math.PI / 2;
+  carShadow.position.set(0, 0.025, 0);
+  car.add(carShadow);
+
+  // Aerodinamik yan profil -> ExtrudeGeometry (gövde genişliği tekerlek izinden içeride -> 0 clipping!)
+  const sideShape = new THREE.Shape();
+  sideShape.moveTo(-2.15, 0.18);
+  sideShape.lineTo( 2.12, 0.14);
+  sideShape.quadraticCurveTo(2.20, 0.36, 1.92, 0.46);
+  sideShape.lineTo( 1.02, 0.62);
+  sideShape.quadraticCurveTo(0.45, 0.96, -0.15, 0.98);
+  sideShape.lineTo(-0.95, 0.90);
+  sideShape.lineTo(-2.05, 0.72);
+  sideShape.lineTo(-2.18, 0.42);
+  sideShape.closePath();
+
+  const bodyGeo = new THREE.ExtrudeGeometry(sideShape, {
+    depth: 1.24,
+    bevelEnabled: true,
+    bevelThickness: 0.06,
+    bevelSize: 0.05,
+    bevelSegments: 4
+  });
+  bodyGeo.rotateY(-Math.PI / 2);
+  bodyGeo.translate(0.62, 0.04, 0);
+  const bodyMesh = new THREE.Mesh(bodyGeo, paintMat);
+  bodyMesh.castShadow = true;
+  bodyMesh.receiveShadow = true;
+  car.add(bodyMesh);
+
+  // Akıcı kokpit camı profili (ExtrudeGeometry — Z-fighting yok!)
+  const canopyShape = new THREE.Shape();
+  canopyShape.moveTo(0.95, 0.63);
+  canopyShape.quadraticCurveTo(0.42, 1.08, -0.15, 1.09);
+  canopyShape.lineTo(-0.88, 0.96);
+  canopyShape.lineTo(-0.75, 0.78);
+  canopyShape.lineTo(0.85, 0.60);
+  canopyShape.closePath();
+  const canopyGeo = new THREE.ExtrudeGeometry(canopyShape, {
+    depth: 1.04,
+    bevelEnabled: true,
+    bevelThickness: 0.04,
+    bevelSize: 0.03,
+    bevelSegments: 3
+  });
+  canopyGeo.rotateY(-Math.PI / 2);
+  canopyGeo.translate(0.52, 0.03, 0);
+  car.add(new THREE.Mesh(canopyGeo, glassMat));
+
+  // Ön karbon splitter & arka difüzör
+  const splitter = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.05, 0.42), carbonMat);
+  splitter.position.set(0, 0.14, 2.08);
+  const diffuser = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.14, 0.36), carbonMat);
+  diffuser.position.set(0, 0.21, -2.12);
+  car.add(splitter, diffuser);
+
+  // Arka kanat (spoyler + yan plakalar)
+  const wing = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.05, 0.34), carbonMat);
+  wing.position.set(0, 1.12, -2.02);
+  wing.rotation.x = 0.14;
+  car.add(wing);
+  [-0.52, 0.52].forEach(x => {
+    const strut = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.40, 0.18), carbonMat);
+    strut.position.set(x, 0.92, -2.02);
+    car.add(strut);
+  });
+  [-0.96, 0.96].forEach(x => {
+    const endplate = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.24, 0.42), paintMat);
+    endplate.position.set(x, 1.10, -2.02);
+    car.add(endplate);
+  });
+
+  // Çift egzoz uçları + alev konileri
+  const flameMat = new THREE.MeshBasicMaterial({
+    color: 0xff7b1c,
+    transparent: true,
+    opacity: 0.0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+  const flames = [];
+  [-0.42, 0.42].forEach(x => {
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.22, 12), new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.95, roughness: 0.15 }));
+    pipe.rotation.x = Math.PI / 2;
+    pipe.position.set(x, 0.24, -2.24);
+    car.add(pipe);
+
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.65, 10), flameMat);
+    flame.rotation.x = -Math.PI / 2;
+    flame.position.set(x, 0.24, -2.58);
+    car.add(flame);
+    flames.push(flame);
+  });
+
+  // Çift ön LED far şeridi + yumuşak radyal far ışık havuzu (keskin kenar 0)
+  const beamC = document.createElement("canvas");
+  beamC.width = 128; beamC.height = 128;
+  const bCtx = beamC.getContext("2d");
+  const bGrd = bCtx.createRadialGradient(64, 96, 4, 64, 64, 62);
+  bGrd.addColorStop(0.0, "rgba(215, 238, 255, 0.42)");
+  bGrd.addColorStop(0.45, "rgba(180, 220, 255, 0.14)");
+  bGrd.addColorStop(1.0, "rgba(180, 220, 255, 0)");
+  bCtx.fillStyle = bGrd; bCtx.fillRect(0, 0, 128, 128);
+  const beamTex = new THREE.CanvasTexture(beamC);
+  beamTex.colorSpace = THREE.SRGBColorSpace;
+  const beamMat = new THREE.MeshBasicMaterial({ map: beamTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+
+  [-0.56, 0.56].forEach(x => {
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.07, 0.07), new THREE.MeshBasicMaterial({ color: 0xd8eeff }));
+    hl.position.set(x, 0.48, 2.16);
+    car.add(hl);
+
+    const beam = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 7.6), beamMat);
+    beam.rotation.x = -Math.PI / 2;
+    beam.position.set(x * 0.9, 0.035, 5.9);
+    car.add(beam);
+  });
+  const headSpot = new THREE.SpotLight(0xdbeafe, 16.0, 28, Math.PI / 4.5, 0.65, 1.5);
+  headSpot.position.set(0, 0.58, 2.15);
+  headSpot.target.position.set(0, 0.0, 12.0);
+  car.add(headSpot, headSpot.target);
+
+  // Arka kırmızı LED stop lambası
+  const tailBar = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.08, 0.06), tailLedMat);
+  tailBar.position.set(0, 0.62, -2.20);
+  car.add(tailBar);
+
+  // 4 Tekerlek + kemerli çamurluklar (0 clipping)
+  const wheelCoords = [
+    [-0.88, 0.36,  1.32],
+    [ 0.88, 0.36,  1.32],
+    [-0.90, 0.36, -1.32],
+    [ 0.90, 0.36, -1.32]
+  ];
+  const archGeo = new THREE.TorusGeometry(0.42, 0.075, 8, 18, Math.PI);
+  archGeo.rotateY(Math.PI / 2);
+  const wheels = wheelCoords.map(([wx, wy, wz]) => {
+    const w = buildWheel();
+    w.position.set(wx, wy, wz);
+    car.add(w);
+
+    const arch = new THREE.Mesh(archGeo, paintMat);
+    arch.position.set(wx > 0 ? wx - 0.04 : wx + 0.04, wy, wz);
+    car.add(arch);
+    return w;
+  });
+
+  return { group: car, wheels, flames, flameMat };
+}
+
+const carRed = buildGTCar(0xc81e1e, 0xf8fafc);
+const carBlue = buildGTCar(0x0284c7, 0x38bdf8);
+scene.add(carRed.group, carBlue.group);
+
+// =========================================================================
+// 5. LASTİK DUMANI & KIVILCIM PARÇACIKLARI (PERİYODİK DÖNGÜ UYUMLU)
+// =========================================================================
+const smokeTex = makeSmokeTexture();
+const SMOKE_COUNT = 28;
+const smokePool = [];
+for (let i = 0; i < SMOKE_COUNT; i++) {
+  const m = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: smokeTex, transparent: true, opacity: 0.25, depthWrite: false, color: 0xcbd5e1
+  }));
+  scene.add(m);
+  smokePool.push(m);
+}
+
+const SPARK_COUNT = 24;
+const sparkGeo = new THREE.SphereGeometry(0.055, 6, 6);
+const sparkMat = new THREE.MeshBasicMaterial({ color: 0xff9f2e, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.9 });
+const sparkInst = new THREE.InstancedMesh(sparkGeo, sparkMat, SPARK_COUNT);
+scene.add(sparkInst);
+const dummy = new THREE.Object3D();
+
+// =========================================================================
+// 6. SÜREKLİ DÖNGÜ DURUM GÜNCELLEMESİ (phase = 0..1, SIFIR DİKİŞ)
+// =========================================================================
+const _tmpPos1 = new THREE.Vector3();
+const _tmpPos2 = new THREE.Vector3();
+const _tmpQuat = new THREE.Quaternion();
+const _camPos = new THREE.Vector3();
+const _camLook = new THREE.Vector3();
+
+function computeState(phase) {
+  const t = phase * TAU;
+
+  // İki araba 16 saniyede tam LAPS_PER_LOOP (2) tur atar:
+  // phase=0 ve phase=1'de sin(0)=sin(2pi), cos(0)=cos(2pi) birebir eşittir!
+  const baseAng = phase * TAU * LAPS_PER_LOOP;
+
+  // İki araba arasında her an en az ~3.2m yanal şerit mesafesi korunur (kesinlikle iç içe geçmez!)
+  const angRed = baseAng + Math.sin(t) * 0.04;
+  const rOffRed = 2.0 + Math.sin(t) * 0.85;
+  const driftRed = Math.sin(t * 2.0) * 0.07;
+  const rollRed = Math.cos(t * 2.0) * 0.025;
+
+  // Mavi araba iç şeritten yaklaşır, yan yana gelir, sonra tekrar geriye süzülür
+  const angBlue = baseAng - 0.12 + (1.0 - Math.cos(t)) * 0.085;
+  const rOffBlue = -2.0 + Math.sin(t) * 0.75;
+  const driftBlue = -Math.sin(t * 2.0 + 0.5) * 0.08;
+  const rollBlue = Math.sin(t * 2.0) * 0.028;
+
+  trackTransform(angRed, rOffRed, _tmpPos1, carRed.group.quaternion, driftRed, rollRed, 0);
+  carRed.group.position.copy(_tmpPos1);
+
+  trackTransform(angBlue, rOffBlue, _tmpPos2, carBlue.group.quaternion, driftBlue, rollBlue, 0);
+  carBlue.group.position.copy(_tmpPos2);
+
+  // Tekerlek dönüşü: tam tur katı (16s içinde 48 tam devir -> phase=0 == phase=1)
+  const wheelAngle = phase * TAU * 48.0;
+  carRed.wheels.forEach(w => { w.rotation.x = wheelAngle; });
+  carBlue.wheels.forEach(w => { w.rotation.x = wheelAngle; });
+
+  // Egzoz alevi parlamaları (hızlanma/vites anlarında periyodik)
+  const boostRed = Math.pow(Math.max(0, Math.sin(t * 3.0 + 0.4)), 14.0);
+  const boostBlue = Math.pow(Math.max(0, Math.sin(t * 3.0 + 1.8)), 14.0);
+  carRed.flameMat.opacity = boostRed * 0.9;
+  carRed.flames.forEach(f => f.scale.set(1, 0.5 + boostRed * 0.9, 1));
+  carBlue.flameMat.opacity = boostBlue * 0.9;
+  carBlue.flames.forEach(f => f.scale.set(1, 0.5 + boostBlue * 0.9, 1));
+
+  // Duman parçacıkları (tam arka tekerlek tabanından yayılım)
+  for (let i = 0; i < SMOKE_COUNT; i++) {
+    const carRef = i % 2 === 0 ? carRed.group : carBlue.group;
+    const localAge = ((phase * 6.0 + i / SMOKE_COUNT) % 1.0);
+    const side = (i % 4 < 2) ? -0.90 : 0.90;
+    const localPt = new THREE.Vector3(side + Math.sin(i * 2.1) * 0.15 * localAge, 0.14 + localAge * 0.65, -1.35 - localAge * 3.2);
+    localPt.applyQuaternion(carRef.quaternion).add(carRef.position);
+    smokePool[i].position.copy(localPt);
+    const sc = 0.40 + localAge * 1.35;
+    smokePool[i].scale.set(sc, sc, 1);
+    smokePool[i].material.opacity = (1.0 - localAge) * 0.25;
+  }
+
+  // Kıvılcım parçacıkları (şasi / difüzör altından yere yakın sıçrama)
+  for (let i = 0; i < SPARK_COUNT; i++) {
+    const carRef = i % 2 === 0 ? carRed.group : carBlue.group;
+    const age = ((phase * 8.0 + i * 0.13) % 1.0);
+    const spreadX = Math.sin(i * 7.3) * 0.55 * age;
+    const localPt = new THREE.Vector3(spreadX, 0.08 + Math.sin(age * Math.PI) * 0.28, -1.95 - age * 3.8);
+    localPt.applyQuaternion(carRef.quaternion).add(carRef.position);
+    dummy.position.copy(localPt);
+    dummy.scale.setScalar(1.0 - age * 0.7);
+    dummy.updateMatrix();
+    sparkInst.setMatrixAt(i, dummy.matrix);
+  }
+  sparkInst.instanceMatrix.needsUpdate = true;
+
+  // Tek sürekli kamera yörüngesi (arkadan takip -> yan yakın plan -> yüksek geniş açı -> başlangıç)
+  const packCenter = new THREE.Vector3().addVectors(carRed.group.position, carBlue.group.position).multiplyScalar(0.5);
+  const packAng = (angRed + angBlue) * 0.5;
+
+  const camOrbitOff = Math.sin(t) * 1.15;
+  const camDist = 10.4 + Math.sin(t * 2.0) * 2.2;
+  const camHeight = 2.7 + (1.0 - Math.cos(t)) * 1.55;
+
+  // Arkadan takip açısı: packAng - PI/2 -> (+sin(packAng), -cos(packAng)) = tam gidiş yönünün arkası!
+  const camAngleAroundPack = packAng - Math.PI * 0.5 + camOrbitOff;
+
+  _camPos.set(
+    packCenter.x + Math.cos(camAngleAroundPack) * camDist,
+    packCenter.y + camHeight,
+    packCenter.z + Math.sin(camAngleAroundPack) * camDist
+  );
+  _camLook.set(packCenter.x, packCenter.y + 0.65, packCenter.z);
+
+  camera.position.copy(_camPos);
+  camera.lookAt(_camLook);
+
+  return {
+    angRed, angBlue,
+    rpmRed: 0.62 + 0.32 * Math.sin(t * 3.0 + 0.4),
+    rpmBlue: 0.65 + 0.30 * Math.sin(t * 3.0 + 1.8),
+    driftIntensity: (Math.abs(driftRed) + Math.abs(driftBlue)) * 5.0
+  };
+}
+
+// =========================================================================
+// 7. WEB AUDIO API ÇİFT MOTOR + LASTİK + RÜZGÂR SENTEZLEYİCİ
+// =========================================================================
+const audioBtn = document.getElementById("audioBtn");
+let audioCtx = null, audioOn = false, masterGain = null;
+let oscRed = null, oscBlue = null, engFilterRed = null, engFilterBlue = null;
+let screechGain = null, windFilter = null;
+
+function initAudio() {
+  if (audioCtx) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  audioCtx = new AC();
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = 0;
+  masterGain.connect(audioCtx.destination);
+
+  // Motor 1 (Kırmızı - derin V8 sawtooth)
+  oscRed = audioCtx.createOscillator();
+  oscRed.type = "sawtooth"; oscRed.frequency.value = 95;
+  engFilterRed = audioCtx.createBiquadFilter();
+  engFilterRed.type = "lowpass"; engFilterRed.frequency.value = 420;
+  const gRed = audioCtx.createGain(); gRed.gain.value = 0.22;
+  oscRed.connect(engFilterRed); engFilterRed.connect(gRed); gRed.connect(masterGain);
+  oscRed.start();
+
+  // Motor 2 (Mavi - yüksek devir triangle+saw)
+  oscBlue = audioCtx.createOscillator();
+  oscBlue.type = "sawtooth"; oscBlue.frequency.value = 112;
+  engFilterBlue = audioCtx.createBiquadFilter();
+  engFilterBlue.type = "lowpass"; engFilterBlue.frequency.value = 480;
+  const gBlue = audioCtx.createGain(); gBlue.gain.value = 0.18;
+  oscBlue.connect(engFilterBlue); engFilterBlue.connect(gBlue); gBlue.connect(masterGain);
+  oscBlue.start();
+
+  // Gürültü tamponu (lastik cıyaklaması + rüzgâr)
+  const sr = audioCtx.sampleRate;
+  const buf = audioCtx.createBuffer(1, sr * 3, sr);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+
+  const screechSrc = audioCtx.createBufferSource();
+  screechSrc.buffer = buf; screechSrc.loop = true;
+  const screechBand = audioCtx.createBiquadFilter();
+  screechBand.type = "bandpass"; screechBand.frequency.value = 1450; screechBand.Q.value = 6.5;
+  screechGain = audioCtx.createGain(); screechGain.gain.value = 0.0;
+  screechSrc.connect(screechBand); screechBand.connect(screechGain); screechGain.connect(masterGain);
+  screechSrc.start();
+
+  const windSrc = audioCtx.createBufferSource();
+  windSrc.buffer = buf; windSrc.loop = true;
+  windFilter = audioCtx.createBiquadFilter();
+  windFilter.type = "lowpass"; windFilter.frequency.value = 260;
+  const windGain = audioCtx.createGain(); windGain.gain.value = 0.14;
+  windSrc.connect(windFilter); windFilter.connect(windGain); windGain.connect(masterGain);
+  windSrc.start();
+}
+
+audioBtn.addEventListener("click", () => {
+  initAudio();
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  audioOn = !audioOn;
+  masterGain.gain.setTargetAtTime(audioOn ? 0.75 : 0.0, audioCtx.currentTime, 0.2);
+  audioBtn.textContent = audioOn ? "🔊 Ses Açık (Sentez)" : "🔇 Sesi Aç";
+  audioBtn.classList.toggle("active", audioOn);
+});
+
+// =========================================================================
+// 8. THREE.Timer & RENDER DÖNGÜSÜ
+// =========================================================================
+const fill = document.getElementById("fill");
+const timerEl = document.getElementById("timer");
+const params = new URLSearchParams(window.location.search);
+const fixedPhase = params.has("phase") ? parseFloat(params.get("phase")) : null;
+
+const timer = new THREE.Timer();
+timer.connect(document);
+
+window.addEventListener("resize", () => {
+  const a = window.innerWidth / window.innerHeight;
+  camera.aspect = a;
+  camera.fov = baseFov(a);
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+});
+
+function animate() {
+  timer.update();
+  const elapsed = timer.getElapsed();
+  const phase = fixedPhase !== null ? fixedPhase : ((elapsed % LOOP_SEC) / LOOP_SEC);
+
+  const st = computeState(phase);
+  composer.render();
+
+  fill.style.width = `${(phase * 100).toFixed(1)}%`;
+  timerEl.textContent = `${(phase * LOOP_SEC).toFixed(1).padStart(4, "0")}s / ${LOOP_SEC.toFixed(1)}s`;
+
+  if (audioOn && oscRed && oscBlue) {
+    const t = audioCtx.currentTime;
+    oscRed.frequency.setTargetAtTime(75 + st.rpmRed * 75, t, 0.05);
+    engFilterRed.frequency.setTargetAtTime(300 + st.rpmRed * 500, t, 0.05);
+    oscBlue.frequency.setTargetAtTime(88 + st.rpmBlue * 85, t, 0.05);
+    engFilterBlue.frequency.setTargetAtTime(340 + st.rpmBlue * 560, t, 0.05);
+    screechGain.gain.setTargetAtTime(Math.min(0.08, st.driftIntensity * 0.06), t, 0.05);
+  }
+}
+
+if (fixedPhase !== null) {
+  animate();
+} else {
+  renderer.setAnimationLoop(animate);
+}
+
+window.__VERIFY_RACE__ = (p) => {
+  computeState(p);
+  return {
+    camPos: camera.position.toArray(),
+    camLook: _camLook.toArray(),
+    redPos: carRed.group.position.toArray(),
+    redQuat: carRed.group.quaternion.toArray(),
+    bluePos: carBlue.group.position.toArray(),
+    blueQuat: carBlue.group.quaternion.toArray(),
+    wheelRot: carRed.wheels[0].rotation.x % TAU
+  };
+};
+</script>
+</body>
+</html>

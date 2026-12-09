@@ -32,6 +32,13 @@ class RunSpec(BaseModel):
     seed: int = 1
     unlock_holdout: bool = False
     frozen_kv: bool = False  # Complete preregistered snapshot; do not read current live KV.
+    reference_id: str = ""
+    source_digest: str = ""
+    reference_version: int = 0
+    candidate_id: str = ""
+    reference_kv: Dict[str, str] = Field(default_factory=dict)
+    candidate_patch: Dict[str, object] = Field(default_factory=dict)
+    execution_profile: str = "m1_adverse_news_off"
 
     @field_validator("kv")
     @classmethod

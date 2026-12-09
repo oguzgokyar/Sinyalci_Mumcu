@@ -39,6 +39,10 @@ tags: [index, mimari, smc, forex, emtia]
 - [[03_AI_ve_Filtreler/Basari_Artirma_ve_SMT_Korelasyonu]] — SMT Divergence (EURUSD/DXY, XAUUSD/US10Y), CME vadeli veri, kısıtlılıklar ve altın denge formülü.
 
 ## 04. Geliştirme Hafızası & Metodoloji Sentezi
+- [[04_Gelisme_ve_Hafiza/GitHub_Snapshot_2026-12-09]] — Güncel çalışma ağacı snapshot kapsamı; 837 pytest passed, rollover saatine bağlı 10 failed; kod düzeltmesi/deploy yok.
+- [[04_Gelisme_ve_Hafiza/BT_E01_2026-12-06]]
+- [[04_Gelisme_ve_Hafiza/BT_E01_2026-12-08]]
+- [[04_Gelisme_ve_Hafiza/BT_E19_2026-12-08]]
 - [[04_Gelisme_ve_Hafiza/Backtest_Saatlik_Analiz_2026-12-09]] — Lab saatlik analiz (UTC/TSİ, seans, gün, zarar-saati taraması + BH), `/hourly` uçları, E22 saat penceresi deneyi, kısmi zincir ayarı birleştirme; koşu #53 06–11 UTC n=44 −0,276R (BH ile anlamlı değil); 845 pytest + 9 Node.
 - [[04_Gelisme_ve_Hafiza/Ortak_SL_TP_Backtest_Risk_Yapilandirmasi_2026-12-08]] — Varsayılan SL1/TP2R, mevcut kasa riski tek kaynak, E08 frozen A/B ve JSON/form; 785 pytest + 97 Node; yayınlanmadı.
 - [[04_Gelisme_ve_Hafiza/Backtest_Test_Amaci_Bilgi_Karti_2026-12-08]] — Frozen test amacı, A/B değişkenleri, ortak koşullar ve filtre kapsamı; 772 pytest passed + mevcut1 hata,69 Node; kontrollü restart ve health200.

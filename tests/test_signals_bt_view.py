@@ -189,8 +189,9 @@ def test_bt_trades_filter_win_loss_and_excludes_blocked(bt_view_env):
     loss_res = client.get(f"/api/v1/signals-view/bt/runs/{rid_oos}/trades?outcome=loss").json()
     assert all(t["outcome"] == "loss" for t in loss_res["trades"])
 
-    # Legacy koşu reddedilmeli (B1)
-    assert client.get("/api/v1/signals-view/bt/runs/1/trades").status_code == 400
+    # Legacy koşu reddedilmeli (B1) — kimlik/çekirdek doğrulaması işlem verisi
+    # yüklenmeden yapıldığı için koşu bu görünümde hiç yok sayılır (404).
+    assert client.get("/api/v1/signals-view/bt/runs/1/trades").status_code == 404
 
 
 def test_bt_trade_detail_verifies_truth_m1_and_hides_tp2(bt_view_env):

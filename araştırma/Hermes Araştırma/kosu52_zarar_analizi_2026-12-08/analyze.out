@@ -1,0 +1,88 @@
+TOPLAM n=205 kayıp=119 kazanç=86 net=+47.58R
+Yarılar: keşif(2023-24) n=121 E[R]=+0.212 [-0.06;+0.48] top=+25.6 | doğrulama(2025-26) n= 84 E[R]=+0.262 [-0.05;+0.60] top=+22.0
+Rastgele yöne göre fark: n=205 E[R]=+0.180 [+0.01;+0.36] top=+37.0
+Ters yön (flip) E[R]: n=205 E[R]=-0.145 [-0.32;+0.05] top=-29.6
+
+== KAYIPLARIN ANATOMİSİ ==
+Ortalama kayıp R: -1.031 | Ortalama kazanç R: 1.98
+Kaybedenlerin +1R görenleri: 32/119 (%27); +1.5R+ görenler: 9
+  Kayıp, MFE [0,0.25) R: 36
+  Kayıp, MFE [0.25,0.5) R: 24
+  Kayıp, MFE [0.5,1) R: 26
+  Kayıp, MFE [1,99) R: 32
+Kayıp süresi dk: medyan 1580.0 p25 425.0 p75 4282.0 | <=60dk: 2 | >1 gün: 63
+Kazanç süresi dk: medyan 3442.0
+MAE>1 (SL fitil sonrası) / kazançların MAE medyanı: 0.41 | kazançların %MAE>=0.5R: 36.0
+
+== DİLİMLER (net R; keşif | doğrulama) ==
+Sembol
+  XAUUSD         ALL n= 72 E[R]=+0.300 [-0.03;+0.63] top=+21.6
+                 keşif n= 47 E[R]=+0.234 [-0.15;+0.68] top=+11.0
+                 doğ.  n= 25 E[R]=+0.424 [-0.17;+1.02] top=+10.6
+  GBPUSD         ALL n= 76 E[R]=+0.169 [-0.15;+0.49] top=+12.9
+                 keşif n= 44 E[R]=+0.209 [-0.21;+0.68] top=+9.2
+                 doğ.  n= 32 E[R]=+0.115 [-0.35;+0.58] top=+3.7
+  NAS100         ALL n= 57 E[R]=+0.230 [-0.16;+0.62] top=+13.1
+                 keşif n= 30 E[R]=+0.181 [-0.32;+0.69] top=+5.4
+                 doğ.  n= 27 E[R]=+0.285 [-0.31;+0.88] top=+7.7
+Yön
+  BUY            ALL n=115 E[R]=+0.274 [-0.00;+0.56] top=+31.5
+                 keşif n= 67 E[R]=+0.271 [-0.09;+0.63] top=+18.1
+                 doğ.  n= 48 E[R]=+0.278 [-0.14;+0.71] top=+13.4
+  SELL           ALL n= 90 E[R]=+0.179 [-0.12;+0.48] top=+16.1
+                 keşif n= 54 E[R]=+0.138 [-0.25;+0.53] top=+7.5
+                 doğ.  n= 36 E[R]=+0.239 [-0.26;+0.74] top=+8.6
+SL/ATR
+  <1.5           ALL n=0
+                 keşif n=0
+                 doğ.  n=0
+  1.5-2.5        ALL n= 17 E[R]=+0.561 [-0.15;+1.27] top=+9.5
+                 keşif n= 10 E[R]=+0.464 [-0.44;+1.37] top=+4.6
+                 doğ.  n=  7 E[R]=+0.699 [-0.17;+1.56] top=+4.9
+  2.5-3.5        ALL n= 84 E[R]=+0.156 [-0.16;+0.48] top=+13.1
+                 keşif n= 50 E[R]=+0.231 [-0.19;+0.65] top=+11.5
+                 doğ.  n= 34 E[R]=+0.046 [-0.40;+0.49] top=+1.6
+  >=3.5          ALL n=104 E[R]=+0.240 [-0.05;+0.53] top=+24.9
+                 keşif n= 61 E[R]=+0.155 [-0.20;+0.55] top=+9.4
+                 doğ.  n= 43 E[R]=+0.360 [-0.08;+0.80] top=+15.5
+Saat bloğu UTC
+  00-06          ALL n= 31 E[R]=+0.530 [+0.04;+1.02] top=+16.4
+                 keşif n= 13 E[R]=+0.126 [-0.57;+1.03] top=+1.6
+                 doğ.  n= 18 E[R]=+0.822 [+0.16;+1.49] top=+14.8
+  06-11          ALL n= 44 E[R]=-0.276 [-0.68;+0.13] top=-12.1
+                 keşif n= 24 E[R]=-0.286 [-0.79;+0.23] top=-6.9
+                 doğ.  n= 20 E[R]=-0.264 [-0.72;+0.34] top=-5.3
+  11-16          ALL n= 78 E[R]=+0.421 [+0.08;+0.75] top=+32.8
+                 keşif n= 51 E[R]=+0.495 [+0.09;+0.91] top=+25.2
+                 doğ.  n= 27 E[R]=+0.282 [-0.28;+0.88] top=+7.6
+  16-24          ALL n= 52 E[R]=+0.201 [-0.20;+0.60] top=+10.4
+                 keşif n= 33 E[R]=+0.169 [-0.29;+0.71] top=+5.6
+                 doğ.  n= 19 E[R]=+0.255 [-0.38;+0.89] top=+4.9
+Gün
+  Pzt-Sal        ALL n= 90 E[R]=+0.248 [-0.05;+0.55] top=+22.3
+                 keşif n= 46 E[R]=+0.344 [-0.05;+0.80] top=+15.8
+                 doğ.  n= 44 E[R]=+0.148 [-0.26;+0.56] top=+6.5
+  Çar-Per        ALL n= 78 E[R]=+0.271 [-0.06;+0.60] top=+21.1
+                 keşif n= 55 E[R]=+0.226 [-0.16;+0.61] top=+12.4
+                 doğ.  n= 23 E[R]=+0.377 [-0.25;+1.03] top=+8.7
+  Cuma           ALL n= 36 E[R]=+0.059 [-0.44;+0.56] top=+2.1
+                 keşif n= 20 E[R]=-0.133 [-0.73;+0.48] top=-2.7
+                 doğ.  n= 16 E[R]=+0.300 [-0.45;+1.05] top=+4.8
+Yıl
+  2023           ALL n= 49 E[R]=+0.125 [-0.30;+0.56] top=+6.1
+                 keşif n= 49 E[R]=+0.125 [-0.30;+0.55] top=+6.1
+                 doğ.  n=0
+  2024           ALL n= 72 E[R]=+0.271 [-0.07;+0.61] top=+19.5
+                 keşif n= 72 E[R]=+0.271 [-0.06;+0.61] top=+19.5
+                 doğ.  n=0
+  2025           ALL n= 58 E[R]=+0.262 [-0.12;+0.64] top=+15.2
+                 keşif n=0
+                 doğ.  n= 58 E[R]=+0.262 [-0.13;+0.64] top=+15.2
+  2026           ALL n= 26 E[R]=+0.261 [-0.32;+0.84] top=+6.8
+                 keşif n=0
+                 doğ.  n= 26 E[R]=+0.261 [-0.32;+0.84] top=+6.8
+
+İşlem içi: 'Önce +1R sonra SL' grubunun maliyeti: -33.74 R; hepsi -1R olduğundan (SL), BE'ye çekilseydi kayıp -1R yerine ~0 olurdu — fakat kazançları da keser (bkz. 07.12 BE/kısmi TP testi: beklentiyi düşürdü).
+Kaba BE@+1R varsayımı: SL'li işlemlerde +32.0R kurtarma (üst sınır; geri dönüp BE'de stop olan kazançlar hesaba katılmadı):
+Kazanç iken önce -1R'e dokunan işlem yok (SL tetikler); kazançların MAE>=0.8R: 15
+Spread/R medyan: 0.012

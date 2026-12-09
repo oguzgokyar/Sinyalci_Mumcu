@@ -142,16 +142,46 @@ def _load_mid_strict(symbol: str, start_dt: datetime, end_dt: datetime) -> pl.Da
     return mid_df
 
 
-def _get_run_cached(registry: Registry, run_id: int) -> Optional[Dict[str, Any]]:
-    """Aynı koşuda sayfalama/filtreleme yapılırken DuckDB'ye tekrar gitmemek için LRU."""
-    if run_id in _RUN_TRADES_CACHE:
-        return _RUN_TRADES_CACHE[run_id]
-    run = registry.get_run(run_id, with_trades=True)
-    if run is None:
-        return None
+def _cache_run(run_id: int, run: Optional[Dict[str, Any]]) -> None:
+    """Silinmiş/reddedilen koşular için negatif, geçerli koşular için pozitif önbellek."""
     if len(_RUN_TRADES_CACHE) >= _RUN_CACHE_MAX:
         _RUN_TRADES_CACHE.pop(next(iter(_RUN_TRADES_CACHE)))
     _RUN_TRADES_CACHE[run_id] = run
+
+
+def _get_run_cached(registry: Registry, run_id: int) -> Optional[Dict[str, Any]]:
+    """Meta doğrulamayı işlem verisinden ÖNCE yapar; silinmiş/legacy koşuları önbellekten diriltmez.
+
+    - Koşu veritabanından silinmişse `None` döner ve önbellekteki eski kayıt negatif kayıtla ezilir.
+    - Kimlik alanı taşıyan koşular `identity.classify_run` ile tam doğrulanır.
+    - Kimliksiz eski koşular en azından Sweep+CHoCH çekirdek filtresinden (B1) geçmek zorundadır.
+    - İşlem verisi (`with_trades=True`) yalnızca doğrulamayı geçen koşular için yüklenir.
+    """
+    from src.backtest.identity import classify_run
+
+    meta = registry.get_run(run_id, with_trades=False)
+    if meta is None:
+        _cache_run(run_id, None)
+        return None
+
+    spec = meta.get("spec") or {}
+    if spec.get("reference_version"):
+        if not classify_run(meta).get("compatible"):
+            _cache_run(run_id, None)
+            return None
+    elif _extract_sweep_cfg(meta) is None:
+        _cache_run(run_id, None)
+        return None
+
+    cached = _RUN_TRADES_CACHE.get(run_id)
+    if cached:
+        return cached
+
+    run = registry.get_run(run_id, with_trades=True)
+    if run is None:
+        _cache_run(run_id, None)
+        return None
+    _cache_run(run_id, run)
     return run
 
 
