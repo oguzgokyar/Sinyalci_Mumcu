@@ -14,6 +14,7 @@ tags: [index, mimari, smc, forex, emtia]
 
 ## 01. Sistem Mimarisi & Altyapı
 - [[01_Mimari/Notlar_Sayfasi_ve_Markdown_Deposu]] — Notlar: ortak sağ watchlist, başlık/içerik panelleri; data/notes Markdown CRUD, etiketler, admin/uzman yetkileri, revizyon ve atomik yazma (fast deploy ile canlı; günlük yerel yedek).
+- [[04_Gelisme_ve_Hafiza/Uzman_Erisimi_Giris_ve_Yetki_2026-12-07]] — Giriş/yetki + **Link ile erişim**: Ayarlar → Admin'den 24 saatlik 8 karakterli anahtar; `?t=` ile salt okunur paylaşım (ajan/kişi).
 - [[01_Mimari/URL_Yonlendirme_ve_Derin_Baglanti]] — Uniq URL: `#/kokpit/XAUUSD/M15`, `#/sinyaller/gecmis/sinyal/123`, `#/backtest/deney/E19`; F5'te aynı ekran, Geri/İleri, Linki kopyala, girişten sonra aynı adres (ui/router.js; sunucu değişikliği yok).
 - [[01_Mimari/Sistem_Mimarisi]] — Çoklu zaman dilimi (D1 $\to$ H4 $\to$ H1 $\to$ M15) hiyerarşisi ve genel veri akışı.
 - [[01_Mimari/Veri_ve_Depolama_Plani]] — MT5/cTrader beslemesi, Redis (hot) + QuestDB (warm) + DuckDB (cold) katmanları ve sıfır lookahead garantisi.

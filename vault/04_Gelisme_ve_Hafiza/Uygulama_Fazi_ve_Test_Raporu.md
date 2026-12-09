@@ -8,9 +8,9 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
 # Uygulama Fazı ve Test Doğrulama Raporu
 
 - durum:: tamamlandi
-- toplam_test:: 795_passed
+- toplam_test:: 805_passed
 - basarisiz_test:: 0
-- son_guncelleme_erisim_linki:: 2026-12-08 (795 pytest passed: +4 test_auth_access erişim linki; Node 127 PASS; canlı HTTPS+Chromium 13/13)
+- son_guncelleme_link_ile_erisim:: 2026-12-09 (805 pytest passed: +14 test_share_link, −4 eski /l/ testi; Node 132 PASS; canlı HTTPS + 2 Chromium 13/13)
 - son_guncelleme_url:: 2026-12-08_uniq_url (791 pytest passed; Node 127 PASS: +28 ui_router, +2 ui_bt_equity_filter; gerçek Chromium CDP derin link/F5/Geri-İleri/uzman yetki probu)
 - son_guncelleme:: 2026-12-08_backtest_coklu_sonuc (767 pytest passed, 1 mevcut failed; ilgili 68 Node PASS; kontrollü restart, health 200)
 - kod_kapsami:: tum_moduller_tdd_ile_dogrulandi
