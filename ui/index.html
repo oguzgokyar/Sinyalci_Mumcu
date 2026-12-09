@@ -1281,6 +1281,12 @@
           <label><input id="btlab-r-json" type="checkbox" /> Form yerine aşağıdaki JSON'u kullan</label>
           <p class="text-gray-400">Yalnız B değişir; canlı ayarlar kaydedilmez. Her kolun fiili stop mesafesi 1R'dir. Kasa riski para/lot büyüklüğünü etkiler; çoklu değişiklik birleşik testtir.</p>
         </div>
+        <!-- E22 saat seçici -->
+        <div id="btlab-hours-panel" class="hidden border border-rose-900/60 rounded p-2 space-y-1">
+          <p class="text-gray-400">B kolunda yeni işlem açılmayacak <b>giriş saatleri (UTC</b>, yanında TSİ). Canlı zincir ayarının tam kopyası ön kayıtta A ve B'ye sabitlenir; yalnız bu saatler farklıdır.</p>
+          <div id="btlab-hours" class="grid grid-cols-6 gap-1 text-[11px]"></div>
+          <p class="text-[10px] text-amber-300">Sonradan seçilen saatler hipotezdir: E22 sonucu "kabul" olsa bile kilitli dönem doğrulaması olmadan canlıya alınmaz.</p>
+        </div>
         <label class="block text-gray-400">B kolu ayar farkı (JSON, canlı KV anahtarları)
           <textarea id="btlab-kv" rows="2" placeholder='{"reentry_cooldown_min": "30.0"}' class="mt-1 w-full bg-dark-950 border border-gray-800 rounded p-1.5 font-num text-[11px]"></textarea>
         </label>
@@ -1325,6 +1331,18 @@
       <div id="btlab-wf" class="text-[11px]"></div>
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 text-[11px]">
         <div id="btlab-break-symbol"></div><div id="btlab-break-year"></div><div id="btlab-blocked"></div>
+      </div>
+      <!-- Saatlik analiz -->
+      <div id="btlab-hourly" class="border-t border-gray-800 pt-2 space-y-2 text-[11px]">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-gray-200">Saatlik analiz <span class="text-gray-500 normal-case font-normal">(giriş saati · seçili pariteler)</span></h3>
+          <div id="btlab-hour-tz" class="flex gap-1"></div>
+        </div>
+        <div id="btlab-hour-msg" class="text-gray-400"></div>
+        <div id="btlab-break-hour"></div>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+          <div id="btlab-break-session"></div><div id="btlab-break-weekday"></div><div id="btlab-hour-scan"></div>
+        </div>
       </div>
     </section>
 
@@ -4292,6 +4310,7 @@
   </script>
   <script src="/static/strategy.js"></script>
   <script src="/static/strategy_guide.js"></script>
+  <script src="/static/bt_hourly.js"></script>
   <script src="/static/bt.js"></script>
   <script src="/static/settings/settings_shell.js"></script>
   <script src="/static/auth/session.js"></script>

@@ -157,6 +157,11 @@
       $('btlab-kv').value = c && c.b_kv ? JSON.stringify(c.b_kv) : '';
       $('btlab-forming').checked = !!(c && c.code === 'E01');
       const isR = c && c.code === 'E08';
+      const isH = c && c.code === 'E22';
+      const hp = $('btlab-hours-panel');
+      if (hp) hp.classList.toggle('hidden', !isH);
+      if (isH && window.BtHourly) BtHourly.renderHourPicker();
+      $('btlab-kv').disabled = !!isH;
       $('btlab-r-panel').classList.toggle('hidden', !isR);
       $('btlab-forming').disabled = !!isR;
       if (isR) {
@@ -194,6 +199,11 @@
         msg.textContent = 'SL: 0,25–4; TP: 0,25–10R; kasa riski: %0,1–2 olmalı.'; return;
       }
       kv = {trade_geometry_config: JSON.stringify({sl_distance_mult: sl, tp_r_multiple: tp}), paper_risk_pct: String(risk)};
+    }
+    if (code === 'E22') {
+      const hours = window.BtHourly ? BtHourly.checkedHours() : [];
+      if (!hours.length) { msg.textContent = 'E22 için en az bir saat seçin (UTC).'; return; }
+      kv = BtHourly.buildE22Kv(hours);   // sunucu canlı zincirin tam kopyasına birleştirir
     }
     if (!forming && !Object.keys(kv).length) { msg.textContent = 'B kolu A ile aynı: en az bir fark seçin (kapanmış mum ya da ayar).'; return; }
     if (forming && !Object.keys(kv).length && $('btlab-cadence').value === '0') {
@@ -699,6 +709,11 @@
 
     renderSymbolControls();
     renderReplayFromResultView();
+    if (window.BtHourly) {   // saatlik kart: aynı kayıt + aynı parite seçimi (filtre yoksa Tümü)
+      const hk = rv.kind === 'experiment' ? 'experiment' : 'run';
+      const hid = rv.kind === 'experiment' ? (rv.source || {}).experiment : (rv.source || {}).run_id;
+      if (hid !== undefined && hid !== null) BtHourly.load(hk, hid, isFiltered ? selected : null);
+    }
   }
 
   async function btLabApplyResultFilter() {
@@ -772,6 +787,7 @@
     if (by) by.innerHTML = '';
     const bl = $('btlab-blocked');
     if (bl) bl.innerHTML = '';
+    if (window.BtHourly) BtHourly.clear('');
     const tb = $('btlab-trades-body');
     if (tb) tb.innerHTML = '<tr><td class="p-2 text-gray-500">İşlem yok</td></tr>';
     const warn = $('btlab-result-warnings');

@@ -91,3 +91,15 @@ def test_result_multi_symbol_filter_and_replay_arm_controls_present():
         "btLabSetReplayArm",
     ):
         assert fn in js, fn
+
+
+def test_hourly_card_and_e22_picker_present():
+    h = _html()
+    for i in ("btlab-hourly", "btlab-break-hour", "btlab-break-session", "btlab-break-weekday", "btlab-hour-scan",
+              "btlab-hour-tz", "btlab-hour-msg", "btlab-hours-panel", "btlab-hours"):
+        assert h.count(f'id="{i}"') == 1, i
+    # saatlik kart sonuç bölümünün içinde, E22 paneli yeni deney formunun içinde
+    assert h.index('id="btlab-result"') < h.index('id="btlab-hourly"') < h.index('id="btlab-replay"')
+    assert h.index('id="btlab-new"') < h.index('id="btlab-hours-panel"') < h.index('id="btlab-run-btn"')
+    assert h.index('<script src="/static/bt_hourly.js"></script>') < h.index('<script src="/static/bt.js"></script>')
+    assert "/hourly" in Path("ui/bt_hourly.js").read_text(encoding="utf-8")
