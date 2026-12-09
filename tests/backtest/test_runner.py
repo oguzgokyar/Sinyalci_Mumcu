@@ -215,3 +215,30 @@ def test_trades_include_signal_meta():
     res = run({"EURUSD": path}, {("EURUSD", 60, 70): ("BUY", 82, {"reason": "A; B"})})
     t = res.trades[0]
     assert t["signal_score"] == 82 and t["signal_reason"] == "A; B"
+
+
+# ---------- E22: saat penceresi yasağı Lab'da sim saatiyle uygulanır ----------
+
+def _hours_kv(hours):
+    import json
+    return {"chain_experiment_config": json.dumps({"block_hours_utc": hours})}
+
+
+def test_block_hours_utc_blocks_entry_and_logs_session_hour():
+    path = const_path(65) + [(1.1000, 1.1001, 1.0975, 1.0978)] + const_path(60, 1.0978)
+    plan = {("EURUSD", 60, 70): ("BUY", 80, {})}            # karar 09:00 UTC
+    blocked = run({"EURUSD": path}, plan, kv=_hours_kv([9]))
+    assert blocked.trades == []
+    sh = [b for b in blocked.blocked if b["reason"] == "SESSION_HOUR"]
+    assert sh and sh[0]["time"].startswith("2026-03-02T09:00") and sh[0]["symbol"] == "EURUSD"
+    assert sh[0].get("detail") == "09:00 UTC"
+    other = run({"EURUSD": path}, plan, kv=_hours_kv([8, 10]))   # komşu saatler engellemez
+    assert len(other.trades) == 1 and not any(b["reason"] == "SESSION_HOUR" for b in other.blocked)
+
+
+def test_block_hours_empty_is_parity():
+    from src.backtest.pipeline import trades_hash
+    path = const_path(65) + [(1.1000, 1.1001, 1.0975, 1.0978)] + const_path(60, 1.0978)
+    plan = {("EURUSD", 60, 70): ("BUY", 80, {})}
+    assert trades_hash(run({"EURUSD": path}, plan).trades) == \
+        trades_hash(run({"EURUSD": path}, plan, kv=_hours_kv([])).trades)
