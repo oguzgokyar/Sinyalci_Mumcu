@@ -273,3 +273,12 @@ class ChainExperimentConfig(BaseModel):
     block_hours_utc: List[int] = Field(default_factory=list)
     max_trades_per_symbol_day: Optional[int] = None
     entry_mode: Literal["confirm", "retest"] = "confirm"
+
+    @field_validator("block_hours_utc")
+    @classmethod
+    def _hours_0_23(cls, v: List[int]) -> List[int]:
+        """UTC giriş saati yasağı: 0–23, sıralı ve tekil (aynı ayar tek biçimde saklanır)."""
+        bad = [h for h in v if not 0 <= int(h) <= 23]
+        if bad:
+            raise ValueError(f"block_hours_utc 0–23 olmalı: {bad}")
+        return sorted({int(h) for h in v})

@@ -225,6 +225,30 @@ def bt_experiment(code: str):
     return {**ex, "specs": specs, "runs": _registry().list_runs(code)}
 
 
+def _live_chain_cfg_json() -> str:
+    """Canlı `chain_experiment_config` (salt okunur). Yoksa şema varsayılanı."""
+    from src.backtest.spec import live_kv_snapshot
+    from src.common.config import load_app_config
+    return live_kv_snapshot(load_app_config().storage.sqlite_path).get("chain_experiment_config") or "{}"
+
+
+def _merge_chain_cfg(patch_json: str) -> tuple:
+    """(A, B) tam zincir ayarı JSON'u: A = canlı, B = canlı + kısmi yama. Doğrulanmış ve normalleştirilmiş."""
+    from src.common.settings_schema import ChainExperimentConfig
+    try:
+        patch = json.loads(patch_json)
+    except json.JSONDecodeError as e:
+        raise ValueError(f"JSON değil: {e}")
+    if not isinstance(patch, dict):
+        raise ValueError("JSON nesnesi gerekli")
+    try:
+        base = ChainExperimentConfig.model_validate_json(_live_chain_cfg_json())
+        cand = ChainExperimentConfig.model_validate({**base.model_dump(), **patch})
+    except Exception as e:  # pydantic doğrulama hatası
+        raise ValueError(str(e).splitlines()[0] if str(e) else "doğrulanamadı")
+    return base.model_dump_json(), cand.model_dump_json()
+
+
 @bt_router.post("/experiments")
 def bt_preregister(body: Dict[str, Any] = Body(...)):
     code = str(body.get("code", "")).upper()
@@ -243,6 +267,20 @@ def bt_preregister(body: Dict[str, Any] = Body(...)):
     kv_b = {str(k): str(v) for k, v in (over.pop("kv", None) or {}).items()}
     if not over and not kv_b and cand.get("b_kv"):
         kv_b = dict(cand["b_kv"])  # adayın hazır B ayarı (tek değişken)
+    kv_a: Dict[str, str] = {}
+    if cand.get("flag") == "chain_experiment_config" and "chain_experiment_config" in kv_b:
+        # Kısmi zincir ayarı canlı zincirin TAM kopyasının üstüne birleşir; A ve B aynı tabana sabitlenir.
+        # (kv.update tüm JSON'u değiştirdiğinden kısmi ayar çekirdeği sessizce 'legacy'ye döndürüyordu.)
+        try:
+            kv_a["chain_experiment_config"], kv_b["chain_experiment_config"] = _merge_chain_cfg(
+                kv_b["chain_experiment_config"])
+        except ValueError as e:
+            raise HTTPException(400, f"zincir ayarı geçersiz: {e}")
+    req = cand.get("requires")
+    if req:
+        merged = json.loads(kv_b.get("chain_experiment_config") or "{}")
+        if not merged.get(req):
+            raise HTTPException(400, f"{code} için en az bir saat seçin ({req})")
     try:
         frozen = {}
         is_geometry = code == "E08"
@@ -274,7 +312,7 @@ def bt_preregister(body: Dict[str, Any] = Body(...)):
                 raise ValueError("B kolu A ile aynı: SL, TP veya risk değişmeli")
             kv_b = candidate_kv
             code = f"E08-{uuid.uuid4().hex[:12].upper()}"
-        a = RunSpec(name=code, arm="A", description="Kontrol: bugünkü canlı motor", kv=frozen,
+        a = RunSpec(name=code, arm="A", description="Kontrol: bugünkü canlı motor", kv=frozen or kv_a,
                     frozen_kv=is_geometry, **common)
         b = RunSpec(name=code, arm="B", description=str(body.get("hypothesis", "")), kv=kv_b,
                     frozen_kv=is_geometry,

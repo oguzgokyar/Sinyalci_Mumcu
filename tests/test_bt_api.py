@@ -210,6 +210,76 @@ def test_prereg_rejects_unimplemented_flag(client):
     assert r.status_code == 400 and "kodda yok" in r.json()["detail"]
 
 
+# ---------- E22 saat penceresi: kısmi zincir ayarı canlı zincirin üstüne birleşir, A/B aynı tabana sabitlenir ----------
+
+LIVE_CHAIN = {"strategy_core": "sweep_reversal", "closed_only": True, "sl_mode": "structural", "lot_mode": "risk_pct",
+              "r_min_atr": 1.0, "r_max_atr": 4.5, "entry_mode": "confirm", "block_hours_utc": []}
+
+
+@pytest.fixture
+def live_chain(monkeypatch):
+    import src.api.bt_routes as br
+    monkeypatch.setattr(br, "_git_commit", lambda *args: None)
+    monkeypatch.setattr(br, "_live_chain_cfg_json", lambda: json.dumps(LIVE_CHAIN))
+
+
+def _e22(hours, **kw):
+    body = {"code": "E22", "symbols": ["XAUUSD", "GBPUSD", "NAS100"], "start": "2025-01-01", "end": "2025-07-01",
+            "cadence_min": 5, "b_overrides": {"kv": {"chain_experiment_config": json.dumps({"block_hours_utc": hours})}}}
+    body.update(kw)
+    return body
+
+
+def test_prereg_partial_chain_cfg_merges_onto_live(client, live_chain):
+    from src.backtest.spec import RunSpec
+    r = client.post("/api/v1/bt/experiments", json=_e22([10, 6, 7, 8, 9, 6]))
+    assert r.status_code == 200, r.text
+    a, b = [RunSpec.from_yaml(p) for p in r.json()["specs"]]
+    ca, cb = json.loads(a.kv["chain_experiment_config"]), json.loads(b.kv["chain_experiment_config"])
+    assert cb["strategy_core"] == "sweep_reversal" and cb["r_max_atr"] == 4.5 and cb["entry_mode"] == "confirm"
+    assert cb["block_hours_utc"] == [6, 7, 8, 9, 10]          # sıralı, tekil
+    assert ca["block_hours_utc"] == []
+
+
+def test_prereg_pins_same_chain_cfg_in_both_arms(client, live_chain):
+    from src.backtest.spec import RunSpec
+    r = client.post("/api/v1/bt/experiments", json=_e22([6]))
+    a, b = [RunSpec.from_yaml(p) for p in r.json()["specs"]]
+    ca, cb = json.loads(a.kv["chain_experiment_config"]), json.loads(b.kv["chain_experiment_config"])
+    assert {k for k in ca if ca[k] != cb[k]} == {"block_hours_utc"}
+    assert ca["strategy_core"] == "sweep_reversal"            # A canlıyı koşu anında değil ön kayıtta sabitler
+
+
+def test_prereg_e22_requires_hours(client, live_chain):
+    r = client.post("/api/v1/bt/experiments", json=_e22([]))
+    assert r.status_code == 400 and "saat" in r.json()["detail"]
+    r2 = client.post("/api/v1/bt/experiments", json=_e22([], b_overrides={}))
+    assert r2.status_code == 400
+
+
+@pytest.mark.parametrize("bad", [[24], [-1], ["x"]])
+def test_prereg_invalid_hour_rejected(client, live_chain, bad):
+    assert client.post("/api/v1/bt/experiments", json=_e22(bad)).status_code == 400
+
+
+def test_prereg_chain_patch_must_be_object(client, live_chain):
+    body = _e22([6])
+    body["b_overrides"]["kv"]["chain_experiment_config"] = "[1,2]"
+    assert client.post("/api/v1/bt/experiments", json=body).status_code == 400
+
+
+def test_e22_in_catalog_without_default_b_kv(client):
+    cands = {c["code"]: c for c in client.get("/api/v1/bt/catalog").json()["candidates"]}
+    assert cands["E22"]["flag"] == "chain_experiment_config" and not cands["E22"].get("b_kv")
+
+
+def test_chain_schema_normalizes_block_hours():
+    from src.common.settings_schema import ChainExperimentConfig
+    assert ChainExperimentConfig(block_hours_utc=[9, 6, 6]).block_hours_utc == [6, 9]
+    with pytest.raises(Exception):
+        ChainExperimentConfig(block_hours_utc=[24])
+
+
 def test_prereg_b_must_touch_candidate_flag(client):
     body = {"code": "E14", "symbols": ["EURUSD"], "start": "2025-01-01", "end": "2025-07-01", "cadence_min": 5,
             "b_overrides": {"include_forming": False}}
