@@ -40,6 +40,7 @@ Amaç: strateji/risk değişikliklerini **canlı motorun kendi koduyla**, gelece
 - Tabanlar: rastgele yön (aynı giriş anı ve SL/TP geometrisi; (aynı + ters)/2), ters yön.
 - **K8 kabul kuralı:** performans/doğruluk → Δ GA alt sınırı > 0 ve walk-forward (6 ay) pencerelerinin ≥ %60'ında Δ > 0; risk → Δ GA alt sınırı > −0,03R ve en büyük düşüş iyileşir.
 - Çoklu deneme: BH, DSR (deneme sayısı registry'den), PBO/CSCV.
+- **Saatlik analiz (`eval/hourly.py`, 09.12):** giriş (karar) saatine göre 24 hücre — n, kazanma %, E[R], gün-blok %95 GA, keşif (<2025-01-01) / doğrulama E[R], rastgele yöne fark (net↔net); seans (Asya 00–06, Londra 06–11, Londra-NY 11–16, Geç 16–24 UTC) ve gün tabloları; **zarar-saati blok taraması** (1–6 saatlik bitişik bloklar, gece yarısını sarar, 144 hücre, ≥20 işlem, iki yarıda da negatif olanlar, tek yönlü bootstrap p + BH). Motor UTC'dir; TSİ yalnız etiket kaydırmasıdır (+3). Bkz. [[04_Gelisme_ve_Hafiza/Backtest_Saatlik_Analiz_2026-12-09]].
 
 ## Kayıt, ön kayıt ve kilitli dönem
 - `RunSpec` (`spec.py`) — YAML; `bt/experiments/`. Ön kayıt dosyaları **koşudan önce commit edilir** (API otomatik yapar).
@@ -63,7 +64,9 @@ Amaç: strateji/risk değişikliklerini **canlı motorun kendi koduyla**, gelece
 - Haber arşivi: her FF senkronunda haftalık dosya.
 
 ## API — `src/api/bt_routes.py` (`/api/v1/bt`)
-`GET /status` (+ `external_runs`: terminalden başlatılmış, `--job`'suz `bt.py run|compare` süreçleri, `/proc` taraması) · `POST /base-run` `{mode: fast|5m}` (temel koşu BASE_FAST/BASE.yaml; 409: başka bir iş ya da terminal koşusu çalışıyor) · `GET /catalog` · `GET/POST /experiments` · `GET /experiments/{code}` · `POST /experiments/{code}/run` (409: zaten çalışıyor) · `POST /experiments/{code}/holdout` (400 onay, 409 ikinci açılış) · `GET /jobs/{id}` · `GET /runs`, `/runs/{id}`, `/trades`, `/blocked`, `/equity` · `GET /bars` (≤ 14 gün, tekrar oynatma) · `GET/PUT /live-flags` (onaylı) · `GET /live-monitor`.
+`GET /status` (+ `external_runs`: terminalden başlatılmış, `--job`'suz `bt.py run|compare` süreçleri, `/proc` taraması) · `POST /base-run` `{mode: fast|5m}` (temel koşu BASE_FAST/BASE.yaml; 409: başka bir iş ya da terminal koşusu çalışıyor) · `GET /catalog` · `GET/POST /experiments` · `GET /experiments/{code}` · `POST /experiments/{code}/run` (409: zaten çalışıyor) · `POST /experiments/{code}/holdout` (400 onay, 409 ikinci açılış) · `GET /jobs/{id}` · `GET /runs`, `/runs/{id}`, `/trades`, `/blocked`, `/equity` · `GET /runs/{id}/hourly`, `/experiments/{code}/hourly` (`symbol` tekrarlı, `tz=utc|tsi`; salt okunur, 16/300 sn önbellek; deneyde A, B ve saat başı Δ) · `GET /bars` (≤ 14 gün, tekrar oynatma) · `GET/PUT /live-flags` (onaylı) · `GET /live-monitor`.
+- **Kısmi zincir ayarı (09.12):** `chain_experiment_config` bayraklı adaylarda B kolunun JSON'u kısmi olabilir; ön kayıt onu canlı zincirin TAM kopyasının üstüne birleştirir (`_merge_chain_cfg`, `ChainExperimentConfig` ile doğrulanır) ve A'ya da aynı canlı zinciri açıkça yazar. Eskiden `kv.update` tüm JSON'u değiştirdiği için `{"block_hours_utc":[…]}` tek başına çekirdeği şema varsayılanı `legacy`'ye döndürüyordu. `block_hours_utc` şemada 0–23, sıralı ve tekil normalleştirilir.
+- **E22 — Saat penceresi yasağı:** katalogda `flag=chain_experiment_config`, hazır `b_kv` yok, `requires=block_hours_utc` (boş → 400). Motor tarafı mevcut `entry_shield_block` → `SESSION_HOUR` (canlı ile aynı kod).
 - Ağır iş API sürecinde değil: `nice -n 15 scripts/bt.py compare|run … --job <id>` ayrı süreç; ilerleme `data/bt_jobs/<id>.json`; WS olayı **`bt_job_progress`** (~6 sn, `main.py` döngüsü), yedek 5 sn yoklama.
 - Aynı A/B kolları (ör. hızlı modda E01) ön kayıtta reddedilir: H1 kapanışında oluşan mum yoktur.
 - **P0 ölçüm bütünlüğü (28.11):**
@@ -83,6 +86,7 @@ Amaç: strateji/risk değişikliklerini **canlı motorun kendi koduyla**, gelece
 4. Sonuç: kartlar (n, beklenti+GA, toplam R, düşüş, rastgele tabana fark, maliyetsiz, maliyet ×1/×1,5/×2, V3), Δ GA çubuğu, A/B sermaye eğrisi, walk-forward çubukları, sembol/yıl/engelleme kırılımları.
 - **Çoklu sonuç paritesi (08.12, canlı restart ve health doğrulandı):** checkbox/çip + Uygula tüm sonuç kartları, grafik, A/B analizi, kırılımlar ve replay listesini birlikte filtreler. Yeni read-only `/runs/{rid}/result-view` ve `/experiments/{code}/result-view` GET uçları `symbol` tekrarlı parametre alır; mevcut Python istatistikleri ve 16/60sn cache kullanılır. Alt küme kararı keşif amaçlı; resmi verdict ve global V3 değişmez. B replay gerçek runId kullanır. Bkz. [[04_Gelisme_ve_Hafiza/Backtest_Coklu_Parite_Tum_Sonuclar_2026-12-08]].
 5. İşlem tekrar oynatma: mum grafiği + giriş/SL/TP, "B'de yok · neden".
+- **Saatlik analiz kartı (`#btlab-hourly`, `ui/bt_hourly.js`, 09.12):** sonuç bölümünde 24 hücrelik ısı satırı (n<10 soluk; deneyde A / B / Δ), UTC↔TSİ anahtarı (`localStorage sinyalci.btHourTz`, yeniden istek yok), seans + gün tabloları, zarar-saati taraması ve "sonradan seçilen saat hipotezdir" uyarısı. `commitResultView` her yüklemede aynı kayıt + parite seçimiyle `BtHourly.load` çağırır; nesil sayacı eski yanıtı yok sayar. Yeni deney formunda E22 seçilince `#btlab-hours-panel` (24 kutucuk, UTC/TSİ) açılır, JSON alanı kilitlenir.
 6. Kilitli dönem paneli (kod yazarak + onay). 7. Canlı izleme + canlı bayraklar.
 - Eski "İnteraktif Backtest Laboratuvarı" kartı: "Hızlı test — kanıt değildir" + Lab bağlantısı.
 
@@ -99,6 +103,7 @@ PYTHONPATH=. .venv/bin/python scripts/bt.py run bt/experiments/BASE.yaml --repor
 PYTHONPATH=. .venv/bin/python scripts/bt.py compare A.yaml B.yaml --code E01 --kind correctness --report
 PYTHONPATH=. .venv/bin/python scripts/bt_reconcile.py --since 2026-11-27T13:47 --cadence 1 --report
 PYTHONPATH=. .venv/bin/python scripts/bt_journal_check.py --day 2026-11-27
+PYTHONPATH=. .venv/bin/python scripts/bt_hourly.py 53 --symbols XAUUSD GBPUSD NAS100 --tz tsi
 ```
 
 ## İlk temel sonuç

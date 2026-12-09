@@ -8,8 +8,9 @@ tags: [gelistirme, testler, tdd, dogrulama, e2e]
 # Uygulama Fazı ve Test Doğrulama Raporu
 
 - durum:: tamamlandi
-- toplam_test:: 805_passed
-- basarisiz_test:: 0
+- toplam_test:: 845_passed
+- basarisiz_test:: 2 (başka oturumun commit'lenmemiş tests/test_bt_deleted_links.py; bu işten önce de kırmızı)
+- son_guncelleme_saatlik_analiz:: 2026-12-09 (845 pytest passed: +13 test_hourly, +9 test_bt_hourly_api, +10 test_bt_api E22, +2 test_runner, +1 test_ui_bt, +1 test_hourly_cli, +1 test_ui_bt_hourly; Node +9 ui_bt_hourly)
 - son_guncelleme_link_ile_erisim:: 2026-12-09 (805 pytest passed: +14 test_share_link, −4 eski /l/ testi; Node 132 PASS; canlı HTTPS + 2 Chromium 13/13)
 - son_guncelleme_url:: 2026-12-08_uniq_url (791 pytest passed; Node 127 PASS: +28 ui_router, +2 ui_bt_equity_filter; gerçek Chromium CDP derin link/F5/Geri-İleri/uzman yetki probu)
 - son_guncelleme:: 2026-12-08_backtest_coklu_sonuc (767 pytest passed, 1 mevcut failed; ilgili 68 Node PASS; kontrollü restart, health 200)
@@ -125,6 +126,7 @@ Güncel tam paket: `PYTHONPATH=. .venv/bin/pytest tests/ -q` ile **754 passed**,
 | `tests/test_sweep_reversal.py` + `test_structure_engine.py` + `test_fvg_engine.py` + `test_live_feed_closed.py` (07.12 Paket A & B) | `sweep_reversal`/`sweep_anatomy` 3 yapısal CHoCH/FVG düzeltmesi, `structure_engine` onay/sweep/OB-MT/lookahead=0, `fvg_engine` sıralama/kesit ve `live_feed` `isOpen` filtresi | +9 |
 | `tests/test_auth_access.py` + `test_ui_settings_pages.py` + `ui_chart_stability.test.cjs` (07.12 Ayarlar → Strateji) | Uzman `/me/security` `logins=[]`/admin geçmişi korur, `strategy` izni ayar okumalarını açmaz, Ayarlar 4 sayfa (Strateji varsayılan), zincir akordiyonları + Haber Kalkanı Strateji'de, mum sayısı Sistem'de, Strateji sekmesi yalnız pipeline yükler, haber kaydı tam yük | +8 pytest / +5 Node |
 | `tests/backtest/test_calendar_history_provider.py` + `test_calendar_history_store.py` | TradingView ücretsiz 4 yıllık sağlayıcı sözleşmesi, 2000-satır bisect, EUR eşlemesi, tentative koruması, atomik publish, resume, `UNKNOWN` kapsam | 12 |
+| `tests/backtest/test_hourly.py` + `test_bt_hourly_api.py` + `test_bt_api.py` (E22) + `test_runner.py` (SESSION_HOUR) + `test_hourly_cli.py` + `ui_bt_hourly.test.cjs` (09.12 saatlik analiz) | Saat/seans/gün tabloları, gün-blok GA, iki yarı, net rastgele fark, gece yarısını saran blok taraması + BH, UTC/TSİ, uçlar/önbellek/yetki, kısmi zincir ayarı birleştirme ve A/B sabitleme, saat doğrulama, CLI, UI kart/seçici/eski yanıt | +37 pytest / +9 Node |
 | `tests/backtest/test_session_context.py` + `test_trade_event_context.py` | NY DST, nakit seans vs CFD, banka tatili vs FX, koşu kuralı, ±15dk sınırlar, M1 çıkış sınır teması, union maruziyet, hafta sonu taşıma, OPEN sansürü | 17 |
 | `tests/test_backtest_context_api.py` + `test_ui_event_context.py` → `ui_event_context.test.cjs` | Talep-üzerine zero-IO, index planı, sınırlı sorgu, tekil subprocess işçi, sayfalama öncesi filtre, `lot_size` & H1/H4 bar-içi çizim + Lab replay yarışı | 15 pytest / 7 Node |
 | `tests/test_ui_chart_stability.py` → `tests/ui_chart_stability.test.cjs` | Gerçek UI modülleri, ters async cevaplar, cache TTL, sekme/TF kimliği, görünürlük/boyut gözlemcisi, seçili kart | 1 pytest / 24 Node |
