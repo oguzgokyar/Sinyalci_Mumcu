@@ -17,6 +17,7 @@ import yaml
 from fastapi import APIRouter, Body, HTTPException, Query
 
 from src.backtest import catalog
+from src.backtest.hourly_view import build_experiment_hourly, build_run_hourly
 from src.backtest.paths import experiments_dir, jobs_dir, journal_dir, market_dir
 from src.backtest.result_view import (
     ResultViewError,
@@ -440,6 +441,37 @@ def bt_experiment_result_view(code: str, symbol: Optional[List[str]] = Query(def
         raise HTTPException(409, "deney koşu kayıtları bulunamadı")
     try:
         return build_experiment_result_view(run_a, run_b, ex, symbols=symbol)
+    except ResultViewError as e:
+        raise HTTPException(422, str(e))
+
+
+@bt_router.get("/runs/{rid}/hourly")
+def bt_run_hourly(rid: int, symbol: Optional[List[str]] = Query(default=None), tz: str = "utc"):
+    """Saatlik / seans / gün kırılımı + zarar-saati blok taraması (saklı işlemlerden, salt okunur)."""
+    run = _run_or_404(rid, with_trades=True)
+    try:
+        return build_run_hourly(run, symbols=symbol, tz=tz)
+    except ResultViewError as e:
+        raise HTTPException(422, str(e))
+
+
+@bt_router.get("/experiments/{code}/hourly")
+def bt_experiment_hourly(code: str, symbol: Optional[List[str]] = Query(default=None), tz: str = "utc"):
+    reg = _registry()
+    code_up = code.upper()
+    ex = next((e for e in reg.experiments() if e["experiment"] == code_up), None)
+    if ex is None:
+        raise HTTPException(404, "deney yok")
+    res = ex.get("result") or {}
+    period = res.get("holdout_result") or res.get("oos_result") or {}
+    if period.get("run_a") is None or period.get("run_b") is None:
+        raise HTTPException(409, "deneyin henüz karşılaştırma sonucu yok")
+    run_a = reg.get_run(int(period["run_a"]), with_trades=True)
+    run_b = reg.get_run(int(period["run_b"]), with_trades=True)
+    if run_a is None or run_b is None:
+        raise HTTPException(409, "deney koşu kayıtları bulunamadı")
+    try:
+        return build_experiment_hourly(run_a, run_b, code_up, symbols=symbol, tz=tz)
     except ResultViewError as e:
         raise HTTPException(422, str(e))
 
